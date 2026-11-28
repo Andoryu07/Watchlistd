@@ -5,7 +5,7 @@ import { createRatingInput } from '../components/rating.js';
 import { mountDiarySection } from '../components/log.js';
 import {
   heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, syncToggles,
-  reviewCardHTML, bindReview, openMoreMenu,
+  reviewCardHTML, bindReview, openMoreMenu, updateHeroRing,
 } from '../components/detail.js';
 
 export async function render(root, id) {
@@ -16,7 +16,7 @@ export async function render(root, id) {
     return;
   }
 
-  setTopbar({ title: movie.title, back: true, actions: `<button class="icon-btn" id="more" aria-label="More">${icons.more}</button>` });
+  setTopbar({ title: movie.title, back: true, overlay: true, actions: `<button class="icon-btn" id="more" aria-label="More">${icons.more}</button>` });
 
   const meta = [
     movie.year,
@@ -26,14 +26,20 @@ export async function render(root, id) {
 
   root.innerHTML = `
     ${heroHTML(movie, meta)}
-    ${toggleButtonsHTML(movie)}
-    ${overviewHTML(movie)}
-    <section class="card">
-      <h2 class="card-title">Your rating</h2>
-      <div id="rating"></div>
-    </section>
-    ${reviewCardHTML(movie)}
-    <div id="diary-anchor"></div>`;
+    <div class="detail-grid">
+      <aside class="detail-side">
+        ${toggleButtonsHTML(movie)}
+        ${overviewHTML(movie)}
+      </aside>
+      <div class="detail-main">
+        <section class="card">
+          <h2 class="card-title">Your rating</h2>
+          <div id="rating"></div>
+        </section>
+        ${reviewCardHTML(movie)}
+        <div id="diary-anchor"></div>
+      </div>
+    </div>`;
 
   clampOverview(root);
   bindToggles(root, movie, 'movies');
@@ -53,6 +59,7 @@ export async function render(root, id) {
       }
       await db.put('movies', movie);
       syncToggles(root, movie);
+      updateHeroRing(root, value);
     },
   }));
 

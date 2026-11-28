@@ -39,16 +39,19 @@ export function showProgress(show) {
 
 export function posterCard(item) {
   let sub = item.year ? String(item.year) : '';
+  let progress = '';
   if (item.type === 'show') {
     const { total, watched } = showProgress(item);
     if (total) sub += `${sub ? ' · ' : ''}${watched}/${total} ep`;
+    if (total && watched) progress = `<span class="tile-progress"><i style="width:${(watched / total) * 100}%"></i></span>`;
   }
   return `
-    <a class="tile" href="#/${item.type}/${item.id}">
+    <a class="tile" href="#/${item.type}/${item.id}" data-id="${item.id}">
       <div class="poster">
         ${item.poster ? `<img src="${esc(item.poster)}" alt="" loading="lazy">` : `${icons[item.type === 'movie' ? 'film' : 'tv']}<span class="poster-title">${esc(item.title)}</span>`}
         ${item.rating !== null ? scoreHTML(item.rating, 'tile-score') : ''}
         ${item.favorite ? `<span class="tile-fav">${icons.heart}</span>` : ''}
+        ${progress}
       </div>
       <div class="tile-title">${esc(item.title)}</div>
       <div class="tile-sub">${esc(sub)}</div>

@@ -2,22 +2,45 @@
 
 import { esc, debounce } from '../utils.js';
 import { icons, openSheet, confirmSheet, toast } from '../ui.js';
+import { scoreRingHTML } from './rating.js';
 import * as db from '../db.js';
 
 export function heroHTML(item, metaLine) {
+  const bg = item.backdrop
+    ? `<img src="${esc(item.backdrop)}" alt="">`
+    : (item.poster ? `<img class="blur" src="${esc(item.poster)}" alt="">` : '');
   return `
-    <div class="hero">
-      ${item.backdrop ? `<div class="hero-bg" style="background-image:url('${esc(item.backdrop)}')"></div>` : ''}
+    <header class="hero">
+      <div class="hero-backdrop">${bg}</div>
       <div class="hero-main">
-        <div class="poster hero-poster">${item.poster ? `<img src="${esc(item.poster)}" alt="">` : icons[item.type === 'movie' ? 'film' : 'tv']}</div>
+        <div class="poster hero-poster" data-vt="poster">${item.poster ? `<img src="${esc(item.poster)}" alt="">` : icons[item.type === 'movie' ? 'film' : 'tv']}</div>
         <div class="hero-text">
+          <div class="hero-kicker">${item.type === 'movie' ? 'Movie' : 'TV show'}</div>
           <h1 class="hero-title">${esc(item.title)}</h1>
           ${item.originalTitle ? `<div class="faint small">${esc(item.originalTitle)}</div>` : ''}
           <div class="hero-meta">${metaLine}</div>
-          ${item.genres?.length ? `<div class="hero-genres">${item.genres.map((g) => `<span>${esc(g)}</span>`).join('')}</div>` : ''}
         </div>
+        <div class="hero-ring" id="hero-ring">${scoreRingHTML(item.rating)}</div>
       </div>
-    </div>`;
+      ${item.genres?.length ? `<div class="hero-genres">${item.genres.map((g) => `<span>${esc(g)}</span>`).join('')}</div>` : ''}
+    </header>`;
+}
+
+/** Refresh the score ring after the rating changes. */
+export function updateHeroRing(root, value) {
+  const el = root.querySelector('#hero-ring');
+  if (!el) return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = scoreRingHTML(value);
+  const bar = el.querySelector('.ring-bar');
+  const next = tmp.querySelector('.ring-bar');
+  if (bar && next) {
+    bar.setAttribute('stroke', next.getAttribute('stroke'));
+    bar.setAttribute('stroke-dashoffset', next.getAttribute('stroke-dashoffset'));
+    el.querySelector('.ring-value').innerHTML = tmp.querySelector('.ring-value').innerHTML;
+  } else {
+    el.innerHTML = tmp.innerHTML;
+  }
 }
 
 export function overviewHTML(item) {

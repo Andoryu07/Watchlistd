@@ -58,11 +58,19 @@ async function router() {
     if (token !== renderToken) return; // a newer navigation happened meanwhile
     const params = match.m.slice(1).map(decodeURIComponent);
     cleanup = await mod.render(root, ...params);
+    onScroll();
   } catch (err) {
     console.error(err);
     root.innerHTML = emptyState({ title: 'Something went wrong', text: String(err.message || err) });
   }
 }
+
+function onScroll() {
+  const y = window.scrollY;
+  document.body.classList.toggle('scrolled', y > 4);
+  document.body.classList.toggle('scrolled-far', y > 170);
+}
+window.addEventListener('scroll', onScroll, { passive: true });
 
 window.addEventListener('hashchange', () => { depth++; router(); });
 

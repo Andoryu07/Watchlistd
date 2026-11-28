@@ -4,7 +4,7 @@ import * as db from '../db.js';
 import { createRatingInput, scoreHTML } from '../components/rating.js';
 import {
   heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, syncToggles,
-  reviewCardHTML, bindReview, openMoreMenu,
+  reviewCardHTML, bindReview, openMoreMenu, updateHeroRing,
 } from '../components/detail.js';
 import { refreshShow } from '../media.js';
 import { renderGraph } from '../components/graph.js';
@@ -21,7 +21,7 @@ export async function render(root, id) {
     return;
   }
 
-  setTopbar({ title: show.title, back: true, actions: `<button class="icon-btn" id="more" aria-label="More">${icons.more}</button>` });
+  setTopbar({ title: show.title, back: true, overlay: true, actions: `<button class="icon-btn" id="more" aria-label="More">${icons.more}</button>` });
 
   const openSeasons = new Set(JSON.parse(sessionStorage.getItem(`open-seasons-${id}`) || '[]'));
   const saveOpen = () => sessionStorage.setItem(`open-seasons-${id}`, JSON.stringify([...openSeasons]));
@@ -38,20 +38,27 @@ export async function render(root, id) {
 
   root.innerHTML = `
     ${heroHTML(show, meta)}
-    ${toggleButtonsHTML(show)}
-    ${overviewHTML(show)}
-    <section class="card">
-      <h2 class="card-title">Your show score</h2>
-      <div id="rating"></div>
-      <div class="ep-summary" id="ep-summary"></div>
-    </section>
-    <div id="graph-slot"></div>
-    ${reviewCardHTML(show)}
-    <div id="diary-anchor"></div>
-    <div class="section-head">
-      <h2 class="section-title">Episodes</h2>
-    </div>
-    <div id="seasons"></div>`;
+    <div class="detail-grid">
+      <aside class="detail-side">
+        ${toggleButtonsHTML(show)}
+        ${overviewHTML(show)}
+        <section class="card">
+          <h2 class="card-title">Your show score</h2>
+          <div id="rating"></div>
+          <div class="ep-summary" id="ep-summary"></div>
+          <div class="progress" id="ep-progress" hidden><i></i></div>
+        </section>
+      </aside>
+      <div class="detail-main">
+        <div id="graph-slot"></div>
+        ${reviewCardHTML(show)}
+        <div id="diary-anchor"></div>
+        <div class="section-head">
+          <h2 class="section-title">Episodes</h2>
+        </div>
+        <div id="seasons"></div>
+      </div>
+    </div>`;
 
   clampOverview(root);
   bindToggles(root, show, 'shows');
@@ -69,6 +76,7 @@ export async function render(root, id) {
       }
       await save();
       syncToggles(root, show);
+      updateHeroRing(root, value);
     },
   }));
 
@@ -82,6 +90,9 @@ export async function render(root, id) {
       <div><span class="label">Ep. average</span><div class="big">${scoreHTML(avg)}</div></div>
       <div><span class="label">Rated</span><div class="big">${rated.length}<span class="faint">/${all.length}</span></div></div>
       <div><span class="label">Watched</span><div class="big">${seen}<span class="faint">/${all.length}</span></div></div>` : '';
+    const bar = root.querySelector('#ep-progress');
+    bar.hidden = !all.length;
+    bar.querySelector('i').style.width = all.length ? `${(seen / all.length) * 100}%` : '0%';
   }
 
   // ---------- Seasons & episodes ----------
@@ -96,6 +107,7 @@ export async function render(root, id) {
         <summary>
           <span class="season-name">Season ${season.number}</span>
           <span class="season-meta faint small">${seen}/${season.episodes.length}</span>
+          <span class="season-bar"><i style="width:${season.episodes.length ? (seen / season.episodes.length) * 100 : 0}%"></i></span>
           ${scoreHTML(avg)}
           <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
         </summary>

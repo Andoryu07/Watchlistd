@@ -76,7 +76,7 @@ export async function render(root) {
         ${lastBackup ? `Last backup file: ${formatDate(lastBackup.slice(0, 10))} (${timeAgo(lastBackup)})` : 'No backup file saved yet.'}
       </p>
       <div class="btn-row">
-        <button class="btn btn-primary" id="export">${icons.download} Save backup file</button>
+        <button class="btn btn-primary" id="export">${icons.download} Save backup</button>
         <button class="btn" id="import">${icons.upload} Import</button>
       </div>
       <div class="field" style="margin-top:16px">
@@ -138,7 +138,7 @@ export async function render(root) {
       <button class="btn btn-danger btn-block" id="wipe">${icons.trash} Delete all data</button>
     </section>
 
-    <p class="faint small center">Movies & TV · all data stays on this device</p>`;
+    <p class="faint small center app-footer">Movies & TV · all data stays on this device</p>`;
 
   // ---------- TMDB key ----------
   const input = root.querySelector('#tmdb-key');
