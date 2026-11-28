@@ -28,6 +28,7 @@ const APP_FILES = [
   './js/views/search.js',
   './js/views/settings.js',
   './js/views/show.js',
+  './js/views/watchlist.js',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',

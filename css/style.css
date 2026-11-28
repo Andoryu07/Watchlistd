@@ -704,3 +704,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .diary-icons .fav { color: var(--heart); }
 .diary-icons .fav svg { fill: currentColor; }
 .check svg { width: 16px; height: 16px; color: var(--text-dim); }
+
+/* ---------- Watchlist ---------- */
+.chip .count { margin-left: 2px; opacity: 0.7; }
+.pick { display: flex; gap: 16px; align-items: center; margin: 14px 0 18px; }
+.pick .poster { flex: none; width: 90px; }
+.pick-title { font-size: 1.2rem; font-weight: 800; }
