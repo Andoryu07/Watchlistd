@@ -306,3 +306,19 @@ img.broken { display: none; }
   .rec-wl:hover { background: var(--accent); color: var(--accent-contrast); }
   .trailer-btn:hover svg { transform: scale(1.25); }
 }
+
+/* Continue watching */
+.cw-img img { opacity: 0; transition: opacity 0.5s ease, transform 0.5s var(--ease-out); }
+.cw-img img.loaded { opacity: 1; }
+.cw-row .cw-card { animation: fade-up 0.5s var(--ease-out) both; }
+.cw-row .cw-card:nth-child(2) { animation-delay: 60ms; }
+.cw-row .cw-card:nth-child(3) { animation-delay: 120ms; }
+.cw-row .cw-card:nth-child(n+4) { animation-delay: 180ms; }
+.lib-aside .card { animation: fade-up 0.5s var(--ease-out) 0.1s both; }
+@media (hover: hover) and (pointer: fine) {
+  .cw-card { transition: transform 0.25s var(--ease-out), box-shadow 0.25s, border-color 0.25s; }
+  .cw-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); border-color: var(--border-strong); }
+  .cw-card:hover .cw-img img { transform: scale(1.05); }
+  .cw-check:hover { border-color: var(--accent); color: var(--accent-ink); transform: scale(1.08); }
+  .aside-posters .tile:hover .poster { transform: translateY(-3px); }
+}

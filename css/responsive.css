@@ -173,3 +173,15 @@ html, body { overflow-x: clip; }
   .rec-row { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 22px 16px; margin: 0; padding: 0; overflow: visible; }
   .cast-card .cast-row .person:nth-child(n+13) { display: none; }
 }
+
+/* Library: continue-watching grid + side panel */
+@media (min-width: 900px) {
+  .cw-row { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); margin: 0; padding: 0; overflow: visible; }
+  .cw-row .cw-card:nth-child(n+7) { display: none; }
+}
+@media (min-width: 1200px) {
+  .lib-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
+  .lib-aside { display: block; position: sticky; top: calc(var(--topbar-h) + var(--safe-top) + 16px); }
+  .lib-aside .card { margin-bottom: 16px; }
+  .lib-main .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+}

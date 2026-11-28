@@ -1,7 +1,9 @@
 import { setTopbar, icons, emptyState } from '../ui.js';
-import { esc } from '../utils.js';
+import { esc, todayISO, formatDate, pluralize } from '../utils.js';
 import * as db from '../db.js';
-import { scoreHTML } from '../components/rating.js';
+import { scoreHTML, starsHTML } from '../components/rating.js';
+import { mountContinueWatching } from '../components/continue.js';
+import { collectWatches, inPeriod, summarize, formatMinutes } from '../stats.js';
 
 const STATE_KEY = 'library-state';
 
@@ -64,10 +66,13 @@ export async function render(root) {
   const save = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...state, q: '' })); } catch { /* ignore */ } };
 
   const inLibrary = FILTERS.all.fn;
-  const [movies, shows] = (await Promise.all([db.getAll('movies'), db.getAll('shows')]))
-    .map((list) => list.filter((x) => inLibrary(x) || x.favorite));
+  const [allMovies, allShows, diary] = await Promise.all([db.getAll('movies'), db.getAll('shows'), db.getAll('diary')]);
+  const [movies, shows] = [allMovies, allShows].map((list) => list.filter((x) => inLibrary(x) || x.favorite));
 
   root.innerHTML = `
+    <div class="lib-layout">
+    <div class="lib-main">
+    <div id="cw-slot"></div>
     <div class="segmented" id="lib-type">
       <button data-type="movie">Movies <span class="count">${movies.length}</span></button>
       <button data-type="show">TV shows <span class="count">${shows.length}</span></button>
@@ -81,7 +86,12 @@ export async function render(root) {
         ${Object.entries(SORTS).map(([k, s]) => `<option value="${k}">${s.label}</option>`).join('')}
       </select>
     </div>
-    <div id="lib-grid"></div>`;
+    <div id="lib-grid"></div>
+    </div>
+    ${asideHTML(allMovies, allShows, diary)}
+    </div>`;
+
+  mountContinueWatching(root.querySelector('#cw-slot'), allShows);
 
   const grid = root.querySelector('#lib-grid');
   const sortSel = root.querySelector('#lib-sort');
@@ -130,4 +140,46 @@ export async function render(root) {
   root.querySelector('#lib-q').addEventListener('input', (e) => { state.q = e.target.value.trim(); draw(); });
 
   draw();
+}
+
+/** Side panel for wide screens: this month, recently logged, watchlist. */
+function asideHTML(movies, shows, diary) {
+  const month = todayISO().slice(0, 7);
+  const events = collectWatches({ movies, shows, diary }).filter((e) => inPeriod(e, { mode: 'month', key: month }));
+  const s = summarize(events);
+  const media = new Map([...movies, ...shows].map((m) => [m.id, m]));
+  const recent = diary
+    .filter((e) => media.has(e.mediaId))
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.addedAt || '').localeCompare(a.addedAt || ''))
+    .slice(0, 5);
+  const wl = [...movies, ...shows].filter((x) => x.watchlist).sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || '')).slice(0, 6);
+  const monthName = new Date().toLocaleDateString(undefined, { month: 'long' });
+  const thumb = (item) => `<div class="poster poster-xs">${item.poster ? `<img src="${esc(item.poster)}" alt="" loading="lazy">` : icons[item.type === 'movie' ? 'film' : 'tv']}</div>`;
+  return `
+    <aside class="lib-aside">
+      <section class="card aside-month">
+        <span class="label">${esc(monthName)} so far</span>
+        <div class="aside-big">${s.totalMinutes ? esc(formatMinutes(s.totalMinutes)) : '0h'}</div>
+        <div class="faint small">${pluralize(s.movieCount, 'movie')} · ${pluralize(s.episodeCount, 'episode')}</div>
+        <div class="split-bar" aria-hidden="true">${s.totalMinutes ? `
+          <i style="width:${(s.movieMinutes / s.totalMinutes) * 100}%;background:var(--series-movie)"></i>
+          <i style="width:${(s.tvMinutes / s.totalMinutes) * 100}%;background:var(--series-tv)"></i>` : ''}</div>
+        <a class="btn btn-sm btn-block aside-link" href="#/stats">${icons.chart} All stats</a>
+      </section>
+      ${recent.length ? `
+      <section class="card">
+        <div class="card-head"><h2 class="card-title">Recently logged</h2><a class="link small" href="#/diary">Diary</a></div>
+        <ul class="aside-list">${recent.map((e) => {
+          const item = media.get(e.mediaId);
+          return `<li><a class="top-row" href="#/${item.type}/${item.id}" data-id="${item.id}">${thumb(item)}
+            <div class="top-body"><div class="top-title">${esc(item.title)}</div>
+            <div class="faint small">${formatDate(e.date, { day: 'numeric', month: 'short' })} ${e.rating !== null ? starsHTML(e.rating) : ''}</div></div></a></li>`;
+        }).join('')}</ul>
+      </section>` : ''}
+      ${wl.length ? `
+      <section class="card">
+        <div class="card-head"><h2 class="card-title">On your watchlist</h2><a class="link small" href="#/watchlist">All</a></div>
+        <div class="aside-posters">${wl.map((x) => `<a class="tile" href="#/${x.type}/${x.id}" data-id="${x.id}" title="${esc(x.title)}">${thumb(x).replace('poster poster-xs', 'poster')}</a>`).join('')}</div>
+      </section>` : ''}
+    </aside>`;
 }
