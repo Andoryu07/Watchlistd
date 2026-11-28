@@ -85,7 +85,7 @@ export function openSheet(render) {
     let dy = 0;
     let startT = 0;
     sheet.addEventListener('touchstart', (e) => {
-      if (e.target.closest('input, textarea, select, .stars-lg') || sheet.scrollTop > 0) return;
+      if (e.target.closest('input, textarea, select, .rating-input') || sheet.scrollTop > 0) return;
       startY = e.touches[0].clientY;
       startT = Date.now();
       dy = 0;

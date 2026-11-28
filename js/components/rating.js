@@ -38,36 +38,50 @@ export function scoreRingHTML(value, label = 'Yours') {
 }
 
 /**
- * Create an interactive rating control.
- * onChange(value|null) fires when the user commits a value.
+ * Create an interactive rating control: a 1–10 slider (0.1 steps) with an
+ * editable number next to it, quick-pick ticks for whole numbers and a Clear
+ * button. onChange(value|null) fires when the user commits a value.
  */
 export function createRatingInput({ value = null, onChange = () => {}, label = 'Rating' } = {}) {
   const el = document.createElement('div');
   el.className = 'rating-input';
   el.innerHTML = `
-    <div class="stars stars-lg" role="slider" tabindex="0" aria-label="${esc(label)}" aria-valuemin="1" aria-valuemax="10">
-      <span class="stars-base">${starRow}</span>
-      <span class="stars-fill">${starRow}</span>
+    <div class="rating-row">
+      <div class="rating-slider">
+        <input type="range" min="1" max="10" step="0.1" aria-label="${esc(label)}">
+        <div class="rating-ticks" aria-hidden="true">
+          ${Array.from({ length: 10 }, (_, i) => `<button type="button" tabindex="-1" data-tick="${i + 1}" style="--i:${i}">${i + 1}</button>`).join('')}
+        </div>
+      </div>
+      <label class="rating-value">
+        <input type="text" inputmode="decimal" class="rating-number" aria-label="${esc(label)} (number)" placeholder="–" maxlength="4">
+        <span class="rating-star">${STAR}</span>
+      </label>
     </div>
-    <div class="rating-controls">
-      <input type="text" inputmode="decimal" class="rating-number" aria-label="${esc(label)} (number)" placeholder="–">
-      <span class="faint">/ 10</span>
+    <div class="rating-foot">
+      <span class="rating-band"></span>
       <button type="button" class="btn btn-sm btn-ghost rating-clear">Clear</button>
     </div>`;
 
-  const stars = el.querySelector('.stars');
-  const fill = el.querySelector('.stars-fill');
+  const range = el.querySelector('input[type="range"]');
   const num = el.querySelector('.rating-number');
+  const valueBox = el.querySelector('.rating-value');
+  const bandEl = el.querySelector('.rating-band');
   const clearBtn = el.querySelector('.rating-clear');
   let current = normalizeRating(value);
+  let lastWhole = null;
 
   function paint(v) {
-    fill.style.width = v ? `${(v / 10) * 100}%` : '0%';
-    stars.setAttribute('aria-valuenow', v ?? 0);
-    stars.setAttribute('aria-valuetext', v ? `${formatRating(v)} out of 10` : 'Not rated');
     const band = ratingBand(v);
-    num.style.borderColor = band ? band.color : '';
+    const pct = v === null ? 50 : ((v - 1) / 9) * 100;
+    el.classList.toggle('unrated', v === null);
+    el.style.setProperty('--pct', `${pct}%`);
+    el.style.setProperty('--band', band ? band.color : 'var(--text-faint)');
+    range.value = v === null ? 5.5 : v;
+    range.setAttribute('aria-valuetext', v === null ? 'Not rated' : `${formatRating(v)} out of 10`);
+    bandEl.textContent = band ? band.label : 'Not rated · drag the slider or type a score';
     clearBtn.hidden = v === null;
+    el.querySelectorAll('[data-tick]').forEach((t) => t.classList.toggle('on', v !== null && Number(t.dataset.tick) <= v));
   }
 
   function set(v, commit = true) {
@@ -75,47 +89,32 @@ export function createRatingInput({ value = null, onChange = () => {}, label = '
     paint(current);
     num.value = current === null ? '' : formatRating(current);
     if (commit) {
-      if (current !== null) pop(stars, 'pulse');
+      if (current !== null) pop(valueBox, 'pulse');
       haptic();
       onChange(current);
     }
   }
 
-  function valueAt(clientX) {
-    const rect = stars.getBoundingClientRect();
-    const ratio = (clientX - rect.left) / rect.width;
-    return Math.min(10, Math.max(1, Math.ceil(ratio * 20) / 2));
-  }
-
-  let dragging = false;
-  let dragValue = null;
-  stars.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    stars.setPointerCapture(e.pointerId);
-    dragValue = valueAt(e.clientX);
-    paint(dragValue);
-    num.value = formatRating(dragValue);
+  // Live preview while dragging; commit on release.
+  range.addEventListener('input', () => {
+    const v = normalizeRating(range.value);
+    paint(v);
+    num.value = formatRating(v);
+    const whole = Math.floor(v);
+    if (whole !== lastWhole) { haptic(4); lastWhole = whole; }
   });
-  stars.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    dragValue = valueAt(e.clientX);
-    paint(dragValue);
-    num.value = formatRating(dragValue);
-  });
-  const endDrag = () => {
-    if (!dragging) return;
-    dragging = false;
-    set(dragValue);
-  };
-  stars.addEventListener('pointerup', endDrag);
-  stars.addEventListener('pointercancel', () => { dragging = false; set(current, false); });
-
-  stars.addEventListener('keydown', (e) => {
-    const step = e.shiftKey ? 1 : 0.1;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); set((current ?? 0) + step); }
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); set((current ?? 1) - step); }
+  range.addEventListener('change', () => set(range.value));
+  // An unrated slider can be tapped without moving: commit the shown value.
+  range.addEventListener('pointerup', () => {
+    setTimeout(() => { if (current === null) set(range.value); }, 0);
   });
 
+  el.querySelector('.rating-ticks').addEventListener('click', (e) => {
+    const t = e.target.closest('[data-tick]');
+    if (t) set(Number(t.dataset.tick));
+  });
+
+  num.addEventListener('focus', () => num.select());
   num.addEventListener('change', () => set(num.value));
   num.addEventListener('keydown', (e) => { if (e.key === 'Enter') num.blur(); });
   clearBtn.addEventListener('click', () => set(null));
