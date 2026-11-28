@@ -355,3 +355,46 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .result-wl { flex: none; color: var(--text-faint); }
 .result-wl.on { color: var(--accent); }
 .result-wl.on svg { fill: currentColor; }
+
+/* ---------- Stars & scores ---------- */
+.stars {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+  white-space: nowrap;
+  color: var(--text-faint);
+}
+.stars svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+.stars-fill {
+  position: absolute;
+  top: 0; left: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--star);
+}
+.stars-lg { cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.stars-lg svg { width: min(8.4vw, 32px); height: min(8.4vw, 32px); padding: 1px; }
+.stars-lg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+
+.rating-input { display: flex; flex-direction: column; gap: 10px; }
+.rating-controls { display: flex; align-items: center; gap: 8px; }
+.rating-number {
+  width: 72px !important;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.1rem !important;
+  border-width: 2px !important;
+}
+
+.score {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.score-empty { background: var(--bg-elev-2); color: var(--text-faint); }

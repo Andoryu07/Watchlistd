@@ -18,6 +18,7 @@ const APP_FILES = [
   './js/media.js',
   './js/ui.js',
   './js/utils.js',
+  './js/components/rating.js',
   './js/views/search.js',
   './js/views/settings.js',
   './icons/icon.svg',
