@@ -19,6 +19,7 @@ const routes = [
   { pattern: /^\/watchlist$/, tab: 'watchlist', load: () => import('./views/watchlist.js') },
   { pattern: /^\/settings$/, tab: 'settings', load: () => import('./views/settings.js') },
   { pattern: /^\/stats$/, tab: null, load: () => import('./views/stats.js') },
+  { pattern: /^\/person\/([\w:-]+)$/, tab: null, load: () => import('./views/person.js') },
 ];
 
 const DEFAULT_ROUTE = '#/library';
@@ -34,7 +35,7 @@ function placeholder(rootEl, tab) {
   rootEl.innerHTML = emptyState({ icon: icons.film, title: 'Coming soon' });
 }
 
-const depthOf = (h) => (/^#\/(movie\/|show\/|stats)/.test(h) ? 1 : 0);
+const depthOf = (h) => (/^#\/(movie\/|show\/|person\/|stats)/.test(h) ? 1 : 0);
 
 /** Work out how we got here: 'forward', 'back', 'tab' or 'none' (first load). */
 function navDirection(hash) {
@@ -44,7 +45,9 @@ function navDirection(hash) {
   else stack.push(hash);
   if (!prev) return { direction: 'none', restore: false };
   const d = depthOf(hash) - depthOf(prev);
-  return { direction: d > 0 ? 'forward' : d < 0 ? 'back' : 'tab', restore: returning };
+  // Between detail pages (title → actor → title…) slide forward, or back when returning.
+  const sideways = depthOf(hash) > 0 ? (returning ? 'back' : 'forward') : 'tab';
+  return { direction: d > 0 ? 'forward' : d < 0 ? 'back' : sideways, restore: returning };
 }
 
 async function router() {

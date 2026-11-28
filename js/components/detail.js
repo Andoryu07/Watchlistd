@@ -276,12 +276,17 @@ const hm = (min) => (min ? (min >= 60 ? `${Math.floor(min / 60)}h ${min % 60 ? `
 /** Key facts as a definition list card. */
 export function factsHTML(item) {
   const rows = [];
-  const add = (label, value) => { if (value) rows.push([label, value]); };
+  // `job` turns the names into links to person pages when we know who they are.
+  const add = (label, value, job) => {
+    if (!value) return;
+    const refs = job ? (item.crewRefs || []).filter((r) => r.job === job) : [];
+    rows.push([label, refs.length ? refs.map((r) => `<a class="link" href="#/person/${esc(r.pid)}">${esc(r.name)}</a>`).join(', ') : esc(value)]);
+  };
   const date = (d) => (d ? new Date(`${d}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
   if (item.type === 'movie') {
     add('Released', date(item.releaseDate));
     add('Runtime', hm(item.runtime));
-    add(item.directors?.length > 1 ? 'Directors' : 'Director', (item.directors || []).join(', '));
+    add(item.directors?.length > 1 ? 'Directors' : 'Director', (item.directors || []).join(', '), 'Director');
     add('Original title', item.originalTitle);
     add('Language', item.language);
     add('Country', (item.countries || []).join(', '));
@@ -293,7 +298,7 @@ export function factsHTML(item) {
     add(item.status === 'Ended' || item.status === 'Canceled' ? 'Last aired' : 'Latest episode', date(item.lastAired));
     add('Status', item.status);
     add('Network', item.network);
-    add('Created by', (item.createdBy || []).join(', '));
+    add('Created by', (item.createdBy || []).join(', '), 'Creator');
     add('Seasons', item.seasons?.length ? `${item.seasons.length} · ${eps} episodes` : '');
     add('Episode length', hm(item.runtime));
     add('Language', item.language);
@@ -305,7 +310,7 @@ export function factsHTML(item) {
   return `
     <section class="card facts-card">
       <h2 class="card-title">Details</h2>
-      <dl class="facts">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      <dl class="facts">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>
     </section>`;
 }
 
@@ -322,10 +327,10 @@ export function castHTML(item) {
       <h2 class="card-title">Cast</h2>
       <ul class="cast-row">
         ${item.cast.map((c) => `
-          <li class="person">
+          <li class="person">${c.pid ? `<a class="person-link" href="#/person/${esc(c.pid)}" aria-label="${esc(c.name)}">` : ''}
             <div class="person-photo">${c.photo ? `<img src="${esc(c.photo)}" alt="" loading="lazy">` : `<span>${esc((c.name || '?').split(' ').map((w) => w[0]).slice(0, 2).join(''))}</span>`}</div>
             <div class="person-name">${esc(c.name)}</div>
-            <div class="person-role">${esc(c.role)}</div>
+            <div class="person-role">${esc(c.role)}</div>${c.pid ? '</a>' : ''}
           </li>`).join('')}
       </ul>
     </section>`;

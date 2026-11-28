@@ -1521,3 +1521,83 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; color: inher
 .ep-nav-label b { font-weight: 800; }
 .ep-hero { touch-action: pan-y; }
 .ep-pane .ep-still { margin-top: 0; }
+
+/* ---------- Person page ---------- */
+.person-link { display: block; color: inherit; }
+.person-head { display: flex; align-items: center; gap: 18px; margin: 8px 0 14px; }
+.person-big-photo {
+  flex: none;
+  width: 112px; height: 112px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(160deg, var(--bg-elev-3), var(--bg-elev-2));
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent-soft), var(--shadow-md);
+}
+.person-big-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
+.person-big-photo span { color: var(--text-faint); font-size: 2rem; font-weight: 800; }
+.person-head.skeleton .person-big-photo { animation: shimmer 1.3s linear infinite; background: linear-gradient(90deg, var(--bg-elev) 0%, var(--bg-elev-3) 50%, var(--bg-elev) 100%); background-size: 200% 100%; }
+.person-head.skeleton > div:last-child { flex: 1; }
+.person-title { margin: 0 0 6px; font-family: var(--font-display); font-size: clamp(1.5rem, 6vw, 2.4rem); font-weight: 850; letter-spacing: -0.025em; line-height: 1.1; }
+.person-meta { display: flex; flex-direction: column; gap: 2px; color: var(--text-dim); font-size: 0.86rem; }
+.person-meta span:first-child { color: var(--accent-ink); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.person-bio { white-space: pre-line; }
+
+.watched-card { display: flex; align-items: center; gap: 16px; }
+.progress-ring { width: 72px; height: 72px; }
+.progress-ring .ring-value small { margin: 0; font-size: 0.7rem; color: var(--text-faint); }
+.watched-big { font-family: var(--font-display); font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; }
+.person-depts { margin-top: 4px; }
+.person-toolbar { align-items: center; }
+.person-toolbar .chips { flex: 1; margin: 0; }
+.self-toggle { margin: 4px 0; color: var(--text-dim); font-size: 0.85rem; }
+.credit-grid { margin-top: 14px; }
+.credit-role { margin-top: 2px; color: var(--text-dim); font-size: 0.72rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.credit-eps {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-elev);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.credit-eps svg { width: 12px; height: 12px; }
+.seen-badge { background: var(--accent); }
+.upcoming-badge {
+  position: absolute;
+  left: 6px; bottom: 6px;
+  z-index: 1;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.credit .tile-score { top: 6px; left: 6px; right: auto; }
+.credit:not(:has(.seen-badge)) .poster img { filter: saturate(0.85); }
+
+.ep-credit-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.ep-credit-list li { display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid var(--border); }
+.ep-code { flex: none; width: 58px; font-weight: 800; font-size: 0.8rem; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+.ep-credit-title { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 0.9rem; font-weight: 600; }
+.ep-credit-title small { font-weight: 500; font-size: 0.75rem; }
+.ep-credit-check { flex: none; display: flex; width: 26px; height: 26px; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid var(--bg-elev-3); }
+.ep-credit-list li.seen .ep-credit-check { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+.ep-credit-check svg { width: 14px; height: 14px; stroke-width: 3; }
+@media (max-width: 599px) {
+  .person-toolbar { flex-wrap: wrap; }
+  .person-toolbar .chips { flex-basis: 100%; }
+  .person-toolbar select { margin-left: auto; }
+}

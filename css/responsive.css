@@ -202,3 +202,15 @@ html, body { overflow-x: clip; }
 @media (min-width: 1400px) {
   .shelf-grid .rec-row { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 }
+
+@media (min-width: 600px) {
+  .person-head { gap: 28px; margin-top: 20px; }
+  .person-big-photo { width: 150px; height: 150px; }
+  .person-meta { flex-direction: row; flex-wrap: wrap; gap: 4px 14px; }
+  .person-meta span:first-child { width: 100%; }
+}
+@media (min-width: 900px) {
+  .person-big-photo { width: 180px; height: 180px; }
+  .person-bio { max-width: 820px; }
+  .watched-card { max-width: 520px; }
+}

@@ -64,8 +64,9 @@ function trailerOf(videos) {
   return pick ? pick.key : null;
 }
 
-/** Top-billed cast as [{ name, role, photo }]. */
+/** Top-billed cast as [{ pid, name, role, photo }]; pid links to the person page. */
 const castOf = (list, roleOf) => (list || []).slice(0, 15).map((c) => ({
+  pid: `tmdb:${c.id}`,
   name: c.name,
   role: roleOf(c) || '',
   photo: tmdbImg(c.profile_path, 'w185'),
@@ -141,7 +142,8 @@ export async function searchShows(query) {
 export async function getMovieDetails(sourceId) {
   const id = sourceId.split(':')[1];
   const m = await tmdb(`/movie/${id}`, { append_to_response: 'credits,videos,recommendations' });
-  const directors = (m.credits?.crew || []).filter((c) => c.job === 'Director').map((c) => c.name);
+  const directorList = (m.credits?.crew || []).filter((c) => c.job === 'Director');
+  const directors = directorList.map((c) => c.name);
   return {
     sourceId,
     title: m.title,
@@ -154,6 +156,7 @@ export async function getMovieDetails(sourceId) {
     runtime: m.runtime || null,
     genres: (m.genres || []).map((g) => g.name),
     directors,
+    crewRefs: directorList.map((c) => ({ pid: `tmdb:${c.id}`, name: c.name, job: 'Director' })),
     publicRating: tmdbPublic(m.vote_average, m.vote_count),
     tagline: m.tagline || '',
     language: languageName(m.original_language),
@@ -219,6 +222,7 @@ async function tmdbShow(id, sourceId) {
     tagline: s.tagline || '',
     language: languageName(s.original_language),
     createdBy: (s.created_by || []).map((c) => c.name),
+    crewRefs: (s.created_by || []).map((c) => ({ pid: `tmdb:${c.id}`, name: c.name, job: 'Creator' })),
     firstAired: s.first_air_date || '',
     lastAired: s.last_air_date || '',
     cast: castOf(s.aggregate_credits?.cast, (c) => (c.roles || []).map((r) => r.character).filter(Boolean)[0]),
@@ -266,6 +270,7 @@ async function tvmazeShow(id, sourceId) {
     firstAired: s.premiered || '',
     lastAired: s.ended || '',
     cast: (s._embedded?.cast || []).slice(0, 15).map((c) => ({
+      pid: c.person?.id ? `tvmaze:${c.person.id}` : null,
       name: c.person?.name || '',
       role: c.character?.name || '',
       photo: c.person?.image?.medium || null,
@@ -283,4 +288,146 @@ async function tvmazeShow(id, sourceId) {
 export async function trending(type) {
   const data = await tmdb(`/trending/${type === 'movie' ? 'movie' : 'tv'}/week`);
   return recsOf(data, type === 'movie' ? 'movie' : 'show', 20);
+}
+
+// ---------- People ----------
+
+const SELF = /^(self|himself|herself|themselves|themself)\b/i;
+const TALK_NEWS = [10767, 10763]; // TMDB TV genres: Talk, News
+
+/**
+ * A person with their full filmography.
+ * credits: [{ key, type, sourceId, title, year, date, poster, dept, role,
+ *             episodes, episodeList, creditId, publicScore, popularity, self }]
+ */
+export async function getPerson(pid) {
+  const [source, id] = pid.split(':');
+  if (source === 'tmdb') return tmdbPerson(id, pid);
+  // TVmaze only knows TV. With a TMDB key, look the person up there by name
+  // so their movies show up too; fall back to TVmaze if that fails.
+  if (hasTmdb()) {
+    try {
+      const tv = await getJSON(`${TVMAZE_API}/people/${id}`);
+      const found = await tmdb('/search/person', { query: tv.name });
+      const match = (found.results || []).find((r) => r.name.toLowerCase() === tv.name.toLowerCase());
+      if (match) return tmdbPerson(match.id, pid);
+    } catch { /* fall back */ }
+  }
+  return tvmazePerson(id, pid);
+}
+
+async function tmdbPerson(id, pid) {
+  const p = await tmdb(`/person/${id}`, { append_to_response: 'combined_credits' });
+  const map = new Map();
+  const add = (c, dept, role) => {
+    const type = c.media_type === 'movie' ? 'movie' : 'show';
+    const key = `${dept}|${type}|${c.id}`;
+    const date = c.release_date || c.first_air_date || '';
+    const prev = map.get(key);
+    if (prev) {
+      if (role && !prev.role.split(' / ').includes(role)) prev.role = prev.role ? `${prev.role} / ${role}` : role;
+      prev.episodes = Math.max(prev.episodes || 0, c.episode_count || 0) || null;
+      return;
+    }
+    map.set(key, {
+      key,
+      type,
+      sourceId: `tmdb:${c.id}`,
+      title: c.title || c.name || '',
+      year: yearOf(date),
+      date,
+      poster: tmdbImg(c.poster_path),
+      dept,
+      role: role || '',
+      episodes: c.episode_count || null,
+      creditId: c.credit_id,
+      publicScore: c.vote_count > 0 && c.vote_average > 0 ? round1(c.vote_average) : null,
+      popularity: c.popularity || 0,
+      self: SELF.test(c.character || '') || (type === 'show' && (c.genre_ids || []).some((g) => TALK_NEWS.includes(g))),
+    });
+  };
+  for (const c of p.combined_credits?.cast || []) add(c, 'Acting', c.character);
+  for (const c of p.combined_credits?.crew || []) add(c, c.department || 'Crew', c.job);
+  return {
+    pid,
+    name: p.name,
+    photo: tmdbImg(p.profile_path, 'h632'),
+    bio: p.biography || '',
+    birthday: p.birthday || '',
+    deathday: p.deathday || '',
+    place: p.place_of_birth || '',
+    knownFor: p.known_for_department || '',
+    credits: [...map.values()],
+  };
+}
+
+/** Episodes a TMDB credit covers (mostly filled in for guest roles). */
+export async function getCreditEpisodes(creditId) {
+  const c = await tmdb(`/credit/${creditId}`);
+  const eps = (c.media?.episodes || []).map((e) => ({
+    season: e.season_number,
+    number: e.episode_number,
+    title: e.name || '',
+    airdate: e.air_date || '',
+  }));
+  const seasons = (c.media?.seasons || []).map((x) => x.season_number).filter((n) => n > 0);
+  return { episodes: eps, seasons };
+}
+
+async function tvmazePerson(id, pid) {
+  const [p, cast, guest] = await Promise.all([
+    getJSON(`${TVMAZE_API}/people/${id}`),
+    getJSON(`${TVMAZE_API}/people/${id}/castcredits?embed[]=show&embed[]=character`).catch(() => []),
+    getJSON(`${TVMAZE_API}/people/${id}/guestcastcredits?embed=episode`).catch(() => []),
+  ]);
+  const credits = new Map();
+  const showCredit = (show, role) => ({
+    key: `Acting|show|${show.id}`,
+    type: 'show',
+    sourceId: `tvmaze:${show.id}`,
+    title: show.name,
+    year: yearOf(show.premiered),
+    date: show.premiered || '',
+    poster: show.image ? show.image.medium : null,
+    dept: 'Acting',
+    role: role || '',
+    episodes: null,
+    episodeList: null,
+    publicScore: show.rating?.average ? round1(show.rating.average) : null,
+    popularity: show.weight || 0,
+    self: SELF.test(role || '') || ['Talk Show', 'News'].includes(show.type),
+  });
+  for (const c of cast) {
+    const show = c._embedded?.show;
+    if (show) credits.set(show.id, showCredit(show, c._embedded?.character?.name));
+  }
+  // Guest roles: group episodes by show, then fetch the shows we don't know yet.
+  const byShow = new Map();
+  for (const g of guest) {
+    const e = g._embedded?.episode;
+    const showId = Number((e?._links?.show?.href || '').split('/').pop());
+    if (!e || !showId) continue;
+    if (!byShow.has(showId)) byShow.set(showId, []);
+    byShow.get(showId).push({ season: e.season, number: e.number, title: e.name || '', airdate: e.airdate || '' });
+  }
+  const missing = [...byShow.keys()].filter((sid) => !credits.has(sid)).slice(0, 25);
+  const shows = await Promise.all(missing.map((sid) => getJSON(`${TVMAZE_API}/shows/${sid}`).catch(() => null)));
+  shows.filter(Boolean).forEach((show) => credits.set(show.id, { ...showCredit(show, ''), guest: true }));
+  for (const [sid, eps] of byShow) {
+    const c = credits.get(sid);
+    if (!c) continue;
+    c.episodeList = eps.sort((a, b) => a.season - b.season || a.number - b.number);
+    c.episodes = eps.length;
+  }
+  return {
+    pid,
+    name: p.name,
+    photo: p.image ? p.image.original || p.image.medium : null,
+    bio: '',
+    birthday: p.birthday || '',
+    deathday: p.deathday || '',
+    place: p.country?.name || '',
+    knownFor: 'Acting',
+    credits: [...credits.values()],
+  };
 }

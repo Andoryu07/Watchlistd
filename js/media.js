@@ -129,6 +129,7 @@ const STALE_MS = 3 * 24 * 60 * 60 * 1000;
 export function isStale(item) {
   if (!item.sourceId) return false;
   if (item.cast === undefined) return true; // added before cast & recommendations existed
+  if (item.cast?.length && item.cast[0].pid === undefined) return true; // cast saved before person links
   return !item.detailsFetchedAt || Date.now() - new Date(item.detailsFetchedAt).getTime() > STALE_MS;
 }
 

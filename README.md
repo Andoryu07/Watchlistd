@@ -16,6 +16,8 @@ as a Progressive Web App (PWA). No account, no server, no social features.
 - **Favorites** and a **watchlist** (with a random "tonight's pick" and
   suggestions based on what you rated highly)
 - **Title pages** with cast, details, trailer and "More like this"
+- **People** – tap an actor (or director / creator) to see their filmography,
+  how much of it you've watched, and which episodes they appear in
 - **Continue watching** – the next episode of every show you're in the middle of
 - **Trending** movies and shows on the search page (TMDB)
 - **Diary** – log when you watched something (date, rating, rewatch, note),
