@@ -32,6 +32,7 @@ export async function render(root) {
   const thisYear = todayISO().slice(0, 4);
 
   root.innerHTML = `
+    <div class="narrow">
     <div class="diary-stats">
       <div><span class="big" data-count>${valid.length}</span><span class="label">Entries</span></div>
       <div><span class="big" data-count>${valid.filter((e) => e.date.startsWith(thisYear)).length}</span><span class="label">In ${thisYear}</span></div>
@@ -48,7 +49,8 @@ export async function render(root) {
         ${years.map((y) => `<option value="${y}">${y}</option>`).join('')}
       </select>
     </div>
-    <div id="d-list"></div>`;
+    <div id="d-list"></div>
+    </div>`;
 
   const list = root.querySelector('#d-list');
   const yearSel = root.querySelector('#d-year');

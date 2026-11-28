@@ -1,0 +1,141 @@
+/* =========================================================
+   Responsive layout: large phones → tablets → desktop.
+   Mobile-first; base styles in style.css target ~360–430px.
+   ========================================================= */
+
+html, body { overflow-x: clip; }
+
+/* Small phones */
+@media (max-width: 360px) {
+  .view { padding-left: 12px; padding-right: 12px; }
+  .hero { margin: 0 -12px; padding-left: 12px; padding-right: 12px; }
+  .hero-poster { width: 96px; }
+  .ring { width: 54px; height: 54px; }
+  .ring-value { font-size: 1rem; }
+  .action span { font-size: 0.66rem; }
+  .tabbar a span { font-size: 0.6rem; }
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
+}
+
+/* Phones in landscape: keep the chrome compact */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root { --tabbar-h: 52px; --topbar-h: 48px; --tabbar-gap: 6px; }
+  .tabbar a { flex-direction: row; gap: 6px; }
+  .hero { padding-top: calc(var(--topbar-h) + var(--safe-top) + 24px); }
+  .sheet { max-height: 96vh; }
+}
+
+/* Large phones / small tablets */
+@media (min-width: 600px) {
+  .view { padding-left: 24px; padding-right: 24px; }
+  .hero { margin: 0 -24px; padding-left: 24px; padding-right: 24px; padding-top: calc(var(--topbar-h) + var(--safe-top) + 110px); }
+  .hero-poster { width: 150px; }
+  .hero-main { gap: 22px; }
+  .ring { width: 76px; height: 76px; }
+  .ring-value { font-size: 1.35rem; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 22px 16px; }
+  .tile-title { font-size: 0.85rem; }
+  .stats-grid { grid-template-columns: repeat(3, 1fr); }
+  .diary-month-title { margin: 0 -24px 2px; padding: 8px 24px; }
+  .heatmap td { min-width: 48px; height: 34px; }
+  .card { padding: 22px; }
+  .heatmap-scroll, .chart-scroll { margin: 0 -22px; padding: 0 22px 4px; }
+}
+
+/* Tablets and desktop: side navigation rail */
+@media (min-width: 900px) {
+  :root { --rail-w: 92px; --content-w: 1120px; }
+
+  .tabbar {
+    top: 12px; bottom: 12px; left: 12px; right: auto;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 6px;
+    width: calc(var(--rail-w) - 12px);
+    max-width: none;
+    height: auto;
+    margin: 0;
+    padding: 14px 8px;
+    border-radius: 26px;
+  }
+  .tabbar a { flex: none; height: 64px; gap: 5px; font-size: 0.68rem; }
+  .tab-indicator { top: 0; bottom: auto; left: 8px; right: 8px; }
+  .tab-add { margin-top: 0; }
+  .rail-brand {
+    display: flex;
+    justify-content: center;
+    margin: 4px 0 18px;
+  }
+  .rail-brand img { width: 44px; height: 44px; border-radius: 12px; box-shadow: var(--shadow-md); }
+
+  .topbar { left: var(--rail-w); padding-left: calc(32px + max(0px, (100vw - var(--rail-w) - var(--content-w)) / 2)); padding-right: calc(24px + max(0px, (100vw - var(--rail-w) - var(--content-w)) / 2)); }
+  .back-btn { margin-left: -10px; }
+  .view, .banner-slot { margin-left: calc(var(--rail-w) + max(0px, (100vw - var(--rail-w) - var(--content-w)) / 2)); margin-right: auto; }
+  .view { padding: calc(var(--topbar-h) + var(--safe-top) + 16px) 32px 48px; }
+  .banner-slot { padding-left: 32px; padding-right: 32px; }
+  .toast { bottom: 28px; left: calc(50% + var(--rail-w) / 2); }
+
+  .sheet-backdrop { padding-left: var(--rail-w); }
+
+  /* Detail pages: wide backdrop, two columns */
+  .hero {
+    margin: 0 -32px;
+    padding: calc(var(--topbar-h) + var(--safe-top) + 170px) 32px 0;
+  }
+  .hero-backdrop {
+    left: calc(50% - 50vw + var(--rail-w) / 2);
+    right: auto;
+    width: calc(100vw - var(--rail-w));
+    min-height: 420px;
+  }
+  .hero-backdrop::after {
+    background:
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.35) 0%, transparent 30%),
+      linear-gradient(to top, var(--bg) 4%, color-mix(in srgb, var(--bg) 60%, transparent) 45%, transparent 90%),
+      linear-gradient(to right, color-mix(in srgb, var(--bg) 70%, transparent), transparent 60%);
+  }
+  .hero-poster { width: 210px; border-radius: 16px; }
+  .hero-main { gap: 32px; }
+  .hero-title { font-size: clamp(2rem, 3.4vw, 3rem); }
+  .hero-meta { font-size: 0.95rem; }
+  .hero-genres { margin: 14px 0 0 242px; }
+  .ring { width: 92px; height: 92px; }
+  .ring-value { font-size: 1.6rem; }
+  .ring-value small { font-size: 0.6rem; }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+    margin-top: 26px;
+  }
+  .detail-side { position: sticky; top: calc(var(--topbar-h) + var(--safe-top) + 16px); }
+  .detail-side .action-row { margin-top: 0; }
+  .detail-main > .section-head .section-title { margin-top: 10px; }
+
+  /* Lists and grids */
+  .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 28px 20px; }
+  .result-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 24px; }
+  .result { margin: 0; }
+  .diary-month-title { margin: 0 0 2px; padding: 8px 4px; border-radius: 10px; }
+  .diary-row { padding: 12px 10px; }
+  .poster-xs { width: 48px; }
+  .diary-stats { gap: 16px; }
+  .toolbar select { max-width: 220px; }
+
+  .narrow { max-width: 820px; margin: 0 auto; }
+
+  /* Settings: two columns of cards */
+  .settings-cols { columns: 2; column-gap: 18px; }
+  .settings-cols > .card { break-inside: avoid; display: inline-block; width: 100%; }
+  .stats-grid { grid-template-columns: repeat(3, 1fr); }
+
+  }
+
+/* Big screens */
+@media (min-width: 1400px) {
+  :root { --content-w: 1280px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .result-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

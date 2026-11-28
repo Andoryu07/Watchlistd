@@ -13,6 +13,7 @@ const APP_FILES = [
   './manifest.webmanifest',
   './css/style.css',
   './css/motion.css',
+  './css/responsive.css',
   './js/app.js',
   './js/backup.js',
   './js/api.js',

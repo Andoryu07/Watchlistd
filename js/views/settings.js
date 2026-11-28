@@ -45,6 +45,7 @@ export async function render(root) {
   const persisted = navigator.storage?.persisted ? await navigator.storage.persisted().catch(() => false) : false;
 
   root.innerHTML = `
+    <div class="settings-cols">
     <section class="card">
       <h2 class="card-title">Your stats</h2>
       <div class="stats-grid">
@@ -139,6 +140,7 @@ export async function render(root) {
       <button class="btn btn-danger btn-block" id="wipe">${icons.trash} Delete all data</button>
     </section>
 
+    </div>
     <p class="faint small center app-footer">Movies & TV · all data stays on this device</p>`;
 
   countUp(root);
