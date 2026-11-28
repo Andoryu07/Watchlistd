@@ -150,6 +150,7 @@ export async function render(root, id) {
 
   function drawGraph() {
     renderGraph(root.querySelector('#graph-slot'), show, {
+      publicLabel: source,
       onPick: (s, e) => {
         const found = findEp(s, e);
         if (found.ep) openEpisode(found.season, found.ep);

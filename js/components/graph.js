@@ -5,6 +5,7 @@ import { esc, average, formatRating, ratingBand, RATING_BANDS, todayISO } from '
 
 const SEASON_COLORS = ['#4dabf7', '#ff922b', '#51cf66', '#f06595', '#cc5de8', '#ffd43b', '#22b8cf', '#ff6b6b', '#94d82d', '#845ef7'];
 const VIEW_KEY = 'graph-view';
+const SOURCE_KEY = 'graph-source';
 
 function cellStyle(r) {
   const band = ratingBand(r);
@@ -52,7 +53,7 @@ function lineChartHTML(show, width) {
   const episodes = [];
   show.seasons.forEach((s, si) => s.episodes.forEach((e) => episodes.push({ s, si, e })));
   const rated = episodes.filter((x) => x.e.rating !== null);
-  if (!rated.length) return '<p class="hint center">Rate some episodes to see the chart.</p>';
+  if (!rated.length) return '<p class="hint center">No ratings to chart yet.</p>';
 
   const H = 240;
   const pad = { top: 16, right: 12, bottom: 34, left: 30 };
@@ -101,21 +102,43 @@ function lineChartHTML(show, width) {
     <p class="faint small chart-note">Dashed lines show each season's average.</p>`;
 }
 
+/** Copy of the show whose episode `rating` is the chosen source's score. */
+function project(show, source) {
+  if (source !== 'public') return show;
+  return {
+    ...show,
+    seasons: show.seasons.map((s) => ({
+      ...s,
+      episodes: s.episodes.map((e) => ({ ...e, rating: e.public ?? null, watched: false })),
+    })),
+  };
+}
+
 /**
  * Render the graph card into `container`.
  * onPick(seasonNumber, episodeNumber) is called when a cell/point is tapped.
+ * publicLabel names the public rating source ("TMDB" / "TVmaze").
  */
-export function renderGraph(container, show, { onPick = () => {} } = {}) {
+export function renderGraph(container, show, { onPick = () => {}, publicLabel = 'Public' } = {}) {
   if (!show.seasons.length) { container.innerHTML = ''; return; }
   let view = localStorage.getItem(VIEW_KEY) || 'grid';
+  const hasPublic = show.seasons.some((s) => s.episodes.some((e) => e.public !== null && e.public !== undefined));
+  let source = hasPublic ? localStorage.getItem(SOURCE_KEY) || 'mine' : 'mine';
 
   container.innerHTML = `
     <section class="card graph-card">
       <div class="card-head">
         <h2 class="card-title">Episode ratings</h2>
-        <div class="segmented segmented-sm">
-          <button data-view="grid">Grid</button>
-          <button data-view="chart">Chart</button>
+        <div class="graph-controls">
+          ${hasPublic ? `
+          <div class="segmented segmented-sm" data-group="source">
+            <button data-source="mine">Yours</button>
+            <button data-source="public">${esc(publicLabel)}</button>
+          </div>` : ''}
+          <div class="segmented segmented-sm" data-group="view">
+            <button data-view="grid">Grid</button>
+            <button data-view="chart">Chart</button>
+          </div>
         </div>
       </div>
       <div class="graph-body"></div>
@@ -125,14 +148,23 @@ export function renderGraph(container, show, { onPick = () => {} } = {}) {
   const body = container.querySelector('.graph-body');
   const draw = () => {
     container.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
-    body.innerHTML = view === 'grid' ? heatmapHTML(show) : lineChartHTML(show, body.clientWidth || 320);
+    container.querySelectorAll('[data-source]').forEach((b) => b.classList.toggle('active', b.dataset.source === source));
+    const data = project(show, source);
+    body.innerHTML = view === 'grid' ? heatmapHTML(data) : lineChartHTML(data, body.clientWidth || 320);
   };
 
-  container.querySelector('.segmented').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-view]');
-    if (!b) return;
-    view = b.dataset.view;
-    try { localStorage.setItem(VIEW_KEY, view); } catch { /* ignore */ }
+  container.querySelector('.graph-controls').addEventListener('click', (e) => {
+    const v = e.target.closest('[data-view]');
+    const src = e.target.closest('[data-source]');
+    if (v) {
+      view = v.dataset.view;
+      try { localStorage.setItem(VIEW_KEY, view); } catch { /* ignore */ }
+    } else if (src) {
+      source = src.dataset.source;
+      try { localStorage.setItem(SOURCE_KEY, source); } catch { /* ignore */ }
+    } else {
+      return;
+    }
     draw();
   });
   body.addEventListener('click', (e) => {
