@@ -9,8 +9,24 @@ const storeOf = (type) => (type === 'movie' ? 'movies' : 'shows');
 
 export async function entriesFor(mediaId) {
   const list = await db.getByIndex('diary', 'mediaId', mediaId);
-  return list.sort((a, b) => b.date.localeCompare(a.date) || (b.addedAt || '').localeCompare(a.addedAt || ''));
+  return list.sort(compareEntries);
 }
+
+/** Newest first: by date, then time watched, then when it was logged. */
+export function compareEntries(a, b) {
+  return b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || '') || (b.addedAt || '').localeCompare(a.addedAt || '');
+}
+
+/** Has this been watched before (so a new log counts as a rewatch)? */
+export async function watchedBefore(item) {
+  if (item.watched || item.rating !== null) return true;
+  return (await entriesFor(item.id)).length > 0;
+}
+
+const nowTime = () => {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
 
 /**
  * Open the log sheet for a movie/show. Pass `entry` to edit an existing one.
@@ -19,13 +35,18 @@ export async function entriesFor(mediaId) {
 export async function openLogSheet(item, entry = null, { openLink = false } = {}) {
   const existing = await entriesFor(item.id);
   const isNew = !entry;
+  // Rewatch "unlocks" once the title has been watched at least once.
+  const seenBefore = isNew
+    ? Boolean(item.watched || item.rating !== null || existing.length)
+    : existing.some((x) => x.id !== entry.id && x.date <= entry.date) || Boolean(entry.rewatch);
   const e = entry ? { ...entry } : {
     id: uid(),
     mediaType: item.type,
     mediaId: item.id,
     date: todayISO(),
+    time: nowTime(),
     rating: item.rating,
-    rewatch: existing.length > 0 || Boolean(item.watched),
+    rewatch: seenBefore,
     season: null,
     note: '',
   };
@@ -39,12 +60,15 @@ export async function openLogSheet(item, entry = null, { openLink = false } = {}
           </select></div>`
       : '';
     sheet.insertAdjacentHTML('beforeend', `
-      <h2>${isNew ? 'Log' : 'Edit entry'}: ${esc(item.title)}</h2>
-      <p class="sheet-sub">${item.year || ''}</p>
-      <div class="field"><label for="l-date">Watched on</label><input type="date" id="l-date" max="${todayISO()}"></div>
+      <h2>${isNew ? (seenBefore ? 'Rewatch' : 'Log') : 'Edit entry'}: ${esc(item.title)}</h2>
+      <p class="sheet-sub">${[item.year, existing.length ? `watched ${existing.length}× before` : ''].filter(Boolean).join(' · ')}</p>
+      <div class="field-row">
+        <div class="field"><label for="l-date">Watched on</label><input type="date" id="l-date" max="${todayISO()}"></div>
+        <div class="field time-field"><label for="l-time">Time</label><input type="time" id="l-time"></div>
+      </div>
       ${seasonOptions}
       <div class="field"><span class="label">Rating</span><div id="l-rating"></div></div>
-      <label class="check"><input type="checkbox" id="l-rewatch"> ${icons.repeat} I've watched this before</label>
+      <label class="check rewatch-check" ${seenBefore ? '' : 'hidden'}><input type="checkbox" id="l-rewatch"> <span class="rewatch-icon">${icons.repeat}</span> This is a rewatch</label>
       <label class="check"><input type="checkbox" id="l-update" checked> Use this as my rating for “${esc(item.title)}”</label>
       <div class="field"><label for="l-note">Diary note</label><textarea id="l-note" placeholder="Where, with whom, first impressions…"></textarea></div>
       <button class="btn btn-primary btn-block" id="l-save">${isNew ? 'Save to diary' : 'Save'}</button>
@@ -53,6 +77,7 @@ export async function openLogSheet(item, entry = null, { openLink = false } = {}
 
     const $ = (s) => sheet.querySelector(s);
     $('#l-date').value = e.date;
+    $('#l-time').value = e.time || '';
     $('#l-rewatch').checked = Boolean(e.rewatch);
     $('#l-note').value = e.note || '';
     if ($('#l-season')) $('#l-season').value = e.season ?? '';
@@ -64,13 +89,14 @@ export async function openLogSheet(item, entry = null, { openLink = false } = {}
 
     $('#l-save').onclick = async () => {
       e.date = $('#l-date').value || todayISO();
+      e.time = $('#l-time').value || '';
       e.rating = rating;
-      e.rewatch = $('#l-rewatch').checked;
+      e.rewatch = seenBefore && $('#l-rewatch').checked;
       e.note = $('#l-note').value.trim();
       e.season = $('#l-season') && $('#l-season').value ? Number($('#l-season').value) : null;
       await db.put('diary', e);
 
-      let dirty = false;
+      let dirty = Boolean(item.preview); // logging saves an unsaved preview
       if (!item.watched) { item.watched = true; dirty = true; }
       if (item.watchlist) { item.watchlist = false; dirty = true; }
       if (rating !== null && !updateRow.hidden && $('#l-update').checked) { item.rating = rating; dirty = true; }
@@ -96,9 +122,9 @@ export function diaryRowsHTML(entries) {
   if (!entries.length) return '<p class="hint">No diary entries yet. Use “Log” to record when you watched it.</p>';
   return `<ul class="mini-diary">${entries.map((e) => `
     <li data-entry="${e.id}">
-      <span class="mini-date">${formatDate(e.date)}</span>
+      <span class="mini-date">${formatDate(e.date)}${e.time ? ` <span class="faint">${e.time}</span>` : ''}</span>
       <span class="mini-what">${e.season ? `Season ${e.season}` : ''}</span>
-      ${e.rewatch ? `<span class="mini-icon" title="Rewatch">${icons.repeat}</span>` : ''}
+      ${e.rewatch ? `<span class="mini-icon rewatch-icon" title="Rewatch">${icons.repeat}</span>` : ''}
       ${e.note ? `<span class="mini-icon" title="Has note">${icons.text}</span>` : ''}
       ${e.rating !== null ? starsHTML(e.rating) : ''}
     </li>`).join('')}</ul>`;
@@ -107,9 +133,21 @@ export function diaryRowsHTML(entries) {
 /** Render the "Your diary" card for a title and wire up the Log button. */
 export async function mountDiarySection(root, item, onSaved = () => {}) {
   const slot = root.querySelector('.action-slot');
-  if (slot) {
-    slot.innerHTML = `<button class="action log" id="log-btn">${icons.calendar}<span>Log</span></button>`;
-  }
+  // "Log" for a first watch; becomes "Rewatch" once you've seen it.
+  const syncLogBtn = async () => {
+    if (!slot) return;
+    const again = await watchedBefore(item);
+    slot.innerHTML = `<button class="action log ${again ? 'again' : ''}" id="log-btn">${again ? icons.repeat : icons.calendar}<span>${again ? 'Rewatch' : 'Log'}</span></button>`;
+    slot.querySelector('#log-btn').onclick = async () => {
+      if ((await openLogSheet(item)) === 'saved') {
+        onSaved();
+        draw();
+      }
+    };
+  };
+  const onDb = (e) => { if (e.detail.record === item) syncLogBtn(); };
+  window.addEventListener('db-saved', onDb);
+  window.addEventListener('hashchange', () => window.removeEventListener('db-saved', onDb), { once: true });
   let container = root.querySelector('#diary-card');
   if (!container) {
     container = document.createElement('section');
@@ -137,12 +175,6 @@ export async function mountDiarySection(root, item, onSaved = () => {}) {
     });
   }
 
-  root.querySelector('#log-btn')?.addEventListener('click', async () => {
-    if ((await openLogSheet(item)) === 'saved') {
-      onSaved();
-      draw();
-    }
-  });
-
+  await syncLogBtn();
   await draw();
 }

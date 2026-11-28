@@ -1625,3 +1625,11 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; color: inher
   background-size: 200% 100%;
   animation: shimmer 1.3s linear infinite;
 }
+
+/* ---------- Rewatch ---------- */
+.rewatch-icon { color: var(--accent-ink) !important; }
+.rewatch-icon svg { stroke-width: 2.4; }
+.rewatch-check .rewatch-icon { display: flex; }
+.action.log.again { color: var(--accent-ink); }
+.day-time { margin-top: 1px; font-size: 0.6rem; font-weight: 700; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.time-field { flex: 0 0 120px !important; }

@@ -2,7 +2,7 @@ import { setTopbar, icons, emptyState } from '../ui.js';
 import { esc, parseISODate, todayISO } from '../utils.js';
 import * as db from '../db.js';
 import { starsHTML } from '../components/rating.js';
-import { openLogSheet } from '../components/log.js';
+import { openLogSheet, compareEntries } from '../components/log.js';
 import { countUp } from '../motion.js';
 import { activityHTML, scrollActivityToEnd } from '../components/activity.js';
 import { collectWatches } from '../stats.js';
@@ -106,7 +106,7 @@ export async function render(root) {
     const shown = valid
       .filter((e) => state.type === 'all' || e.mediaType === state.type)
       .filter((e) => state.year === 'all' || e.date.startsWith(state.year))
-      .sort((a, b) => b.date.localeCompare(a.date) || (b.addedAt || '').localeCompare(a.addedAt || ''));
+      .sort(compareEntries);
 
     if (!shown.length) {
       list.innerHTML = emptyState({ icon: icons.calendar, title: 'No entries', text: 'Nothing logged for this filter.' });
@@ -137,6 +137,7 @@ export async function render(root) {
         <div class="diary-day">
           <span class="day-num">${d.getDate()}</span>
           <span class="day-name">${d.toLocaleDateString(undefined, { weekday: 'short' })}</span>
+          ${e.time ? `<span class="day-time">${esc(e.time)}</span>` : ''}
         </div>
         <div class="poster poster-xs">${item.poster ? `<img src="${esc(item.poster)}" alt="" loading="lazy">` : icons[item.type === 'movie' ? 'film' : 'tv']}</div>
         <div class="diary-body">
@@ -149,7 +150,7 @@ export async function render(root) {
         </div>
         <div class="diary-icons">
           ${item.favorite ? `<span class="fav">${icons.heart}</span>` : ''}
-          ${e.rewatch ? `<span title="Rewatch">${icons.repeat}</span>` : ''}
+          ${e.rewatch ? `<span class="rewatch-icon" title="Rewatch">${icons.repeat}</span>` : ''}
           ${e.note ? `<span title="Has note">${icons.text}</span>` : ''}
         </div>
       </li>`;
