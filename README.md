@@ -13,7 +13,7 @@ as a Progressive Web App (PWA). No account, no server, no social features.
 - **Favorites** and a **watchlist** (with a random "tonight's pick")
 - **Diary** – log when you watched something (date, rating, rewatch, note),
   grouped by month
-- **Backup** – export/import everything as a JSON file
+- **Backups** – automatic daily snapshots and backup files, export/import as JSON
 - Works offline once loaded; posters are cached as you browse
 
 ## Where the data lives
@@ -28,9 +28,20 @@ Movie/show details are looked up online only when you search and add a title:
   (Settings → Movie database). With a key, TMDB is also used for TV shows.
 - Anything can also be added **manually** (title, year, episodes per season).
 
-Because the data only lives on the device, **export a backup now and then**
-(Settings → Export backup) and keep the file somewhere safe (iCloud Drive,
-Google Drive…). Import it again to restore or move to a new phone.
+GitHub only hosts the app's code. Your library never leaves the device, so a
+GitHub outage can't affect it, and the installed app keeps working offline.
+
+### Automatic backups
+
+- **Daily snapshots** – once every 24 hours (and before any import, restore or
+  "delete all") a full copy of the library is stored inside the app. The last
+  14 days are kept and can be restored or saved as a file from Settings.
+- **Daily backup file** – once every 24 hours the app either downloads a JSON
+  backup automatically (desktop / Android) or shows a reminder banner you tap
+  to save the file to Files, iCloud Drive or Google Drive (iPhone, where Safari
+  doesn't allow silent downloads). Choose the mode in Settings → Backup.
+
+Import a backup file to restore it or move to a new phone.
 
 ## Getting a TMDB API key
 
@@ -78,7 +89,8 @@ manifest.webmanifest    PWA manifest
 sw.js                   service worker (offline cache)
 css/style.css           styles
 js/app.js               hash router
-js/db.js                IndexedDB storage + backup
+js/db.js                IndexedDB storage + import/export
+js/backup.js            automatic daily snapshots and backup files
 js/api.js               TMDB / TVmaze lookups
 js/media.js             creating and updating movie/show records
 js/components/          rating input, episode graph, diary logging, shared detail UI

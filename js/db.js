@@ -1,7 +1,7 @@
 // Local persistence on top of IndexedDB. Everything lives on the device.
 
 const DB_NAME = 'movies-tv';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 export const STORES = ['movies', 'shows', 'diary'];
 
 let dbPromise = null;
@@ -19,8 +19,14 @@ function open() {
         diary.createIndex('date', 'date');
         diary.createIndex('mediaId', 'mediaId');
       }
+      // Automatic snapshots of the stores above (see backup.js).
+      if (!db.objectStoreNames.contains('backups')) db.createObjectStore('backups', { keyPath: 'id' });
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => db.close(); // let a newer version of the app upgrade
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
   });
   return dbPromise;
@@ -52,6 +58,11 @@ export const del = (store, id) => tx(store, 'readwrite', (s) => promisify(s.dele
 export function put(store, record) {
   record.updatedAt = new Date().toISOString();
   if (!record.addedAt) record.addedAt = record.updatedAt;
+  return tx(store, 'readwrite', (s) => promisify(s.put(record))).then(() => record);
+}
+
+/** Store a record as-is, without touching its timestamps. */
+export function putRaw(store, record) {
   return tx(store, 'readwrite', (s) => promisify(s.put(record))).then(() => record);
 }
 

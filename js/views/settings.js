@@ -1,10 +1,30 @@
-import { setTopbar, toast, icons, openSheet, confirmSheet } from '../ui.js';
-import { esc, average, formatRating, todayISO, formatDate } from '../utils.js';
+import { setTopbar, toast, icons, openSheet, confirmSheet, hideBanner } from '../ui.js';
+import { esc, average, formatRating, formatDate } from '../utils.js';
 import { getTmdbKey, setTmdbKey, testTmdbKey } from '../api.js';
 import * as db from '../db.js';
 import { scoreHTML } from '../components/rating.js';
+import {
+  FILE_MODES, getFileMode, setFileMode, lastFileBackup, exportToFile, listSnapshots,
+  createSnapshot, restoreSnapshot, deleteSnapshot, saveFile, backupFileName,
+} from '../backup.js';
 
-const LAST_BACKUP = 'lastBackup';
+const SNAPSHOT_LABELS = {
+  auto: 'Daily',
+  manual: 'Manual',
+  'before-import': 'Before import',
+  'before-restore': 'Before restore',
+  'before-delete': 'Before delete all',
+};
+
+function timeAgo(iso) {
+  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? 'yesterday' : `${days} days ago`;
+}
 
 function daysSince(iso) {
   if (!iso) return Infinity;
@@ -18,7 +38,9 @@ export async function render(root) {
   const episodes = shows.flatMap((s) => s.seasons.flatMap((x) => x.episodes));
   const ratedMovies = movies.filter((m) => m.rating !== null);
   const favorites = [...movies, ...shows].filter((x) => x.favorite).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
-  const lastBackup = localStorage.getItem(LAST_BACKUP);
+  const lastBackup = lastFileBackup();
+  const snapshots = await listSnapshots();
+  const fileMode = getFileMode();
   const persisted = navigator.storage?.persisted ? await navigator.storage.persisted().catch(() => false) : false;
 
   root.innerHTML = `
@@ -44,23 +66,53 @@ export async function render(root) {
     </section>
 
     <section class="card">
-      <h2 class="card-title">Backup</h2>
+      <h2 class="card-title">${icons.shield} Backup</h2>
       <p class="muted small">
-        Your data is stored only in this browser on this device. Export a backup regularly
-        (e.g. to iCloud Drive / Google Drive) so you can restore it if the browser data is cleared
-        or you switch phones.
+        Your library lives only on this device — GitHub just hosts the app's code, so an outage
+        there can't touch your data, and the installed app keeps working offline.
+        Backup files protect you if the browser's data is ever wiped or you switch phones.
       </p>
-      <p class="small ${daysSince(lastBackup) > 30 && (movies.length || shows.length) ? 'warn' : 'faint'}">
-        ${lastBackup ? `Last backup: ${formatDate(lastBackup.slice(0, 10))}` : 'No backup exported yet.'}
+      <p class="small ${daysSince(lastBackup) > 7 && (movies.length || shows.length) ? 'warn' : 'faint'}">
+        ${lastBackup ? `Last backup file: ${formatDate(lastBackup.slice(0, 10))} (${timeAgo(lastBackup)})` : 'No backup file saved yet.'}
       </p>
       <div class="btn-row">
-        <button class="btn btn-primary" id="export">Export backup</button>
-        <button class="btn" id="import">Import backup</button>
+        <button class="btn btn-primary" id="export">${icons.download} Save backup file</button>
+        <button class="btn" id="import">${icons.upload} Import</button>
+      </div>
+      <div class="field" style="margin-top:16px">
+        <label for="file-mode">Daily backup file</label>
+        <select id="file-mode">
+          ${Object.entries(FILE_MODES).map(([k, v]) => `<option value="${k}" ${k === fileMode ? 'selected' : ''}>${v}</option>`).join('')}
+        </select>
+        <span class="faint small">
+          Once every 24 hours the app saves a file to your Downloads (where the browser allows it),
+          or shows a reminder you can tap to save it to Files / iCloud Drive / Google Drive.
+          On iPhone, pick “Remind me” — Safari doesn't allow silent downloads.
+        </span>
       </div>
       <input type="file" id="import-file" accept="application/json,.json" hidden>
       <p class="faint small storage-note">
         ${persisted ? `${icons.check} Persistent storage granted — the browser won't clear it automatically.` : 'Tip: install the app to your home screen so the browser keeps your data.'}
       </p>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">${icons.clock} Automatic snapshots</h2>
+        <button class="btn btn-sm" id="snap-now">${icons.plus} Now</button>
+      </div>
+      <p class="muted small">
+        A copy of your library is kept inside the app every 24 hours (last 14 days), and before
+        any import, restore or delete. Use these to undo mistakes.
+      </p>
+      ${snapshots.length ? `<ul class="snapshots">${snapshots.map((snap) => `
+        <li data-snap="${snap.id}">
+          <div class="snap-body">
+            <div class="snap-title">${formatDate(snap.createdAt.slice(0, 10))} <span class="faint">${new Date(snap.createdAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span></div>
+            <div class="faint small">${SNAPSHOT_LABELS[snap.reason] || esc(snap.reason)} · ${snap.counts.movies} movies · ${snap.counts.shows} shows · ${snap.counts.diary} diary</div>
+          </div>
+          <button class="icon-btn" data-snap-act="menu" aria-label="Snapshot options">${icons.more}</button>
+        </li>`).join('')}</ul>` : '<p class="faint small">No snapshots yet — the first one is made automatically once you have something in your library.</p>'}
     </section>
 
     <section class="card">
@@ -121,31 +173,66 @@ export async function render(root) {
 
   // ---------- Backup ----------
   root.querySelector('#export').onclick = async () => {
-    const data = await db.exportAll();
-    const json = JSON.stringify(data, null, 1);
-    const name = `movies-tv-backup-${todayISO()}.json`;
-    const file = new File([json], name, { type: 'application/json' });
-    const mobile = matchMedia('(pointer: coarse)').matches;
     try {
-      if (mobile && navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: name });
-      } else {
-        const url = URL.createObjectURL(file);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-      }
-      localStorage.setItem(LAST_BACKUP, new Date().toISOString());
-      toast('Backup exported');
+      await exportToFile();
+      hideBanner();
+      toast('Backup saved');
       render(root);
     } catch (err) {
       if (err.name !== 'AbortError') toast(`Export failed: ${err.message}`);
     }
   };
+
+  root.querySelector('#file-mode').onchange = (e) => {
+    setFileMode(e.target.value);
+    toast(e.target.value === 'off' ? 'Daily backup file turned off' : 'Daily backup file updated');
+  };
+
+  // ---------- Snapshots ----------
+  root.querySelector('#snap-now').onclick = async () => {
+    const snap = await createSnapshot('manual');
+    toast(snap ? 'Snapshot saved' : 'Nothing to back up yet');
+    render(root);
+  };
+
+  root.querySelectorAll('[data-snap]').forEach((li) => {
+    li.querySelector('[data-snap-act]').onclick = async () => {
+      const snap = snapshots.find((x) => x.id === li.dataset.snap);
+      const action = await openSheet((sheet, close) => {
+        sheet.insertAdjacentHTML('beforeend', `
+          <h2>Snapshot from ${formatDate(snap.createdAt.slice(0, 10))}</h2>
+          <p class="sheet-sub">${snap.counts.movies} movies, ${snap.counts.shows} shows, ${snap.counts.diary} diary entries</p>
+          <div class="menu">
+            <button class="menu-item" data-a="restore">${icons.refresh}<span>Restore this snapshot</span></button>
+            <button class="menu-item" data-a="file">${icons.download}<span>Save as backup file</span></button>
+            <button class="menu-item danger" data-a="delete">${icons.trash}<span>Delete snapshot</span></button>
+          </div>`);
+        sheet.querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => close(b.dataset.a); });
+      });
+      if (action === 'restore') {
+        const ok = await confirmSheet({
+          title: 'Restore this snapshot?',
+          message: 'Your current library will be replaced. A snapshot of it is saved first, so you can switch back.',
+          confirmLabel: 'Restore',
+          danger: false,
+        });
+        if (!ok) return;
+        await restoreSnapshot(snap.id);
+        toast('Snapshot restored');
+        render(root);
+      } else if (action === 'file') {
+        try {
+          await saveFile(snap.data, backupFileName(snap.createdAt.slice(0, 10)));
+        } catch (err) {
+          if (err.name !== 'AbortError') toast(err.message);
+        }
+      } else if (action === 'delete') {
+        await deleteSnapshot(snap.id);
+        toast('Snapshot deleted');
+        render(root);
+      }
+    };
+  });
 
   const fileInput = root.querySelector('#import-file');
   root.querySelector('#import').onclick = () => fileInput.click();
@@ -176,6 +263,7 @@ export async function render(root) {
     });
     if (!mode) return;
     try {
+      await createSnapshot('before-import');
       const counts = await db.importAll(data, { replace: mode === 'replace' });
       toast(`Imported ${counts.movies} movies, ${counts.shows} shows, ${counts.diary} entries`);
       render(root);
@@ -188,10 +276,11 @@ export async function render(root) {
   root.querySelector('#wipe').onclick = async () => {
     const ok = await confirmSheet({
       title: 'Delete all data?',
-      message: 'Every movie, show, rating, review and diary entry on this device will be removed. Export a backup first if you might want it back.',
+      message: 'Every movie, show, rating, review and diary entry on this device will be removed. A snapshot is kept under “Automatic snapshots” in case you change your mind.',
       confirmLabel: 'Delete everything',
     });
     if (!ok) return;
+    await createSnapshot('before-delete');
     await db.clearAll();
     toast('All data deleted');
     render(root);

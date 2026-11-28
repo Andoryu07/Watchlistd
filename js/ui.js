@@ -15,6 +15,11 @@ export const icons = {
   text: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
   refresh: '<svg viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/></svg>',
   more: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>',
+  shield: '<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>',
+  download: '<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>',
+  upload: '<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>',
+  clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg>',
 };
 
@@ -93,4 +98,36 @@ export function confirmSheet({ title, message = '', confirmLabel = 'Delete', dan
 
 export function emptyState({ icon = icons.film, title, text = '', action = '' }) {
   return `<div class="empty">${icon}<h2>${title}</h2>${text ? `<p>${text}</p>` : ''}${action}</div>`;
+}
+
+/**
+ * Show a dismissible banner under the top bar.
+ * actions: [{ label, primary, run }] — `run` may return a promise; the banner
+ * closes after it unless it returns false.
+ */
+export function showBanner({ icon = '', title, text = '', actions = [] }) {
+  const slot = document.getElementById('banner-slot');
+  slot.innerHTML = `
+    <div class="banner" role="status">
+      <div class="banner-icon">${icon}</div>
+      <div class="banner-body"><strong></strong><p></p></div>
+      <div class="banner-actions">${actions.map((a, i) => `<button class="btn btn-sm ${a.primary ? 'btn-primary' : 'btn-ghost'}" data-i="${i}"></button>`).join('')}</div>
+    </div>`;
+  slot.querySelector('strong').textContent = title;
+  slot.querySelector('p').textContent = text;
+  slot.querySelectorAll('[data-i]').forEach((b) => {
+    const action = actions[Number(b.dataset.i)];
+    b.textContent = action.label;
+    b.onclick = async () => {
+      const keep = await action.run?.();
+      if (keep !== false) hideBanner();
+    };
+  });
+}
+
+export function hideBanner() {
+  const banner = document.querySelector('#banner-slot .banner');
+  if (!banner) return;
+  banner.classList.add('leaving');
+  setTimeout(() => { document.getElementById('banner-slot').innerHTML = ''; }, 250);
 }

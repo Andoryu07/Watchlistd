@@ -2,7 +2,7 @@
 // App files are served stale-while-revalidate (updates show on next launch),
 // posters are cached on first view, API requests always go to the network.
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const APP_CACHE = `app-${VERSION}`;
 const IMG_CACHE = 'images';
 const IMG_CACHE_LIMIT = 600;
@@ -13,6 +13,7 @@ const APP_FILES = [
   './manifest.webmanifest',
   './css/style.css',
   './js/app.js',
+  './js/backup.js',
   './js/api.js',
   './js/db.js',
   './js/media.js',

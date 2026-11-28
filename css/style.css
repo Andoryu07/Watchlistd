@@ -729,3 +729,30 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .storage-note svg { width: 14px; height: 14px; vertical-align: -2px; color: var(--accent); }
 .menu-item b { font-weight: 700; }
 .menu-item > span { padding: 8px 0; line-height: 1.35; }
+
+/* ---------- Banner & snapshots ---------- */
+.banner-slot { max-width: 900px; margin: 0 auto; padding: 0 16px; }
+.banner-slot:empty { display: none; }
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-elev));
+  animation: slide-up 0.25s ease-out;
+}
+.banner.leaving { opacity: 0; transform: translateY(-8px); transition: 0.25s; }
+.banner-icon { display: flex; color: var(--accent); }
+.banner-icon svg { width: 26px; height: 26px; }
+.banner-body { flex: 1; min-width: 180px; }
+.banner-body p { margin: 2px 0 0; color: var(--text-dim); font-size: 0.85rem; }
+.banner-actions { display: flex; gap: 6px; margin-left: auto; }
+.card-title svg { width: 18px; height: 18px; vertical-align: -3px; margin-right: 4px; color: var(--accent); }
+.snapshots { list-style: none; margin: 8px 0 0; padding: 0; }
+.snapshots li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--border); }
+.snap-body { flex: 1; min-width: 0; }
+.snap-title { font-weight: 600; font-size: 0.92rem; }

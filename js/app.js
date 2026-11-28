@@ -1,6 +1,7 @@
 // App entry point: hash router and view lifecycle.
 
-import { setTopbar, emptyState, icons } from './ui.js';
+import { setTopbar, emptyState, icons, showBanner, toast } from './ui.js';
+import { runDailyBackup, exportToFile, snoozeReminder } from './backup.js';
 import { requestPersistence } from './db.js';
 
 /**
@@ -77,6 +78,36 @@ document.getElementById('back-btn').addEventListener('click', () => {
 if (!location.hash) location.replace(DEFAULT_ROUTE);
 router();
 requestPersistence();
+
+// ---------- Automatic daily backups ----------
+function backupReminder() {
+  showBanner({
+    icon: icons.shield,
+    title: 'Daily backup',
+    text: 'Save today\'s backup file so your library is safe outside the browser.',
+    actions: [
+      { label: 'Later', run: () => snoozeReminder(12) },
+      {
+        label: 'Save file',
+        primary: true,
+        run: async () => {
+          try {
+            await exportToFile();
+            toast('Backup saved');
+          } catch (err) {
+            if (err.name === 'AbortError') return false;
+            toast(`Backup failed: ${err.message}`);
+          }
+          return true;
+        },
+      },
+    ],
+  });
+}
+const dailyBackup = () => runDailyBackup({ onReminder: backupReminder });
+setTimeout(dailyBackup, 1500);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') dailyBackup(); });
+setInterval(dailyBackup, 60 * 60 * 1000);
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
