@@ -431,3 +431,54 @@ async function tvmazePerson(id, pid) {
     credits: [...credits.values()],
   };
 }
+
+// ---------- Genres ----------
+
+const GENRE_CACHE = 'tmdb-genres';
+export const normGenre = (name) => (name || '').toLowerCase().replace(/[^a-z]/g, '');
+// Movie and TV genre names differ on TMDB (and TVmaze); map between them.
+const GENRE_ALIASES = {
+  movie: { scififantasy: ['sciencefiction', 'fantasy'], actionadventure: ['action', 'adventure'], warpolitics: ['war'] },
+  show: { sciencefiction: ['scififantasy'], fantasy: ['scififantasy'], action: ['actionadventure'], adventure: ['actionadventure'], war: ['warpolitics'] },
+};
+
+/** Names a genre may go by for a given type, e.g. "Science-Fiction" → ["sciencefiction", "scififantasy"]. */
+export function genreKeys(name, type) {
+  const n = normGenre(name);
+  const other = type === 'movie' ? 'show' : 'movie';
+  return [...new Set([n, ...(GENRE_ALIASES[type][n] || []), ...(GENRE_ALIASES[other][n] || [])])];
+}
+
+/** TMDB genre lists, cached for a week: { movie: [{id, name}], show: [...] } */
+export async function genreLists() {
+  try {
+    const c = JSON.parse(localStorage.getItem(GENRE_CACHE));
+    if (c && Date.now() - c.at < 7 * 864e5) return c.lists;
+  } catch { /* ignore */ }
+  const [m, t] = await Promise.all([tmdb('/genre/movie/list'), tmdb('/genre/tv/list')]);
+  const lists = { movie: m.genres || [], show: t.genres || [] };
+  try { localStorage.setItem(GENRE_CACHE, JSON.stringify({ at: Date.now(), lists })); } catch { /* ignore */ }
+  return lists;
+}
+
+/** TMDB genre id for a genre name and type, or null if that type has no such genre. */
+export async function genreIdFor(name, type) {
+  const lists = await genreLists();
+  const keys = genreKeys(name, type);
+  const hit = lists[type].find((g) => normGenre(g.name) === keys[0]) || lists[type].find((g) => keys.includes(normGenre(g.name)));
+  return hit ? hit.id : null;
+}
+
+/** Browse a genre: sort is 'popular' | 'top' | 'new'. */
+export async function discover(type, genreId, sort = 'popular', page = 1) {
+  const today = new Date().toISOString().slice(0, 10);
+  const params = { with_genres: genreId, page, include_adult: 'false' };
+  if (sort === 'popular') params.sort_by = 'popularity.desc';
+  if (sort === 'top') Object.assign(params, { sort_by: 'vote_average.desc', 'vote_count.gte': type === 'movie' ? 1000 : 300 });
+  if (sort === 'new') {
+    Object.assign(params, { sort_by: type === 'movie' ? 'primary_release_date.desc' : 'first_air_date.desc', 'vote_count.gte': 20 });
+    params[type === 'movie' ? 'primary_release_date.lte' : 'first_air_date.lte'] = today;
+  }
+  const data = await tmdb(`/discover/${type === 'movie' ? 'movie' : 'tv'}`, params);
+  return { results: recsOf(data, type, 20), totalPages: Math.min(data.total_pages || 1, 500) };
+}

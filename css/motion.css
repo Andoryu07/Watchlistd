@@ -371,3 +371,6 @@ img.broken { display: none; }
   .qa-btn:hover { transform: scale(1.12); background: var(--accent); color: var(--accent-contrast); }
   .qa-inline .qa-btn:hover { background: var(--accent-soft); color: var(--accent-ink); }
 }
+@media (hover: hover) and (pointer: fine) {
+  .hero-genres a:hover { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
+}

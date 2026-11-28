@@ -29,7 +29,7 @@ export function heroHTML(item, metaLine) {
           <div class="hero-ring" id="hero-ring">${scoreRingHTML(item.rating)}</div>
         </div>
       </div>
-      ${item.genres?.length ? `<div class="hero-genres">${item.genres.map((g) => `<span>${esc(g)}</span>`).join('')}</div>` : ''}
+      ${item.genres?.length ? `<div class="hero-genres">${item.genres.map((g) => `<a href="#/genre/${item.type}/${encodeURIComponent(g)}">${esc(g)}</a>`).join('')}</div>` : ''}
     </header>`;
 }
 

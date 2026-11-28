@@ -18,6 +18,14 @@ as a Progressive Web App (PWA). No account, no server, no social features.
 - **Title pages** with cast, details, trailer and "More like this"
 - **People** – tap an actor (or director / creator) to see their filmography,
   how much of it you've watched, and which episodes they appear in
+- **Genres** – tap a genre to see your titles in it and explore popular,
+  top rated and new ones
+- **Previews** – opening a title from search, recommendations or a filmography
+  doesn't add it; it's saved once you rate, log, favorite or watchlist it
+- **Quick actions** – hover a poster (computer) or press and hold it (phone)
+  to log it as watched, add it to your watchlist or favorite it
+- **Rewatches** – once you've seen something, "Log" becomes "Rewatch"; diary
+  entries record the date and time and mark rewatches
 - **Continue watching** – the next episode of every show you're in the middle of
 - **Trending** movies and shows on the search page (TMDB)
 - **Diary** – log when you watched something (date, rating, rewatch, note),
