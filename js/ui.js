@@ -36,6 +36,8 @@ let toastTimer;
 export function toast(message) {
   const el = document.getElementById('toast');
   el.textContent = message;
+  el.classList.remove('show');
+  void el.offsetWidth;
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
@@ -44,6 +46,7 @@ export function toast(message) {
 /**
  * Open a bottom sheet. `render(sheetEl, close)` fills it.
  * Returns a promise resolved with whatever is passed to close().
+ * Sheets animate in/out and can be swiped down to dismiss.
  */
 export function openSheet(render) {
   return new Promise((resolve) => {
@@ -61,8 +64,13 @@ export function openSheet(render) {
       closed = true;
       window.removeEventListener('hashchange', onNav);
       document.removeEventListener('keydown', onKey);
-      backdrop.remove();
-      document.body.style.overflow = '';
+      const instant = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      backdrop.classList.add('closing');
+      sheet.style.transform = '';
+      setTimeout(() => {
+        backdrop.remove();
+        if (!document.querySelector('.sheet-backdrop')) document.body.style.overflow = '';
+      }, instant ? 0 : 230);
       resolve(value);
     };
     const onNav = () => close(undefined);
@@ -71,6 +79,39 @@ export function openSheet(render) {
     backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(undefined); });
     window.addEventListener('hashchange', onNav);
     document.addEventListener('keydown', onKey);
+
+    // Swipe down to dismiss (when the sheet is scrolled to the top).
+    let startY = null;
+    let dy = 0;
+    let startT = 0;
+    sheet.addEventListener('touchstart', (e) => {
+      if (e.target.closest('input, textarea, select, .stars-lg') || sheet.scrollTop > 0) return;
+      startY = e.touches[0].clientY;
+      startT = Date.now();
+      dy = 0;
+    }, { passive: true });
+    sheet.addEventListener('touchmove', (e) => {
+      if (startY === null) return;
+      dy = e.touches[0].clientY - startY;
+      if (dy <= 0) { sheet.style.transform = ''; return; }
+      e.preventDefault();
+      sheet.classList.add('dragging');
+      sheet.style.transform = `translateY(${dy}px)`;
+      backdrop.style.setProperty('--drag', String(Math.max(0, 1 - dy / 400)));
+    }, { passive: false });
+    sheet.addEventListener('touchend', () => {
+      if (startY === null) return;
+      const velocity = dy / Math.max(1, Date.now() - startT);
+      sheet.classList.remove('dragging');
+      backdrop.style.removeProperty('--drag');
+      startY = null;
+      if (dy > 120 || (dy > 40 && velocity > 0.6)) {
+        sheet.style.transform = `translateY(${dy}px)`;
+        close(undefined);
+      } else {
+        sheet.style.transform = '';
+      }
+    });
 
     document.body.appendChild(backdrop);
     document.body.style.overflow = 'hidden';

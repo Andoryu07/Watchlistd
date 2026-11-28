@@ -3,6 +3,7 @@
 import { esc, debounce } from '../utils.js';
 import { icons, openSheet, confirmSheet, toast } from '../ui.js';
 import { scoreRingHTML } from './rating.js';
+import { pop, haptic } from '../motion.js';
 import * as db from '../db.js';
 
 export function heroHTML(item, metaLine) {
@@ -78,6 +79,8 @@ export function bindToggles(root, item, store, onChange = () => {}) {
       if (key === 'watched' && item.watched && item.watchlist) item.watchlist = false;
       await db.put(store, item);
       syncToggles(root, item);
+      if (item[key]) pop(btn.querySelector('svg'));
+      haptic();
       const msg = {
         favorite: item.favorite ? 'Added to favorites' : 'Removed from favorites',
         watchlist: item.watchlist ? 'Added to watchlist' : 'Removed from watchlist',

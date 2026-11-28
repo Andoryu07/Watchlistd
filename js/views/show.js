@@ -9,6 +9,7 @@ import {
 import { refreshShow } from '../media.js';
 import { renderGraph } from '../components/graph.js';
 import { mountDiarySection } from '../components/log.js';
+import { pop, haptic } from '../motion.js';
 
 const isSeen = (e) => e.watched || e.rating !== null;
 const epCode = (s, e) => `S${String(s).padStart(2, '0')}E${String(e).padStart(2, '0')}`;
@@ -193,6 +194,8 @@ export async function render(root, id) {
       ep.watchedAt = ep.watched ? (ep.watchedAt || todayISO()) : null;
       await save();
       changed();
+      haptic();
+      if (ep.watched) pop(seasonsEl.querySelector(`.episode[data-s="${season.number}"][data-e="${ep.number}"] .ep-check`));
     } else {
       openEpisode(season, ep);
     }

@@ -3,6 +3,7 @@ import { esc, average, formatRating, formatDate } from '../utils.js';
 import { getTmdbKey, setTmdbKey, testTmdbKey } from '../api.js';
 import * as db from '../db.js';
 import { scoreHTML } from '../components/rating.js';
+import { countUp } from '../motion.js';
 import {
   FILE_MODES, getFileMode, setFileMode, lastFileBackup, exportToFile, listSnapshots,
   createSnapshot, restoreSnapshot, deleteSnapshot, saveFile, backupFileName,
@@ -47,10 +48,10 @@ export async function render(root) {
     <section class="card">
       <h2 class="card-title">Your stats</h2>
       <div class="stats-grid">
-        <div><span class="big">${movies.filter((m) => m.watched || m.rating !== null).length}</span><span class="label">Movies watched</span></div>
-        <div><span class="big">${shows.filter((s) => s.watched || s.rating !== null).length}</span><span class="label">Shows watched</span></div>
-        <div><span class="big">${episodes.filter((e) => e.watched || e.rating !== null).length}</span><span class="label">Episodes seen</span></div>
-        <div><span class="big">${diary.length}</span><span class="label">Diary entries</span></div>
+        <div><span class="big" data-count>${movies.filter((m) => m.watched || m.rating !== null).length}</span><span class="label">Movies watched</span></div>
+        <div><span class="big" data-count>${shows.filter((s) => s.watched || s.rating !== null).length}</span><span class="label">Shows watched</span></div>
+        <div><span class="big" data-count>${episodes.filter((e) => e.watched || e.rating !== null).length}</span><span class="label">Episodes seen</span></div>
+        <div><span class="big" data-count>${diary.length}</span><span class="label">Diary entries</span></div>
         <div><span class="big">${scoreHTML(average(ratedMovies.map((m) => m.rating)))}</span><span class="label">Avg movie rating</span></div>
         <div><span class="big">${scoreHTML(average(episodes.map((e) => e.rating)))}</span><span class="label">Avg episode rating</span></div>
       </div>
@@ -139,6 +140,8 @@ export async function render(root) {
     </section>
 
     <p class="faint small center app-footer">Movies & TV · all data stays on this device</p>`;
+
+  countUp(root);
 
   // ---------- TMDB key ----------
   const input = root.querySelector('#tmdb-key');

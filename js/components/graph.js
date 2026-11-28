@@ -24,13 +24,13 @@ function heatmapHTML(show) {
   const head = show.seasons.map((s) => `<th scope="col">S${s.number}</th>`).join('');
   const rows = [];
   for (let i = 0; i < maxEp; i++) {
-    const cells = show.seasons.map((s) => {
+    const cells = show.seasons.map((s, si) => {
       const e = s.episodes[i];
       if (!e) return '<td class="none"></td>';
       const future = e.airdate && e.airdate > today;
       const cls = e.rating !== null ? 'rated' : (future ? 'future' : (e.watched ? 'seen' : 'empty'));
       const title = `S${s.number}E${e.number}${e.title ? ` · ${e.title}` : ''}${e.rating !== null ? ` · ${formatRating(e.rating)}` : ''}`;
-      return `<td class="${cls}" style="${cellStyle(e.rating)}" data-s="${s.number}" data-e="${e.number}" title="${esc(title)}">${e.rating !== null ? formatRating(e.rating) : ''}</td>`;
+      return `<td class="${cls}" style="${cellStyle(e.rating)};--d:${Math.min(40, i + si * 2) * 14}ms" data-s="${s.number}" data-e="${e.number}" title="${esc(title)}">${e.rating !== null ? formatRating(e.rating) : ''}</td>`;
     }).join('');
     rows.push(`<tr><th scope="row">E${i + 1}</th>${cells}</tr>`);
   }
@@ -86,10 +86,10 @@ function lineChartHTML(show, width) {
     const avg = average(pts.map((p) => p.e.rating));
     parts.push(`<line class="avg-line" stroke="${color}" x1="${x(start) - step * 0.4}" x2="${x(end) + step * 0.4}" y1="${y(avg)}" y2="${y(avg)}"/>`);
     if (pts.length > 1) {
-      parts.push(`<polyline class="season-line" stroke="${color}" points="${pts.map((p) => `${x(p.i)},${y(p.e.rating)}`).join(' ')}"/>`);
+      parts.push(`<polyline class="season-line" pathLength="1" style="--d:${si * 90}ms" stroke="${color}" points="${pts.map((p) => `${x(p.i)},${y(p.e.rating)}`).join(' ')}"/>`);
     }
     pts.forEach((p) => {
-      parts.push(`<circle class="pt" fill="${color}" cx="${x(p.i)}" cy="${y(p.e.rating)}" r="3.5"/>`);
+      parts.push(`<circle class="pt" style="--d:${si * 90 + 300}ms" fill="${color}" cx="${x(p.i)}" cy="${y(p.e.rating)}" r="3.5"/>`);
       parts.push(`<circle class="hit" cx="${x(p.i)}" cy="${y(p.e.rating)}" r="11" data-s="${s.number}" data-e="${p.e.number}"><title>S${s.number}E${p.e.number}${p.e.title ? ` · ${esc(p.e.title)}` : ''} · ${formatRating(p.e.rating)}</title></circle>`);
     });
   });

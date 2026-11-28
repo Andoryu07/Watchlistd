@@ -3,6 +3,7 @@
 // any value from 1.0 to 10.0 with one decimal.
 
 import { esc, normalizeRating, formatRating, ratingBand } from '../utils.js';
+import { pop, haptic } from '../motion.js';
 
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg>';
 const starRow = STAR.repeat(10);
@@ -73,7 +74,11 @@ export function createRatingInput({ value = null, onChange = () => {}, label = '
     current = normalizeRating(v);
     paint(current);
     num.value = current === null ? '' : formatRating(current);
-    if (commit) onChange(current);
+    if (commit) {
+      if (current !== null) pop(stars, 'pulse');
+      haptic();
+      onChange(current);
+    }
   }
 
   function valueAt(clientX) {

@@ -3,6 +3,7 @@
 import { setTopbar, emptyState, icons, showBanner, toast } from './ui.js';
 import { runDailyBackup, exportToFile, snoozeReminder } from './backup.js';
 import { requestPersistence } from './db.js';
+import { withTransition, tagPoster, moveTabIndicator, markLoadedImages } from './motion.js';
 
 /**
  * Route table. Each entry maps a hash pattern to a lazily imported view
@@ -21,66 +22,98 @@ const routes = [
 const DEFAULT_ROUTE = '#/library';
 const root = document.getElementById('view');
 let cleanup = null;
-let depth = 0; // in-app navigation depth, used by the back button
 let renderToken = 0;
+const stack = []; // in-app history of hashes, used for direction + back button
+const scrollPositions = new Map();
+let currentHash = null;
 
 function placeholder(rootEl, tab) {
   setTopbar({ title: tab[0].toUpperCase() + tab.slice(1) });
   rootEl.innerHTML = emptyState({ icon: icons.film, title: 'Coming soon' });
 }
 
+const depthOf = (h) => (/^#\/(movie|show)\//.test(h) ? 1 : 0);
+
+/** Work out how we got here: 'forward', 'back', 'tab' or 'none' (first load). */
+function navDirection(hash) {
+  const prev = stack.at(-1);
+  const returning = stack.length >= 2 && stack[stack.length - 2] === hash;
+  if (returning) stack.pop();
+  else stack.push(hash);
+  if (!prev) return { direction: 'none', restore: false };
+  const d = depthOf(hash) - depthOf(prev);
+  return { direction: d > 0 ? 'forward' : d < 0 ? 'back' : 'tab', restore: returning };
+}
+
 async function router() {
-  const path = location.hash.replace(/^#/, '') || '';
+  const hash = location.hash || '';
+  const path = hash.replace(/^#/, '');
   const match = routes.map((r) => ({ r, m: path.match(r.pattern) })).find((x) => x.m);
   if (!match) {
     location.replace(DEFAULT_ROUTE);
     return;
   }
+  if (hash === currentHash) return;
 
+  if (currentHash) scrollPositions.set(currentHash, window.scrollY);
+  const prevHash = currentHash;
+  currentHash = hash;
+  const { direction, restore } = navDirection(hash);
   const token = ++renderToken;
-  if (typeof cleanup === 'function') cleanup();
-  cleanup = null;
 
-  document.querySelectorAll('.tabbar a').forEach((a) => {
-    a.classList.toggle('active', a.dataset.tab === match.r.tab);
-  });
+  const update = async () => {
+    if (typeof cleanup === 'function') cleanup();
+    cleanup = null;
 
-  window.scrollTo(0, 0);
-  root.innerHTML = '';
+    document.querySelectorAll('.tabbar a').forEach((a) => {
+      a.classList.toggle('active', a.dataset.tab === match.r.tab);
+    });
+    moveTabIndicator();
+    root.innerHTML = '';
 
-  if (!match.r.load) {
-    placeholder(root, match.r.tab);
-    return;
-  }
+    try {
+      if (!match.r.load) {
+        placeholder(root, match.r.tab);
+      } else {
+        const mod = await match.r.load();
+        if (token !== renderToken) return; // a newer navigation happened meanwhile
+        const params = match.m.slice(1).map(decodeURIComponent);
+        cleanup = await mod.render(root, ...params);
+      }
+    } catch (err) {
+      console.error(err);
+      root.innerHTML = emptyState({ title: 'Something went wrong', text: String(err.message || err) });
+    }
 
-  try {
-    const mod = await match.r.load();
-    if (token !== renderToken) return; // a newer navigation happened meanwhile
-    const params = match.m.slice(1).map(decodeURIComponent);
-    cleanup = await mod.render(root, ...params);
+    window.scrollTo(0, restore ? scrollPositions.get(hash) || 0 : 0);
+    markLoadedImages(root);
+    root.classList.toggle('no-stagger', restore);
+
+    // Coming back from a title: let its poster morph back into the list.
+    const fromId = prevHash && prevHash.match(/^#\/(?:movie|show)\/([\w-]+)/)?.[1];
+    if (direction === 'back' && fromId) {
+      const target = root.querySelector(`[data-id="${fromId}"] .poster`);
+      if (target && target.getBoundingClientRect().top < window.innerHeight) tagPoster(target);
+    }
     onScroll();
-  } catch (err) {
-    console.error(err);
-    root.innerHTML = emptyState({ title: 'Something went wrong', text: String(err.message || err) });
-  }
+  };
+
+  await withTransition(update, direction === 'none' ? 'tab' : direction);
 }
 
 function onScroll() {
   const y = window.scrollY;
   document.body.classList.toggle('scrolled', y > 4);
   document.body.classList.toggle('scrolled-far', y > 170);
+  document.documentElement.style.setProperty('--sy', String(Math.min(y, 600)));
 }
 window.addEventListener('scroll', onScroll, { passive: true });
 
-window.addEventListener('hashchange', () => { depth++; router(); });
+window.addEventListener('hashchange', router);
 
 document.getElementById('back-btn').addEventListener('click', () => {
-  if (depth > 0) {
-    depth -= 2; // the back navigation itself increments depth again
-    history.back();
-  } else {
-    location.replace(DEFAULT_ROUTE);
-  }
+  if (stack.length >= 2) history.back();
+  else location.replace(DEFAULT_ROUTE);
 });
 
 if (!location.hash) location.replace(DEFAULT_ROUTE);

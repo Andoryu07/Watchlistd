@@ -56,7 +56,7 @@ export async function render(root) {
         : '';
       return;
     }
-    out.innerHTML = '<div class="spinner"></div>';
+    out.innerHTML = `<ul class="result-list">${'<li class="result skeleton"><div class="poster poster-sm"></div><div class="result-body"><div class="sk-line"></div><div class="sk-line short"></div></div></li>'.repeat(5)}</ul>`;
     try {
       const list = state.type === 'movie' ? await searchMovies(q) : await searchShows(q);
       if (id !== searchId) return;

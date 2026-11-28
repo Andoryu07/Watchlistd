@@ -3,6 +3,7 @@ import { esc, parseISODate, todayISO } from '../utils.js';
 import * as db from '../db.js';
 import { starsHTML } from '../components/rating.js';
 import { openLogSheet } from '../components/log.js';
+import { countUp } from '../motion.js';
 
 const STATE_KEY = 'diary-state';
 
@@ -32,9 +33,9 @@ export async function render(root) {
 
   root.innerHTML = `
     <div class="diary-stats">
-      <div><span class="big">${valid.length}</span><span class="label">Entries</span></div>
-      <div><span class="big">${valid.filter((e) => e.date.startsWith(thisYear)).length}</span><span class="label">In ${thisYear}</span></div>
-      <div><span class="big">${valid.filter((e) => e.mediaType === 'movie').length}</span><span class="label">Movies</span></div>
+      <div><span class="big" data-count>${valid.length}</span><span class="label">Entries</span></div>
+      <div><span class="big" data-count>${valid.filter((e) => e.date.startsWith(thisYear)).length}</span><span class="label">In ${thisYear}</span></div>
+      <div><span class="big" data-count>${valid.filter((e) => e.mediaType === 'movie').length}</span><span class="label">Movies</span></div>
     </div>
     <div class="toolbar diary-toolbar">
       <div class="chips" id="d-type">
@@ -85,7 +86,7 @@ export async function render(root) {
   function rowHTML(e, item) {
     const d = parseISODate(e.date);
     return `
-      <li class="diary-row" data-entry="${e.id}">
+      <li class="diary-row" data-entry="${e.id}" data-id="${item.id}">
         <div class="diary-day">
           <span class="day-num">${d.getDate()}</span>
           <span class="day-name">${d.toLocaleDateString(undefined, { weekday: 'short' })}</span>
@@ -125,4 +126,5 @@ export async function render(root) {
   });
 
   draw();
+  countUp(root);
 }
