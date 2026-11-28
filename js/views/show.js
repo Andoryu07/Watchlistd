@@ -7,6 +7,7 @@ import {
   reviewCardHTML, bindReview, openMoreMenu,
 } from '../components/detail.js';
 import { refreshShow } from '../media.js';
+import { renderGraph } from '../components/graph.js';
 
 const isSeen = (e) => e.watched || e.rating !== null;
 const epCode = (s, e) => `S${String(s).padStart(2, '0')}E${String(e).padStart(2, '0')}`;
@@ -24,7 +25,6 @@ export async function render(root, id) {
   const openSeasons = new Set(JSON.parse(sessionStorage.getItem(`open-seasons-${id}`) || '[]'));
   const saveOpen = () => sessionStorage.setItem(`open-seasons-${id}`, JSON.stringify([...openSeasons]));
   const save = () => db.put('shows', show);
-  const listeners = []; // called after any episode change
 
   const years = show.year ? (show.endYear && show.endYear !== show.year ? `${show.year}–${show.endYear}` : `${show.year}${show.endYear ? '' : '–'}`) : '';
   const epCount = show.seasons.reduce((n, s) => n + s.episodes.length, 0);
@@ -126,10 +126,19 @@ export async function render(root, id) {
       : `<p class="hint">No episodes yet.${show.sourceId ? ' Use “Refresh episodes” from the ⋮ menu.' : ' Add a season from the ⋮ menu.'}</p>`;
   }
 
+  function drawGraph() {
+    renderGraph(root.querySelector('#graph-slot'), show, {
+      onPick: (s, e) => {
+        const found = findEp(s, e);
+        if (found.ep) openEpisode(found.season, found.ep);
+      },
+    });
+  }
+
   function changed() {
     drawSummary();
     drawSeasons();
-    listeners.forEach((fn) => fn());
+    drawGraph();
   }
 
   const findEp = (s, e) => {
@@ -265,6 +274,7 @@ export async function render(root, id) {
 
   drawSummary();
   drawSeasons();
+  drawGraph();
 
   return () => flushReview();
 }
