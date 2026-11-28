@@ -514,3 +514,66 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
   color: var(--text-dim);
 }
 .poster:has(.poster-title) svg { margin-bottom: 20px; }
+
+/* ---------- TV show page ---------- */
+.ep-summary { display: flex; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.ep-summary:empty { display: none; }
+.ep-summary > div { flex: 1; }
+.ep-summary .label { font-size: 0.68rem; }
+.ep-summary .big { margin-top: 4px; font-size: 1.15rem; font-weight: 800; }
+.ep-summary .big .score { font-size: 1rem; min-width: 44px; }
+
+.section-head { display: flex; align-items: center; justify-content: space-between; }
+
+.season {
+  margin-bottom: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  overflow: hidden;
+}
+.season summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 14px;
+  list-style: none;
+  cursor: pointer;
+}
+.season summary::-webkit-details-marker { display: none; }
+.season-name { flex: 1; font-weight: 700; }
+.chev { width: 18px; height: 18px; color: var(--text-faint); transition: transform 0.2s; }
+.season[open] .chev { transform: rotate(180deg); }
+.season-actions { display: flex; justify-content: flex-end; padding: 0 14px 8px; }
+
+.episodes { list-style: none; margin: 0; padding: 0; }
+.episode {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 6px 8px 6px 14px;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+.episode.future .ep-title { color: var(--text-faint); }
+.ep-num { flex: none; width: 22px; color: var(--text-faint); font-weight: 700; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.ep-body { flex: 1; min-width: 0; }
+.ep-title { font-size: 0.92rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ep-date svg { width: 12px; height: 12px; vertical-align: -1px; }
+.ep-check {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px; height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.ep-check svg { width: 22px; height: 22px; padding: 3px; border: 2px solid currentColor; border-radius: 50%; stroke-width: 3; }
+.episode.seen .ep-check { color: var(--accent); }
+.episode.seen .ep-check svg { background: var(--accent); color: #04140b; border-color: var(--accent); }
