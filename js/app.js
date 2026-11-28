@@ -10,7 +10,7 @@ import { requestPersistence } from './db.js';
 const routes = [
   { pattern: /^\/library$/, tab: 'library' },
   { pattern: /^\/diary$/, tab: 'diary' },
-  { pattern: /^\/search$/, tab: 'search' },
+  { pattern: /^\/search$/, tab: 'search', load: () => import('./views/search.js') },
   { pattern: /^\/watchlist$/, tab: 'watchlist' },
   { pattern: /^\/settings$/, tab: 'settings', load: () => import('./views/settings.js') },
 ];

@@ -1,0 +1,191 @@
+import { setTopbar, toast, icons, openSheet, emptyState } from '../ui.js';
+import { esc, debounce, todayISO } from '../utils.js';
+import { searchMovies, searchShows, hasTmdb, MissingKeyError } from '../api.js';
+import { addFromSearch, newMovie, newShow, seasonsFromCounts } from '../media.js';
+import * as db from '../db.js';
+
+const STATE_KEY = 'search-state';
+
+function loadState() {
+  try { return JSON.parse(sessionStorage.getItem(STATE_KEY)) || {}; } catch { return {}; }
+}
+function saveState(state) {
+  try { sessionStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch { /* ignore */ }
+}
+
+export async function render(root) {
+  setTopbar({ title: 'Add' });
+  const state = { type: 'movie', query: '', ...loadState() };
+  let results = [];
+  let searchId = 0;
+
+  root.innerHTML = `
+    <div class="segmented" id="type-toggle">
+      <button data-type="movie">Movies</button>
+      <button data-type="show">TV shows</button>
+    </div>
+    <div class="search-box">
+      ${icons.search}
+      <input id="q" type="search" placeholder="Search…" autocomplete="off" enterkeyhint="search">
+    </div>
+    <div id="results"></div>
+    <button class="btn btn-ghost btn-block" id="manual">${icons.plus} Add manually</button>`;
+
+  const input = root.querySelector('#q');
+  const out = root.querySelector('#results');
+  input.value = state.query;
+
+  const libraryIds = async () => {
+    const [movies, shows] = await Promise.all([db.getAll('movies'), db.getAll('shows')]);
+    return new Map([...movies, ...shows].filter((x) => x.sourceId).map((x) => [x.sourceId, x]));
+  };
+
+  function syncToggle() {
+    root.querySelectorAll('#type-toggle button').forEach((b) => b.classList.toggle('active', b.dataset.type === state.type));
+    input.placeholder = state.type === 'movie' ? 'Search movies…' : 'Search TV shows…';
+  }
+
+  async function runSearch() {
+    const q = input.value.trim();
+    state.query = q;
+    saveState(state);
+    const id = ++searchId;
+    if (!q) {
+      out.innerHTML = state.type === 'movie' && !hasTmdb()
+        ? `<p class="hint">Movie search needs a TMDB API key — add one in <a class="link" href="#/settings">Settings</a>. You can still add movies manually.</p>`
+        : '';
+      return;
+    }
+    out.innerHTML = '<div class="spinner"></div>';
+    try {
+      const list = state.type === 'movie' ? await searchMovies(q) : await searchShows(q);
+      if (id !== searchId) return;
+      results = list;
+      const inLib = await libraryIds();
+      if (id !== searchId) return;
+      out.innerHTML = list.length
+        ? `<ul class="result-list">${list.map((r, i) => resultRow(r, i, inLib.get(r.sourceId))).join('')}</ul>`
+        : emptyState({ icon: icons.search, title: 'No results', text: 'Try a different spelling, or add it manually.' });
+    } catch (err) {
+      if (id !== searchId) return;
+      out.innerHTML = err instanceof MissingKeyError
+        ? `<p class="hint">${esc(err.message)} <a class="link" href="#/settings">Open Settings</a></p>`
+        : `<p class="hint error">${esc(err.message)}</p>`;
+    }
+  }
+
+  function resultRow(r, i, existing) {
+    return `
+      <li class="result" data-i="${i}">
+        <div class="poster poster-sm">${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy">` : icons[r.type === 'movie' ? 'film' : 'tv']}</div>
+        <div class="result-body">
+          <div class="result-title">${esc(r.title)} ${r.year ? `<span class="faint">${r.year}</span>` : ''}</div>
+          <div class="result-overview">${esc(r.overview)}</div>
+          ${existing ? `<span class="badge">${existing.watchlist ? 'On watchlist' : 'In library'}</span>` : ''}
+        </div>
+        <button class="icon-btn result-wl ${existing?.watchlist ? 'on' : ''}" data-wl="${i}" aria-label="Add to watchlist">${icons.bookmark}</button>
+      </li>`;
+  }
+
+  const debounced = debounce(runSearch, 450);
+  input.addEventListener('input', debounced);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { input.blur(); runSearch(); }
+  });
+
+  root.querySelector('#type-toggle').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.dataset.type === state.type) return;
+    state.type = b.dataset.type;
+    syncToggle();
+    runSearch();
+  });
+
+  out.addEventListener('click', async (e) => {
+    const wl = e.target.closest('[data-wl]');
+    const row = e.target.closest('.result');
+    if (!row) return;
+    const r = results[Number(row.dataset.i)];
+    if (row.classList.contains('busy')) return;
+    row.classList.add('busy');
+    try {
+      if (wl) {
+        await addFromSearch(r, { watchlist: true });
+        wl.classList.add('on');
+        toast(`Added “${r.title}” to watchlist`);
+        runSearch();
+      } else {
+        const item = await addFromSearch(r);
+        location.hash = `#/${item.type}/${item.id}`;
+      }
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      row.classList.remove('busy');
+    }
+  });
+
+  root.querySelector('#manual').onclick = () => manualEntry(state.type, input.value.trim());
+
+  syncToggle();
+  runSearch();
+}
+
+function manualEntry(type, title) {
+  openSheet((sheet, close) => {
+    sheet.insertAdjacentHTML('beforeend', `
+      <h2>Add manually</h2>
+      <p class="sheet-sub">For anything the databases don't have.</p>
+      <div class="segmented" id="m-type">
+        <button data-type="movie">Movie</button>
+        <button data-type="show">TV show</button>
+      </div>
+      <div class="field"><label for="m-title">Title</label><input id="m-title" type="text" required></div>
+      <div class="field-row">
+        <div class="field"><label for="m-year">Year</label><input id="m-year" type="number" inputmode="numeric" min="1870" max="2100"></div>
+        <div class="field movie-only"><label for="m-runtime">Runtime (min)</label><input id="m-runtime" type="number" inputmode="numeric" min="1"></div>
+      </div>
+      <div class="field show-only">
+        <label for="m-seasons">Episodes per season</label>
+        <input id="m-seasons" type="text" inputmode="numeric" placeholder="e.g. 10, 8, 12">
+      </div>
+      <div class="field"><label for="m-poster">Poster image URL (optional)</label><input id="m-poster" type="text" inputmode="url"></div>
+      <div class="field"><label for="m-overview">Description (optional)</label><textarea id="m-overview"></textarea></div>
+      <button class="btn btn-primary btn-block" id="m-save">Add</button>`);
+
+    const $ = (s) => sheet.querySelector(s);
+    $('#m-title').value = title;
+    const setType = (t) => {
+      type = t;
+      sheet.querySelectorAll('#m-type button').forEach((b) => b.classList.toggle('active', b.dataset.type === t));
+      sheet.querySelectorAll('.movie-only').forEach((el) => { el.hidden = t !== 'movie'; });
+      sheet.querySelectorAll('.show-only').forEach((el) => { el.hidden = t !== 'show'; });
+    };
+    $('#m-type').onclick = (e) => { const b = e.target.closest('button'); if (b) setType(b.dataset.type); };
+    setType(type);
+
+    $('#m-save').onclick = async () => {
+      const name = $('#m-title').value.trim();
+      if (!name) { $('#m-title').focus(); return; }
+      const base = {
+        title: name,
+        year: Number($('#m-year').value) || null,
+        poster: $('#m-poster').value.trim() || null,
+        overview: $('#m-overview').value.trim(),
+        manual: true,
+        createdOn: todayISO(),
+      };
+      let record;
+      if (type === 'movie') {
+        record = newMovie({ ...base, runtime: Number($('#m-runtime').value) || null });
+        await db.put('movies', record);
+      } else {
+        const counts = $('#m-seasons').value.split(/[^\d]+/).map(Number).filter((n) => n > 0 && n < 1000);
+        record = newShow({ ...base, seasons: seasonsFromCounts(counts) });
+        await db.put('shows', record);
+      }
+      close();
+      location.hash = `#/${record.type}/${record.id}`;
+    };
+  });
+}
