@@ -18,6 +18,7 @@ const routes = [
   { pattern: /^\/search$/, tab: 'search', load: () => import('./views/search.js') },
   { pattern: /^\/watchlist$/, tab: 'watchlist', load: () => import('./views/watchlist.js') },
   { pattern: /^\/settings$/, tab: 'settings', load: () => import('./views/settings.js') },
+  { pattern: /^\/stats$/, tab: null, load: () => import('./views/stats.js') },
 ];
 
 const DEFAULT_ROUTE = '#/library';
@@ -33,7 +34,7 @@ function placeholder(rootEl, tab) {
   rootEl.innerHTML = emptyState({ icon: icons.film, title: 'Coming soon' });
 }
 
-const depthOf = (h) => (/^#\/(movie|show)\//.test(h) ? 1 : 0);
+const depthOf = (h) => (/^#\/(movie\/|show\/|stats)/.test(h) ? 1 : 0);
 
 /** Work out how we got here: 'forward', 'back', 'tab' or 'none' (first load). */
 function navDirection(hash) {

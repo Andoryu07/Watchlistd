@@ -8,7 +8,7 @@ import { countUp } from '../motion.js';
 const STATE_KEY = 'diary-state';
 
 export async function render(root) {
-  setTopbar({ title: 'Diary' });
+  setTopbar({ title: 'Diary', actions: `<a class="icon-btn" href="#/stats" aria-label="Stats">${icons.chart}</a>` });
   let state = { type: 'all', year: 'all' };
   try { state = { ...state, ...JSON.parse(localStorage.getItem(STATE_KEY)) }; } catch { /* ignore */ }
   const saveState = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch { /* ignore */ } };

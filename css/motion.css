@@ -273,3 +273,18 @@ img.broken { display: none; }
   .hero-backdrop { transform: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* Stats charts */
+.bc-col .bc-bar { transform-box: fill-box; transform-origin: bottom; animation: bar-grow 0.6s var(--ease-out) var(--d, 0ms) both; }
+.histo-bar { transform-origin: bottom; animation: bar-grow 0.6s var(--ease-out) var(--d, 0ms) both; }
+.hbar-track i, .split-bar i { transform-origin: left; animation: grow 0.8s var(--ease-out) 0.15s both; }
+@keyframes bar-grow { from { transform: scaleY(0); } }
+.time-big { animation: fade-up 0.5s var(--ease-out) both; }
+@media (hover: hover) and (pointer: fine) {
+  .top-row:hover { background: var(--bg-elev-2); }
+  .top-row:hover .top-title { color: var(--accent-ink); }
+  .top-row .poster { transition: transform 0.3s var(--ease-out); }
+  .top-row:hover .poster { transform: scale(1.06); }
+  .hbars li:hover .hbar-track i { filter: brightness(1.15); }
+  .histo-col:hover .histo-bar { filter: brightness(1.15); }
+}

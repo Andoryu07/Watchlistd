@@ -6,13 +6,18 @@ as a Progressive Web App (PWA). No account, no server, no social features.
 
 ## Features
 
-- **Movies** – rate on a 1–10 star scale (decimals allowed, e.g. 7.8) and write a review
-- **TV shows** – rate every episode, mark episodes watched, plus an overall show score
+- **Movies** – rate on a 1–10 scale (decimals allowed, e.g. 7.8) and write a review
+- **Public ratings** – TMDB / TVmaze scores shown next to yours for movies,
+  shows and every episode (refreshed automatically every few days)
+- **TV shows** – rate every episode, mark episodes watched, plus an overall show score;
+  episodes include descriptions, still images and runtimes when available
 - **Episode graph** – heatmap grid (seasons × episodes, coloured by rating band)
   and a line chart with one line per season and its average
 - **Favorites** and a **watchlist** (with a random "tonight's pick")
 - **Diary** – log when you watched something (date, rating, rewatch, note),
   grouped by month
+- **Stats** – time spent watching per month, year or all time (movies vs TV),
+  top genres, highest rated, most watched shows and your rating distribution
 - **Backups** – automatic daily snapshots and backup files, export/import as JSON
 - **Looks good everywhere** – phone layout with a floating tab bar, tablet and
   desktop layout with a side rail and two-column title pages
@@ -101,6 +106,7 @@ js/motion.js            page transitions and animation helpers
 js/theme.js             theme and accent colour
 js/db.js                IndexedDB storage + import/export
 js/backup.js            automatic daily snapshots and backup files
+js/stats.js             watch-time statistics
 js/api.js               TMDB / TVmaze lookups
 js/media.js             creating and updating movie/show records
 js/components/          rating input, episode graph, diary logging, shared detail UI

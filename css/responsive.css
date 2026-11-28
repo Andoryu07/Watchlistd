@@ -150,3 +150,15 @@ html, body { overflow-x: clip; }
   .hero-ring.public .ring { width: 78px; height: 78px; }
   .hero-ring.public .ring-value { font-size: 1.35rem; }
 }
+
+/* Stats page */
+@media (min-width: 600px) {
+  .stats-head { flex-direction: row; align-items: center; justify-content: space-between; }
+  .stats-head .segmented { width: 320px; }
+  .period-nav { gap: 8px; }
+}
+@media (min-width: 900px) {
+  .stats-cols { columns: 2; column-gap: 18px; }
+  .stats-cols > .card { break-inside: avoid; display: inline-block; width: 100%; }
+  .stat-row.tiles { gap: 16px; }
+}

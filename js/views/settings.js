@@ -57,6 +57,7 @@ export async function render(root) {
         <div><span class="big">${scoreHTML(average(ratedMovies.map((m) => m.rating)))}</span><span class="label">Avg movie rating</span></div>
         <div><span class="big">${scoreHTML(average(episodes.map((e) => e.rating)))}</span><span class="label">Avg episode rating</span></div>
       </div>
+      <a class="btn btn-block stats-link" href="#/stats">${icons.chart} Watch time &amp; detailed stats</a>
       ${favorites.length ? `
         <h3 class="label fav-head">Favorites</h3>
         <div class="fav-strip">
