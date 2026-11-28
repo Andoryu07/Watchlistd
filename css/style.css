@@ -710,3 +710,21 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .pick { display: flex; gap: 16px; align-items: center; margin: 14px 0 18px; }
 .pick .poster { flex: none; width: 90px; }
 .pick-title { font-size: 1.2rem; font-weight: 800; }
+
+/* ---------- Settings ---------- */
+.stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 10px; }
+@media (min-width: 560px) { .stats-grid { grid-template-columns: repeat(3, 1fr); } }
+.stats-grid > div { display: flex; flex-direction: column; gap: 2px; }
+.stats-grid .big { font-size: 1.4rem; font-weight: 800; line-height: 1.3; }
+.stats-grid .big .score { font-size: 1rem; min-width: 44px; }
+.stats-grid .label { font-size: 0.68rem; }
+.fav-head { margin: 18px 0 8px; }
+.fav-strip { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
+.fav-strip::-webkit-scrollbar { display: none; }
+.fav-item { flex: none; width: 72px; text-align: center; }
+.fav-item span { display: block; margin-top: 4px; color: var(--star); font-size: 0.75rem; font-weight: 700; }
+.warn { color: #f5a524; font-weight: 600; }
+.storage-note { margin: 12px 0 0; }
+.storage-note svg { width: 14px; height: 14px; vertical-align: -2px; color: var(--accent); }
+.menu-item b { font-weight: 700; }
+.menu-item > span { padding: 8px 0; line-height: 1.35; }
