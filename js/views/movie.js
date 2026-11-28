@@ -5,7 +5,7 @@ import { createRatingInput } from '../components/rating.js';
 import { mountDiarySection } from '../components/log.js';
 import {
   heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, syncToggles,
-  reviewCardHTML, bindReview, openMoreMenu, updateHeroRing,
+  reviewCardHTML, bindReview, openMoreMenu, updateHeroRing, updatePublic, backgroundRefresh,
 } from '../components/detail.js';
 
 export async function render(root, id) {
@@ -35,6 +35,7 @@ export async function render(root, id) {
         <section class="card">
           <h2 class="card-title">Your rating</h2>
           <div id="rating"></div>
+          <div id="compare"></div>
         </section>
         ${reviewCardHTML(movie)}
         <div id="diary-anchor"></div>
@@ -60,6 +61,7 @@ export async function render(root, id) {
       await db.put('movies', movie);
       syncToggles(root, movie);
       updateHeroRing(root, value);
+      updatePublic(root, movie);
     },
   }));
 
@@ -68,6 +70,8 @@ export async function render(root, id) {
   };
 
   await mountDiarySection(root, movie, () => render(root, id));
+  updatePublic(root, movie);
+  backgroundRefresh(root, movie, () => render(root, id));
 
   return () => { flushReview(); };
 }

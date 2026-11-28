@@ -2,12 +2,17 @@
 
 import * as db from './db.js';
 import { uid } from './utils.js';
-import { getMovieDetails, getShowDetails } from './api.js';
+import { getMovieDetails, getShowDetails, MissingKeyError } from './api.js';
+
+// Episode fields that come from the metadata source (refreshed on update).
+const EPISODE_META = ['overview', 'still', 'runtime', 'public', 'publicVotes'];
+const metaOf = (e) => Object.fromEntries(EPISODE_META.map((k) => [k, e[k] ?? null]));
 
 const blankEpisode = (e) => ({
   number: e.number,
   title: e.title || '',
   airdate: e.airdate || '',
+  ...metaOf(e),
   rating: null,
   watched: false,
   watchedAt: null,
@@ -73,7 +78,9 @@ export function mergeEpisodes(show, freshSeasons) {
       const prev = old.get(`${s.number}x${e.number}`);
       old.delete(`${s.number}x${e.number}`);
       if (!prev) added++;
-      return prev ? { ...prev, title: e.title || prev.title, airdate: e.airdate || prev.airdate } : blankEpisode(e);
+      return prev
+        ? { ...prev, title: e.title || prev.title, airdate: e.airdate || prev.airdate, ...metaOf(e) }
+        : blankEpisode(e);
     }),
   }));
   // Keep episodes that disappeared upstream if the user already tracked them.
@@ -90,14 +97,53 @@ export function mergeEpisodes(show, freshSeasons) {
   return added;
 }
 
-/** Re-download details for a stored show and merge new episodes. */
+/**
+ * Re-download details for a stored show and merge new episodes.
+ * Saved without bumping `updatedAt`: fresh metadata isn't a user edit.
+ */
+/** Copy fresh metadata onto an item, skipping fields the user edited by hand. */
+function applyMeta(item, meta) {
+  const locked = new Set(item.locked || []);
+  for (const [k, v] of Object.entries(meta)) if (!locked.has(k)) item[k] = v;
+}
+
 export async function refreshShow(show) {
   const details = await getShowDetails(show.sourceId);
   const { seasons, ...meta } = details;
-  Object.assign(show, meta);
+  applyMeta(show, meta);
   const added = mergeEpisodes(show, seasons);
-  await db.put('shows', show);
+  await db.putRaw('shows', show);
   return added;
+}
+
+/** Re-download details (public rating, runtime, ...) for a stored movie. */
+export async function refreshMovie(movie) {
+  applyMeta(movie, await getMovieDetails(movie.sourceId));
+  await db.putRaw('movies', movie);
+}
+
+const STALE_MS = 3 * 24 * 60 * 60 * 1000;
+
+/** True when an item from a database hasn't had its details refreshed lately. */
+export function isStale(item) {
+  if (!item.sourceId) return false;
+  return !item.detailsFetchedAt || Date.now() - new Date(item.detailsFetchedAt).getTime() > STALE_MS;
+}
+
+/**
+ * Quietly refresh an item's details if they are stale and we're online.
+ * Resolves true when the item was updated. Never throws.
+ */
+export async function refreshIfStale(item) {
+  if (!isStale(item) || !navigator.onLine) return false;
+  try {
+    if (item.type === 'movie') await refreshMovie(item);
+    else await refreshShow(item);
+    return true;
+  } catch (err) {
+    if (!(err instanceof MissingKeyError)) console.warn('Background refresh failed', err);
+    return false;
+  }
 }
 
 /**

@@ -1135,3 +1135,52 @@ body.overlay-top .banner-slot + .view { padding-top: 12px; }
 .swatch:active { transform: scale(0.9); }
 .swatch.active { box-shadow: 0 0 0 3px var(--bg-elev), 0 0 0 5px var(--c), 0 4px 14px -2px var(--c); transform: scale(1.05); }
 .app-footer { margin: 18px 0 6px; }
+
+/* ---------- Public vs. your rating ---------- */
+.hero-rings { display: flex; flex-direction: column; gap: 10px; align-self: flex-end; }
+.hero-ring.public .ring-bar { opacity: 0.85; }
+.hero-ring.public .ring-value small { color: var(--text-faint); }
+.hero-ring.public .ring { width: 56px; height: 56px; }
+.hero-ring.public .ring-value { font-size: 1rem; }
+
+.cmp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-elev-2);
+}
+.cmp-label { font-size: 0.72rem; font-weight: 750; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.06em; }
+.cmp-score { font-family: var(--font-display); font-weight: 850; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.cmp-score small { margin-left: 1px; color: var(--text-faint); font-size: 0.7rem; font-weight: 700; }
+.cmp-diff { margin-left: auto; font-size: 0.78rem; font-weight: 750; }
+.cmp-diff.up { color: #2ecc71; }
+.cmp-diff.down { color: var(--warn); }
+.cmp-diff.same { color: var(--text-dim); }
+:root[data-theme="light"] .cmp-diff.up { color: #1e8449; }
+:root[data-theme="light"] .cmp-diff.down { color: #b9770e; }
+
+.ep-public {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ep-public svg { width: 11px; height: 11px; fill: currentColor; stroke: none; }
+
+.ep-still {
+  margin: 0 -18px 16px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--bg-elev-2);
+}
+.ep-still img { width: 100%; height: 100%; object-fit: cover; }
+.ep-overview { margin: -6px 0 18px; color: var(--text-dim); font-size: 0.92rem; line-height: 1.55; }
+.ep-overview.clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }

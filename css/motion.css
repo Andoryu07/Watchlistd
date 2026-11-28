@@ -78,8 +78,8 @@ html[data-nav="back"]::view-transition-new(root) { animation: vt-in-left 0.38s v
 @keyframes float { 50% { transform: translateY(-6px); } }
 
 /* ---------- Images ---------- */
-.poster img, .hero-backdrop img { opacity: 0; transition: opacity 0.5s ease; }
-.poster img.loaded, .hero-backdrop img.loaded { opacity: 1; }
+.poster img, .hero-backdrop img, .ep-still img { opacity: 0; transition: opacity 0.5s ease; }
+.poster img.loaded, .hero-backdrop img.loaded, .ep-still img.loaded { opacity: 1; }
 .hero-backdrop img.blur.loaded { opacity: 0.8; }
 img.broken { display: none; }
 

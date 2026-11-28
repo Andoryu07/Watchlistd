@@ -55,6 +55,9 @@ function tmdb(path, params = {}, key = getTmdbKey()) {
 }
 
 const tmdbImg = (path, size = 'w342') => (path ? TMDB_IMG + size + path : null);
+const round1 = (n) => Math.round(n * 10) / 10;
+/** Public score from TMDB vote data; null when nobody has voted yet. */
+const tmdbPublic = (avg, votes) => (votes > 0 && avg > 0 ? { value: round1(avg), votes, source: 'TMDB' } : null);
 const yearOf = (date) => (date ? Number(String(date).slice(0, 4)) || null : null);
 const stripHtml = (s) => (s ? s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim() : '');
 
@@ -123,6 +126,8 @@ export async function getMovieDetails(sourceId) {
     runtime: m.runtime || null,
     genres: (m.genres || []).map((g) => g.name),
     directors,
+    publicRating: tmdbPublic(m.vote_average, m.vote_count),
+    detailsFetchedAt: new Date().toISOString(),
   };
 }
 
@@ -153,6 +158,11 @@ async function tmdbShow(id, sourceId) {
           number: e.episode_number,
           title: e.name || '',
           airdate: e.air_date || '',
+          overview: e.overview || '',
+          still: tmdbImg(e.still_path, 'w300'),
+          runtime: e.runtime || null,
+          public: e.vote_count > 0 && e.vote_average > 0 ? round1(e.vote_average) : null,
+          publicVotes: e.vote_count || 0,
         })),
       });
     }
@@ -168,6 +178,9 @@ async function tmdbShow(id, sourceId) {
     overview: s.overview || '',
     genres: (s.genres || []).map((g) => g.name),
     network: (s.networks || []).map((n) => n.name).join(', '),
+    runtime: (s.episode_run_time || [])[0] || null,
+    publicRating: tmdbPublic(s.vote_average, s.vote_count),
+    detailsFetchedAt: new Date().toISOString(),
     seasons: seasons.filter((x) => x.episodes.length),
   };
 }
@@ -178,7 +191,16 @@ async function tvmazeShow(id, sourceId) {
   for (const e of s._embedded?.episodes || []) {
     if (e.number === null || e.season < 1) continue; // specials
     if (!bySeason.has(e.season)) bySeason.set(e.season, []);
-    bySeason.get(e.season).push({ number: e.number, title: e.name || '', airdate: e.airdate || '' });
+    bySeason.get(e.season).push({
+      number: e.number,
+      title: e.name || '',
+      airdate: e.airdate || '',
+      overview: stripHtml(e.summary),
+      still: e.image ? e.image.medium : null,
+      runtime: e.runtime || null,
+      public: e.rating?.average ? round1(e.rating.average) : null,
+      publicVotes: null,
+    });
   }
   const seasons = [...bySeason.entries()]
     .sort((a, b) => a[0] - b[0])
@@ -194,6 +216,9 @@ async function tvmazeShow(id, sourceId) {
     overview: stripHtml(s.summary),
     genres: s.genres || [],
     network: (s.network || s.webChannel || {}).name || '',
+    runtime: s.averageRuntime || s.runtime || null,
+    publicRating: s.rating?.average ? { value: round1(s.rating.average), votes: null, source: 'TVmaze' } : null,
+    detailsFetchedAt: new Date().toISOString(),
     seasons,
   };
 }

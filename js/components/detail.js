@@ -1,8 +1,9 @@
 // Building blocks shared by the movie and TV show detail pages.
 
-import { esc, debounce } from '../utils.js';
+import { esc, debounce, formatRating } from '../utils.js';
 import { icons, openSheet, confirmSheet, toast } from '../ui.js';
 import { scoreRingHTML } from './rating.js';
+import { refreshIfStale } from '../media.js';
 import { pop, haptic } from '../motion.js';
 import * as db from '../db.js';
 
@@ -21,10 +22,72 @@ export function heroHTML(item, metaLine) {
           ${item.originalTitle ? `<div class="faint small">${esc(item.originalTitle)}</div>` : ''}
           <div class="hero-meta">${metaLine}</div>
         </div>
-        <div class="hero-ring" id="hero-ring">${scoreRingHTML(item.rating)}</div>
+        <div class="hero-rings">
+          <div class="hero-ring public" id="public-ring" ${item.publicRating ? '' : 'hidden'}>${publicRingHTML(item)}</div>
+          <div class="hero-ring" id="hero-ring">${scoreRingHTML(item.rating)}</div>
+        </div>
       </div>
       ${item.genres?.length ? `<div class="hero-genres">${item.genres.map((g) => `<span>${esc(g)}</span>`).join('')}</div>` : ''}
     </header>`;
+}
+
+function publicRingHTML(item) {
+  const pr = item.publicRating;
+  return scoreRingHTML(pr ? pr.value : null, pr ? pr.source : 'Public', `${pr ? pr.source : 'Public'} rating`);
+}
+
+export function formatVotes(n) {
+  if (!n) return '';
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M votes`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1).replace(/\.0$/, '')}k votes`;
+  return `${n} vote${n === 1 ? '' : 's'}`;
+}
+
+/** "Public 8.4 · 35k votes — you +0.6" line shown under the rating input. */
+export function compareHTML(pub, mine, source = 'TMDB', votes = 0) {
+  if (pub === null || pub === undefined) return '';
+  const diff = mine === null || mine === undefined ? null : Math.round((mine - pub) * 10) / 10;
+  const diffText = diff === null ? '' : diff === 0
+    ? '<span class="cmp-diff same">Same as everyone</span>'
+    : `<span class="cmp-diff ${diff > 0 ? 'up' : 'down'}">${diff > 0 ? '▲' : '▼'} ${formatRating(Math.abs(diff))} ${diff > 0 ? 'above' : 'below'} average</span>`;
+  return `
+    <div class="cmp">
+      <span class="cmp-label">${esc(source)} users</span>
+      <span class="cmp-score">${formatRating(pub)}<small>/10</small></span>
+      ${votes ? `<span class="faint small">${formatVotes(votes)}</span>` : ''}
+      ${diffText}
+    </div>`;
+}
+
+/** Update the public ring + comparison after a background refresh. */
+export function updatePublic(root, item) {
+  const ring = root.querySelector('#public-ring');
+  if (ring) {
+    ring.hidden = !item.publicRating;
+    ring.innerHTML = publicRingHTML(item);
+  }
+  const cmp = root.querySelector('#compare');
+  if (cmp) {
+    const pr = item.publicRating;
+    cmp.innerHTML = pr ? compareHTML(pr.value, item.rating, pr.source, pr.votes) : '';
+  }
+}
+
+/**
+ * Fetch fresh details (public rating, episode info) in the background when
+ * they're stale. Re-renders the page if the user hasn't touched it yet,
+ * otherwise only updates the public score.
+ */
+export function backgroundRefresh(root, item, rerender) {
+  let touched = false;
+  const mark = () => { touched = true; };
+  root.addEventListener('pointerdown', mark, { once: true });
+  root.addEventListener('input', mark, { once: true });
+  refreshIfStale(item).then((updated) => {
+    if (!updated || !location.hash.endsWith(`/${item.id}`)) return;
+    if (touched || document.querySelector('.sheet-backdrop')) updatePublic(root, item);
+    else rerender();
+  });
 }
 
 /** Refresh the score ring after the rating changes. */
@@ -182,12 +245,20 @@ function editDetails(item, store) {
     $('#e-genres').value = (item.genres || []).join(', ');
     $('#e-overview').value = item.overview ?? '';
     $('#e-save').onclick = async () => {
+      const before = JSON.stringify([item.title, item.year, item.runtime, item.poster, item.genres, item.overview]);
+      const snapshot = { title: item.title, year: item.year, runtime: item.runtime, poster: item.poster, genres: (item.genres || []).join(), overview: item.overview };
       item.title = $('#e-title').value.trim() || item.title;
       item.year = Number($('#e-year').value) || null;
       if ($('#e-runtime')) item.runtime = Number($('#e-runtime').value) || null;
       item.poster = $('#e-poster').value.trim() || null;
       item.genres = $('#e-genres').value.split(',').map((g) => g.trim()).filter(Boolean);
       item.overview = $('#e-overview').value.trim();
+      // Remember hand-edited fields so automatic refreshes don't overwrite them.
+      if (before !== JSON.stringify([item.title, item.year, item.runtime, item.poster, item.genres, item.overview])) {
+        const now = { ...item, genres: (item.genres || []).join() };
+        const changed = Object.keys(snapshot).filter((k) => String(snapshot[k] ?? '') !== String(now[k] ?? ''));
+        item.locked = [...new Set([...(item.locked || []), ...changed])];
+      }
       await db.put(store, item);
       close('saved');
     };

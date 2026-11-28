@@ -25,11 +25,11 @@ export function scoreHTML(value, cls = '') {
 }
 
 /** Circular score ring (HTML string), used in detail page headers. */
-export function scoreRingHTML(value, label = 'Yours') {
+export function scoreRingHTML(value, label = 'Yours', who = 'Your score') {
   const band = ratingBand(value);
   const C = 2 * Math.PI * 27;
   const offset = value ? C * (1 - value / 10) : C;
-  return `<div class="ring" aria-label="${value ? `Your score ${formatRating(value)}` : 'Not rated yet'}">
+  return `<div class="ring" aria-label="${value ? `${who} ${formatRating(value)}` : `${who}: none yet`}">
     <svg viewBox="0 0 64 64"><circle class="ring-track" cx="32" cy="32" r="27"/>
       <circle class="ring-bar" cx="32" cy="32" r="27" stroke="${band ? band.color : 'transparent'}"
         stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"/></svg>

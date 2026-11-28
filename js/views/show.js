@@ -4,7 +4,7 @@ import * as db from '../db.js';
 import { createRatingInput, scoreHTML } from '../components/rating.js';
 import {
   heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, syncToggles,
-  reviewCardHTML, bindReview, openMoreMenu, updateHeroRing,
+  reviewCardHTML, bindReview, openMoreMenu, updateHeroRing, updatePublic, backgroundRefresh, compareHTML,
 } from '../components/detail.js';
 import { refreshShow } from '../media.js';
 import { renderGraph } from '../components/graph.js';
@@ -46,6 +46,7 @@ export async function render(root, id) {
         <section class="card">
           <h2 class="card-title">Your show score</h2>
           <div id="rating"></div>
+          <div id="compare"></div>
           <div class="ep-summary" id="ep-summary"></div>
           <div class="progress" id="ep-progress" hidden><i></i></div>
         </section>
@@ -78,8 +79,11 @@ export async function render(root, id) {
       await save();
       syncToggles(root, show);
       updateHeroRing(root, value);
+      updatePublic(root, show);
     },
   }));
+
+  const source = show.publicRating?.source || (show.sourceId?.startsWith('tvmaze') ? 'TVmaze' : 'TMDB');
 
   // ---------- Summary ----------
   function drawSummary() {
@@ -87,8 +91,10 @@ export async function render(root, id) {
     const rated = all.filter((e) => e.rating !== null);
     const seen = all.filter(isSeen).length;
     const avg = average(rated.map((e) => e.rating));
+    const pubAvg = average(all.map((e) => e.public ?? null));
     root.querySelector('#ep-summary').innerHTML = all.length ? `
-      <div><span class="label">Ep. average</span><div class="big">${scoreHTML(avg)}</div></div>
+      <div><span class="label">Your avg</span><div class="big">${scoreHTML(avg)}</div></div>
+      ${pubAvg !== null ? `<div><span class="label">${esc(source)} avg</span><div class="big">${scoreHTML(pubAvg)}</div></div>` : ''}
       <div><span class="label">Rated</span><div class="big">${rated.length}<span class="faint">/${all.length}</span></div></div>
       <div><span class="label">Watched</span><div class="big">${seen}<span class="faint">/${all.length}</span></div></div>` : '';
     const bar = root.querySelector('#ep-progress');
@@ -128,8 +134,9 @@ export async function render(root, id) {
         <span class="ep-num">${e.number}</span>
         <div class="ep-body">
           <div class="ep-title">${esc(e.title || `Episode ${e.number}`)}</div>
-          <div class="ep-date faint small">${e.airdate ? (future ? 'Airs ' : '') + formatDate(e.airdate) : ''}${e.note ? ` · ${icons.text}` : ''}</div>
+          <div class="ep-date faint small">${[e.airdate ? (future ? 'Airs ' : '') + formatDate(e.airdate) : '', e.runtime ? `${e.runtime} min` : ''].filter(Boolean).join(' · ')}${e.note ? ` · ${icons.text}` : ''}</div>
         </div>
+        ${e.public !== null && e.public !== undefined ? `<span class="ep-public" title="${esc(source)} rating">${icons.star}${e.public.toFixed(1)}</span>` : ''}
         ${scoreHTML(e.rating)}
         <button class="ep-check" data-check aria-label="Toggle watched">${icons.check}</button>
       </li>`;
@@ -204,9 +211,11 @@ export async function render(root, id) {
   function openEpisode(season, ep) {
     openSheet((sheet, close) => {
       sheet.insertAdjacentHTML('beforeend', `
+        ${ep.still ? `<div class="ep-still"><img src="${esc(ep.still)}" alt=""></div>` : ''}
         <h2>${esc(ep.title || `Episode ${ep.number}`)}</h2>
-        <p class="sheet-sub">${epCode(season.number, ep.number)}${ep.airdate ? ` · ${formatDate(ep.airdate)}` : ''}</p>
-        <div class="field"><span class="label">Rating</span><div id="ep-rating"></div></div>
+        <p class="sheet-sub">${[epCode(season.number, ep.number), ep.airdate ? formatDate(ep.airdate) : '', ep.runtime ? `${ep.runtime} min` : ''].filter(Boolean).join(' · ')}</p>
+        ${ep.overview ? `<p class="ep-overview">${esc(ep.overview)}</p>` : ''}
+        <div class="field"><span class="label">Your rating</span><div id="ep-rating"></div><div id="ep-compare"></div></div>
         <label class="check"><input type="checkbox" id="ep-watched"> Watched</label>
         <div class="field" id="ep-date-field"><label for="ep-date">Watched on</label><input type="date" id="ep-date"></div>
         <div class="field"><label for="ep-note">Note</label><textarea id="ep-note" placeholder="Thoughts on this episode"></textarea></div>
@@ -224,14 +233,22 @@ export async function render(root, id) {
       dateField.hidden = !watched.checked;
       watched.onchange = () => { dateField.hidden = !watched.checked; };
 
+      const drawCompare = () => { $('#ep-compare').innerHTML = compareHTML(ep.public, rating, source, ep.publicVotes); };
       $('#ep-rating').appendChild(createRatingInput({
         value: rating,
         label: 'Episode rating',
         onChange: (v) => {
           rating = v;
           if (v !== null) { watched.checked = true; dateField.hidden = false; }
+          drawCompare();
         },
       }));
+      drawCompare();
+      const ov = $('.ep-overview');
+      if (ov) {
+        ov.classList.add('clamped');
+        ov.onclick = () => ov.classList.toggle('clamped');
+      }
 
       $('#ep-save').onclick = async () => {
         ep.rating = rating;
@@ -293,6 +310,8 @@ export async function render(root, id) {
   drawSeasons();
   drawGraph();
   await mountDiarySection(root, show, () => render(root, id));
+  updatePublic(root, show);
+  backgroundRefresh(root, show, () => render(root, id));
 
   return () => flushReview();
 }
