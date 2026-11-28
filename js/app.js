@@ -1,6 +1,7 @@
 // App entry point: hash router and view lifecycle.
 
 import { setTopbar, emptyState, icons } from './ui.js';
+import { requestPersistence } from './db.js';
 
 /**
  * Route table. Each entry maps a hash pattern to a lazily imported view
@@ -73,3 +74,4 @@ document.getElementById('back-btn').addEventListener('click', () => {
 
 if (!location.hash) location.replace(DEFAULT_ROUTE);
 router();
+requestPersistence();
