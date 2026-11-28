@@ -2,6 +2,7 @@ import { setTopbar, toast, icons, openSheet, emptyState } from '../ui.js';
 import { esc, debounce, todayISO } from '../utils.js';
 import { searchMovies, searchShows, hasTmdb, MissingKeyError, trending } from '../api.js';
 import { shelfHTML, bindShelf } from '../components/detail.js';
+import { qaButtonsHTML, bindQuickActions } from '../components/quick.js';
 import { addFromSearch, newMovie, newShow, seasonsFromCounts, titleHref, inLibrary } from '../media.js';
 import * as db from '../db.js';
 
@@ -46,6 +47,7 @@ export async function render(root) {
     input.placeholder = state.type === 'movie' ? 'Search movies…' : 'Search TV shows…';
   }
 
+  let lastLib = new Map();
   async function runSearch() {
     const q = input.value.trim();
     state.query = q;
@@ -68,6 +70,7 @@ export async function render(root) {
       results = list;
       const inLib = await libraryIds();
       if (id !== searchId) return;
+      lastLib = inLib;
       out.innerHTML = list.length
         ? `<ul class="result-list">${list.map((r, i) => resultRow(r, i, inLib.get(r.sourceId))).join('')}</ul>`
         : emptyState({ icon: icons.search, title: 'No results', text: 'Try a different spelling, or add it manually.' });
@@ -101,19 +104,19 @@ export async function render(root) {
     const lib = await libraryIds();
     if (id !== searchId) return;
     out.innerHTML = shelfHTML(list, lib, `Trending ${state.type === 'movie' ? 'movies' : 'shows'} this week`, { layout: 'grid' });
-    bindShelf(out.querySelector('.recs'), list, addFromSearch);
+    bindShelf(out.querySelector('.recs'), list, lib);
   }
 
   function resultRow(r, i, existing) {
     return `
-      <li class="result" data-i="${i}">
+      <li class="result" data-i="${i}" data-qa-tile>
         <div class="poster poster-sm">${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy">` : icons[r.type === 'movie' ? 'film' : 'tv']}</div>
         <div class="result-body">
           <div class="result-title">${esc(r.title)} ${r.year ? `<span class="faint">${r.year}</span>` : ''}</div>
           <div class="result-overview">${esc(r.overview)}</div>
           ${existing && inLibrary(existing) ? `<span class="badge">${existing.watched || existing.rating !== null ? 'Watched' : existing.watchlist ? 'On watchlist' : 'In library'}</span>` : ''}
         </div>
-        <button class="icon-btn result-wl ${existing?.watchlist ? 'on' : ''}" data-wl="${i}" aria-label="Add to watchlist">${icons.bookmark}</button>
+        ${qaButtonsHTML(existing && inLibrary(existing) ? existing : null).replace('qa-btns', 'qa-btns qa-inline')}
       </li>`;
   }
 
@@ -132,28 +135,17 @@ export async function render(root) {
   });
 
   out.addEventListener('click', async (e) => {
-    const wl = e.target.closest('[data-wl]');
     const row = e.target.closest('.result');
-    if (!row || row.closest('.recs')) return;
+    if (!row || row.closest('.recs') || e.target.closest('[data-qa]')) return;
     const r = results[Number(row.dataset.i)];
-    if (row.classList.contains('busy')) return;
-    row.classList.add('busy');
-    try {
-      if (wl) {
-        await addFromSearch(r, { watchlist: true });
-        wl.classList.add('on');
-        toast(`Added “${r.title}” to watchlist`);
-        runSearch();
-      } else {
-        const own = (await libraryIds()).get(r.sourceId);
-        location.hash = titleHref(r, own);
-      }
-    } catch (err) {
-      toast(err.message);
-    } finally {
-      row.classList.remove('busy');
-    }
+    const own = (await libraryIds()).get(r.sourceId);
+    location.hash = titleHref(r, own);
   });
+  // Watched / watchlist buttons on each row, long-press menu on phones.
+  bindQuickActions(out, (row) => {
+    const r = results[Number(row.dataset.i)];
+    return r ? { result: r, own: lastLib.get(r.sourceId) || null } : null;
+  }, () => runSearch());
 
   root.querySelector('#manual').onclick = () => manualEntry(state.type, input.value.trim());
 

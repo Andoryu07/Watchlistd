@@ -1,11 +1,12 @@
 // Person page: photo, bio and full filmography, with how much of it you've
 // watched (like Letterboxd). Needs an internet connection; cached per session.
 
-import { setTopbar, icons, emptyState, toast, openSheet } from '../ui.js';
+import { setTopbar, icons, emptyState, openSheet } from '../ui.js';
 import { esc, formatDate, pluralize } from '../utils.js';
 import * as db from '../db.js';
 import { getPerson, getCreditEpisodes, MissingKeyError } from '../api.js';
-import { addFromSearch, titleHref } from '../media.js';
+import { titleHref } from '../media.js';
+import { qaButtonsHTML, statusBadgeHTML, bindQuickActions } from '../components/quick.js';
 import { scoreHTML } from '../components/rating.js';
 
 const CACHE_MS = 6 * 3600 * 1000;
@@ -175,15 +176,14 @@ export async function render(root, pid) {
 
     const grid = root.querySelector('#p-grid');
     grid.innerHTML = shown.length ? `<div class="grid credit-grid">${shown.map((c, i) => {
-      const seenIt = watchedState(c.own);
       const upcoming = !c.date || c.date > today;
       return `
-        <div class="rec credit" data-i="${i}">
+        <div class="rec credit" data-i="${i}" data-qa-tile>
           <button class="tile rec-open" type="button" data-id="${c.own ? c.own.id : ''}">
             <div class="poster">
               ${c.poster ? `<img src="${esc(c.poster)}" alt="" loading="lazy">` : `${icons[c.type === 'movie' ? 'film' : 'tv']}<span class="poster-title">${esc(c.title)}</span>`}
               ${c.own?.rating != null ? scoreHTML(c.own.rating, 'tile-score') : ''}
-              ${seenIt ? `<span class="rec-own seen-badge" title="Watched">${icons.check}</span>` : c.own?.watchlist ? `<span class="rec-own" title="On watchlist">${icons.bookmark}</span>` : ''}
+              ${statusBadgeHTML(c.own)}
               ${upcoming ? '<span class="upcoming-badge">Upcoming</span>' : ''}
             </div>
             <div class="tile-title">${esc(c.title)}</div>
@@ -191,7 +191,7 @@ export async function render(root, pid) {
             ${c.role ? `<div class="credit-role">${state.dept === 'Acting' ? 'as ' : ''}${esc(c.role)}</div>` : c.guest ? '<div class="credit-role">Guest star</div>' : ''}
           </button>
           ${c.type === 'show' && (c.episodes || c.creditId) ? `<button class="credit-eps" type="button" data-eps="${i}">${icons.tv}${c.episodes ? pluralize(c.episodes, 'episode') : 'Episodes'}</button>` : ''}
-          ${c.own ? '' : `<button class="icon-btn rec-wl" type="button" aria-label="Add to watchlist" title="Add to watchlist">${icons.bookmark}</button>`}
+          ${qaButtonsHTML(c.own)}
         </div>`;
     }).join('')}</div>` : emptyState({ icon: icons.film, title: 'Nothing here', text: 'No credits match this filter.' });
   }
@@ -207,26 +207,22 @@ export async function render(root, pid) {
   root.querySelector('#p-sort').addEventListener('change', (e) => { state.sort = e.target.value; draw(); });
   root.querySelector('#p-self').addEventListener('change', (e) => { state.self = e.target.checked; draw(); });
 
-  root.querySelector('#p-grid').addEventListener('click', async (e) => {
+  const resultOf = (c) => ({ type: c.type, sourceId: c.sourceId, title: c.title, year: c.year, poster: c.poster });
+  const grid = root.querySelector('#p-grid');
+  grid.addEventListener('click', (e) => {
     const box = e.target.closest('.credit');
-    if (!box || box.classList.contains('busy')) return;
+    if (!box || e.target.closest('[data-qa]')) return;
     const c = shown[Number(box.dataset.i)];
     if (e.target.closest('[data-eps]')) { openEpisodes(c); return; }
-    const result = { type: c.type, sourceId: c.sourceId, title: c.title, year: c.year, poster: c.poster };
-    box.classList.add('busy');
-    try {
-      if (e.target.closest('.rec-wl')) {
-        c.own = await addFromSearch(result, { watchlist: true });
-        toast(`Added “${c.title}” to watchlist`);
-        draw();
-      } else {
-        location.hash = titleHref(result, c.own);
-      }
-    } catch (err) {
-      toast(err.message);
-    } finally {
-      box.classList.remove('busy');
-    }
+    location.hash = titleHref(resultOf(c), c.own);
+  });
+  // Quick actions; afterwards redraw so the watched percentage updates too.
+  bindQuickActions(grid, (tile) => {
+    const c = shown[Number(tile.dataset.i)];
+    return c ? { result: resultOf(c), own: c.own, c } : null;
+  }, (tile, entry) => {
+    entry.c.own = entry.own;
+    draw();
   });
 
   /** Sheet listing the episodes this person appears in, ticked if you've seen them. */

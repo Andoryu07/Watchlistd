@@ -2,8 +2,8 @@ import { setTopbar, icons, emptyState, openSheet } from '../ui.js';
 import { esc } from '../utils.js';
 import * as db from '../db.js';
 import { posterCard } from './library.js';
+import { bindQuickActions } from '../components/quick.js';
 import { shelfHTML, bindShelf } from '../components/detail.js';
-import { addFromSearch } from '../media.js';
 
 /**
  * Suggestions built from the stored recommendations of titles you rated 8+
@@ -52,7 +52,7 @@ export async function render(root) {
       layout: 'grid',
       subtitle: 'Based on what you rated 8+ or added to favorites. Tap the bookmark to save one for later.',
     });
-    bindShelf(slot.querySelector('.recs'), suggested, addFromSearch);
+    bindShelf(slot.querySelector('.recs'), suggested, library);
   };
 
   if (!all.length) {
@@ -105,6 +105,11 @@ export async function render(root) {
     draw();
   });
   sortSel.addEventListener('change', () => { state.sort = sortSel.value; saveState(); draw(); });
+  // Quick actions: logging something as watched takes it off the watchlist.
+  bindQuickActions(grid, (tile) => {
+    const item = all.find((x) => x.id === tile.dataset.id);
+    return item ? { result: item, own: item } : null;
+  }, () => render(root));
 
   document.getElementById('shuffle').onclick = () => {
     const list = visible();

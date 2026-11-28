@@ -7,7 +7,7 @@ import {
   reviewCardHTML, bindReview, openMoreMenu, updateHeroRing, updatePublic, backgroundRefresh, compareHTML,
   factsHTML, trailerHTML, castHTML, recsHTML, bindRecs, previewGate, previewNoteHTML, watchPreviewSave,
 } from '../components/detail.js';
-import { refreshShow, addFromSearch, loadTitle } from '../media.js';
+import { refreshShow, loadTitle } from '../media.js';
 import { renderGraph } from '../components/graph.js';
 import { mountDiarySection } from '../components/log.js';
 import { pop, haptic } from '../motion.js';
@@ -388,7 +388,7 @@ export async function render(root, id) {
   drawGraph();
   await mountDiarySection(root, show, () => render(root, id));
   updatePublic(root, show);
-  bindRecs(root, show, addFromSearch);
+  bindRecs(root, show, library);
   backgroundRefresh(root, show, () => render(root, id));
 
   const stopWatching = watchPreviewSave(root, show);

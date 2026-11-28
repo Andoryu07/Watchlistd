@@ -4,6 +4,7 @@ import * as db from '../db.js';
 import { scoreHTML, starsHTML } from '../components/rating.js';
 import { mountContinueWatching } from '../components/continue.js';
 import { inLibrary } from '../media.js';
+import { qaButtonsHTML, bindQuickActions } from '../components/quick.js';
 import { collectWatches, inPeriod, summarize, formatMinutes } from '../stats.js';
 
 const STATE_KEY = 'library-state';
@@ -49,12 +50,13 @@ export function posterCard(item) {
     if (total && watched) progress = `<span class="tile-progress"><i style="width:${(watched / total) * 100}%"></i></span>`;
   }
   return `
-    <a class="tile" href="#/${item.type}/${item.id}" data-id="${item.id}">
+    <a class="tile" href="#/${item.type}/${item.id}" data-id="${item.id}" data-qa-tile>
       <div class="poster">
         ${item.poster ? `<img src="${esc(item.poster)}" alt="" loading="lazy">` : `${icons[item.type === 'movie' ? 'film' : 'tv']}<span class="poster-title">${esc(item.title)}</span>`}
         ${item.rating !== null ? scoreHTML(item.rating, 'tile-score') : ''}
         ${item.favorite ? `<span class="tile-fav">${icons.heart}</span>` : ''}
         ${progress}
+        ${qaButtonsHTML(item)}
       </div>
       <div class="tile-title">${esc(item.title)}</div>
       <div class="tile-sub">${esc(sub)}</div>
@@ -122,6 +124,11 @@ export async function render(root) {
       ? `<p class="faint small list-count">${list.length} ${list.length === 1 ? 'title' : 'titles'}</p><div class="grid">${list.map(posterCard).join('')}</div>`
       : emptyState({ icon: icons.search, title: 'Nothing here', text: 'No titles match this filter.' });
   }
+
+  bindQuickActions(grid, (tile) => {
+    const item = [...movies, ...shows].find((x) => x.id === tile.dataset.id);
+    return item ? { result: item, own: item } : null;
+  }, () => draw());
 
   root.querySelector('#lib-type').addEventListener('click', (e) => {
     const b = e.target.closest('button');

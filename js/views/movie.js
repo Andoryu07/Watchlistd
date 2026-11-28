@@ -3,7 +3,7 @@ import { esc } from '../utils.js';
 import * as db from '../db.js';
 import { createRatingInput } from '../components/rating.js';
 import { mountDiarySection } from '../components/log.js';
-import { addFromSearch, loadTitle } from '../media.js';
+import { loadTitle } from '../media.js';
 import {
   heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, syncToggles,
   reviewCardHTML, bindReview, openMoreMenu, updateHeroRing, updatePublic, backgroundRefresh,
@@ -80,7 +80,7 @@ export async function render(root, id) {
 
   await mountDiarySection(root, movie, () => render(root, id));
   updatePublic(root, movie);
-  bindRecs(root, movie, addFromSearch);
+  bindRecs(root, movie, library);
   backgroundRefresh(root, movie, () => render(root, id));
 
   const stopWatching = watchPreviewSave(root, movie);

@@ -5,6 +5,7 @@ import { icons, openSheet, confirmSheet, toast } from '../ui.js';
 import { scoreRingHTML } from './rating.js';
 import { refreshIfStale, hasPreview, loadTitle, titleHref } from '../media.js';
 import { pop, haptic } from '../motion.js';
+import { qaButtonsHTML, statusBadgeHTML, bindQuickActions, refreshTile } from './quick.js';
 import * as db from '../db.js';
 
 export function heroHTML(item, metaLine) {
@@ -395,51 +396,43 @@ export function shelfHTML(list, library, title, { layout = 'row', subtitle = '' 
         ${list.map((r, i) => {
           const own = library.get(r.sourceId);
           return `
-          <div class="rec" data-rec="${i}">
+          <div class="rec" data-rec="${i}" data-qa-tile>
             <button class="tile rec-open" type="button" data-id="${own ? own.id : ''}">
               <div class="poster">
                 ${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy">` : `${icons[r.type === 'movie' ? 'film' : 'tv']}<span class="poster-title">${esc(r.title)}</span>`}
                 ${r.publicScore ? `<span class="rec-score">${icons.star}${formatRating(r.publicScore)}</span>` : ''}
-                ${own ? `<span class="rec-own">${own.watchlist && !own.watched ? icons.bookmark : icons.check}</span>` : ''}
+                ${statusBadgeHTML(own)}
               </div>
               <div class="tile-title">${esc(r.title)}</div>
               <div class="tile-sub">${[r.year, r.type === 'show' ? 'TV' : ''].filter(Boolean).join(' · ')}</div>
             </button>
-            ${own ? '' : `<button class="icon-btn rec-wl" type="button" aria-label="Add to watchlist" title="Add to watchlist">${icons.bookmark}</button>`}
+            ${qaButtonsHTML(own)}
           </div>`;
         }).join('')}
       </div>
     </section>`;
 }
 
-/** Handle taps on a shelf: open / add a title, or add it to the watchlist. */
-export function bindShelf(el, list, addFromSearch, { onAdded = () => {} } = {}) {
+/** Taps on a shelf open the title (as a preview if it isn't saved); quick actions do the rest. */
+export function bindShelf(el, list, library) {
   const row = el?.querySelector('.rec-row');
   if (!row) return;
-  row.addEventListener('click', async (e) => {
+  const owns = list.map((r) => library.get(r.sourceId) || null);
+  row.addEventListener('click', (e) => {
     const box = e.target.closest('[data-rec]');
-    if (!box || box.classList.contains('busy')) return;
-    const rec = list[Number(box.dataset.rec)];
-    const open = box.querySelector('.rec-open');
-    if (e.target.closest('.rec-wl')) {
-      box.classList.add('busy');
-      try {
-        await addFromSearch(rec, { watchlist: true });
-        box.querySelector('.rec-wl')?.remove();
-        box.querySelector('.poster').insertAdjacentHTML('beforeend', `<span class="rec-own">${icons.bookmark}</span>`);
-        toast(`Added “${rec.title}” to watchlist`);
-        onAdded(rec);
-      } catch (err) {
-        toast(err.message);
-      } finally {
-        box.classList.remove('busy');
-      }
-      return;
-    }
-    location.hash = titleHref(rec, open.dataset.id ? { id: open.dataset.id } : null);
+    if (!box || e.target.closest('[data-qa]')) return;
+    const i = Number(box.dataset.rec);
+    location.hash = titleHref(list[i], owns[i]);
+  });
+  bindQuickActions(row, (tile) => {
+    const i = Number(tile.dataset.rec);
+    return { result: list[i], own: owns[i], i };
+  }, (tile, entry) => {
+    owns[entry.i] = entry.own;
+    refreshTile(tile, entry.own);
   });
 }
 
 /** "More like this" row on a title page. */
 export const recsHTML = (item, library) => shelfHTML(item.recommendations, library, 'More like this');
-export const bindRecs = (root, item, addFromSearch) => bindShelf(root.querySelector('.recs'), item.recommendations, addFromSearch);
+export const bindRecs = (root, item, library) => bindShelf(root.querySelector('.recs'), item.recommendations, library);

@@ -77,7 +77,9 @@ export function openSheet(render) {
     const onNav = () => close(undefined);
     const onKey = (e) => { if (e.key === 'Escape') close(undefined); };
 
-    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(undefined); });
+    const openedAt = Date.now();
+    // Ignore taps on the backdrop right after opening (e.g. the end of a long-press).
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop && Date.now() - openedAt > 450) close(undefined); });
     window.addEventListener('hashchange', onNav);
     document.addEventListener('keydown', onKey);
 

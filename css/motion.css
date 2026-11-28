@@ -351,3 +351,23 @@ img.broken { display: none; }
   .credit:hover .poster img { transform: scale(1.06); filter: none; }
   .credit:hover .tile-title { color: var(--accent-ink); }
 }
+
+/* Quick-action buttons appear on hover (mouse only); touch uses long-press */
+@media (hover: hover) and (pointer: fine) {
+  .qa-btns:not(.qa-inline) {
+    position: absolute;
+    top: 6px; right: 6px;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    opacity: 0;
+    transform: translateX(6px);
+    transition: opacity 0.2s, transform 0.25s var(--ease-out);
+  }
+  .rec .qa-btns:not(.qa-inline) { top: 6px; right: 6px; }
+  [data-qa-tile]:hover .qa-btns, [data-qa-tile]:focus-within .qa-btns { opacity: 1; transform: none; }
+  [data-qa-tile]:hover .tile-score { opacity: 0; }
+  .qa-btn:hover { transform: scale(1.12); background: var(--accent); color: var(--accent-contrast); }
+  .qa-inline .qa-btn:hover { background: var(--accent-soft); color: var(--accent-ink); }
+}
