@@ -79,7 +79,7 @@ export async function render(root, id) {
     const seen = all.filter(isSeen).length;
     const avg = average(rated.map((e) => e.rating));
     root.querySelector('#ep-summary').innerHTML = all.length ? `
-      <div><span class="label">Episode average</span><div class="big">${scoreHTML(avg)}</div></div>
+      <div><span class="label">Ep. average</span><div class="big">${scoreHTML(avg)}</div></div>
       <div><span class="label">Rated</span><div class="big">${rated.length}<span class="faint">/${all.length}</span></div></div>
       <div><span class="label">Watched</span><div class="big">${seen}<span class="faint">/${all.length}</span></div></div>` : '';
   }

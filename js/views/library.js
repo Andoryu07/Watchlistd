@@ -14,11 +14,11 @@ const FILTERS = {
 };
 
 const SORTS = {
-  updated: { label: 'Recently updated', fn: (a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '') },
-  added: { label: 'Recently added', fn: (a, b) => (b.addedAt || '').localeCompare(a.addedAt || '') },
-  rating: { label: 'Highest rated', fn: (a, b) => (b.rating ?? -1) - (a.rating ?? -1) },
+  updated: { label: 'Updated', fn: (a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '') },
+  added: { label: 'Added', fn: (a, b) => (b.addedAt || '').localeCompare(a.addedAt || '') },
+  rating: { label: 'Rating', fn: (a, b) => (b.rating ?? -1) - (a.rating ?? -1) },
   title: { label: 'Title', fn: (a, b) => a.title.localeCompare(b.title) },
-  year: { label: 'Release year', fn: (a, b) => (b.year ?? 0) - (a.year ?? 0) },
+  year: { label: 'Year', fn: (a, b) => (b.year ?? 0) - (a.year ?? 0) },
 };
 
 function loadState() {
@@ -60,7 +60,9 @@ export async function render(root) {
   const state = { type: 'movie', filter: 'all', sort: 'updated', q: '', ...loadState() };
   const save = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...state, q: '' })); } catch { /* ignore */ } };
 
-  const [movies, shows] = await Promise.all([db.getAll('movies'), db.getAll('shows')]);
+  const inLibrary = FILTERS.all.fn;
+  const [movies, shows] = (await Promise.all([db.getAll('movies'), db.getAll('shows')]))
+    .map((list) => list.filter((x) => inLibrary(x) || x.favorite));
 
   root.innerHTML = `
     <div class="segmented" id="lib-type">

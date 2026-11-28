@@ -411,7 +411,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
   -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent);
   mask-image: linear-gradient(to bottom, #000 30%, transparent);
 }
-.hero-main { position: relative; display: flex; gap: 16px; align-items: flex-end; padding-top: 40px; }
+.hero-main { position: relative; display: flex; gap: 16px; align-items: flex-end; padding-top: 4px; }
+.hero-bg + .hero-main { padding-top: 40px; }
 .hero-poster { flex: none; width: 110px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
 .hero-text { min-width: 0; padding-bottom: 4px; }
 .hero-title { margin: 0 0 4px; font-size: 1.45rem; line-height: 1.2; }

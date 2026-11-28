@@ -5,10 +5,10 @@ import { posterCard } from './library.js';
 
 const STATE_KEY = 'watchlist-state';
 const SORTS = {
-  added: { label: 'Recently added', fn: (a, b) => (b.addedAt || '').localeCompare(a.addedAt || '') },
-  oldest: { label: 'Oldest added', fn: (a, b) => (a.addedAt || '').localeCompare(b.addedAt || '') },
+  added: { label: 'Newest', fn: (a, b) => (b.addedAt || '').localeCompare(a.addedAt || '') },
+  oldest: { label: 'Oldest', fn: (a, b) => (a.addedAt || '').localeCompare(b.addedAt || '') },
   title: { label: 'Title', fn: (a, b) => a.title.localeCompare(b.title) },
-  year: { label: 'Release year', fn: (a, b) => (b.year ?? 0) - (a.year ?? 0) },
+  year: { label: 'Year', fn: (a, b) => (b.year ?? 0) - (a.year ?? 0) },
 };
 
 export async function render(root) {
