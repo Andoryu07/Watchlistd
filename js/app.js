@@ -92,7 +92,18 @@ async function router() {
       root.innerHTML = emptyState({ title: 'Something went wrong', text: String(err.message || err) });
     }
 
-    window.scrollTo(0, restore ? scrollPositions.get(hash) || 0 : 0);
+    const target = restore ? scrollPositions.get(hash) || 0 : 0;
+    window.scrollTo(0, target);
+    // Long lists render in batches: keep nudging until the old position fits.
+    if (target) {
+      let tries = 0;
+      const again = () => {
+        if (currentHash !== hash || Math.abs(window.scrollY - target) < 3 || tries++ > 25) return;
+        window.scrollTo(0, target);
+        setTimeout(again, 60);
+      };
+      setTimeout(again, 60);
+    }
     markLoadedImages(root);
     root.classList.toggle('no-stagger', restore);
 

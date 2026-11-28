@@ -1,4 +1,4 @@
-import { setTopbar, icons, emptyState } from '../ui.js';
+import { setTopbar, icons, emptyState, renderInChunks } from '../ui.js';
 import { esc, parseISODate, todayISO } from '../utils.js';
 import * as db from '../db.js';
 import { starsHTML } from '../components/rating.js';
@@ -120,14 +120,15 @@ export async function render(root) {
       groups.at(-1).items.push(e);
     }
 
-    list.innerHTML = groups.map((g) => {
+    list.innerHTML = '';
+    renderInChunks(list, groups, (g) => {
       const label = parseISODate(`${g.key}-01`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
       return `
         <section class="diary-month">
           <h2 class="diary-month-title"><span>${esc(label)}</span><span class="faint">${g.items.length}</span></h2>
           <ul class="diary-list">${g.items.map((e) => rowHTML(e, media.get(e.mediaId))).join('')}</ul>
         </section>`;
-    }).join('');
+    }, { size: 80, weight: (g) => g.items.length });
   }
 
   function rowHTML(e, item) {

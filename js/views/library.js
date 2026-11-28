@@ -1,4 +1,4 @@
-import { setTopbar, icons, emptyState } from '../ui.js';
+import { setTopbar, icons, emptyState, renderInChunks } from '../ui.js';
 import { esc, todayISO, formatDate, pluralize } from '../utils.js';
 import * as db from '../db.js';
 import { scoreHTML, starsHTML } from '../components/rating.js';
@@ -121,8 +121,9 @@ export async function render(root) {
       return;
     }
     grid.innerHTML = list.length
-      ? `<p class="faint small list-count">${list.length} ${list.length === 1 ? 'title' : 'titles'}</p><div class="grid">${list.map(posterCard).join('')}</div>`
+      ? `<p class="faint small list-count">${list.length} ${list.length === 1 ? 'title' : 'titles'}</p><div class="grid"></div>`
       : emptyState({ icon: icons.search, title: 'Nothing here', text: 'No titles match this filter.' });
+    if (list.length) renderInChunks(grid.querySelector('.grid'), list, posterCard, { size: 60 });
   }
 
   bindQuickActions(grid, (tile) => {

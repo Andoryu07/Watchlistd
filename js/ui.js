@@ -176,3 +176,36 @@ export function hideBanner() {
   banner.classList.add('leaving');
   setTimeout(() => { document.getElementById('banner-slot').innerHTML = ''; }, 250);
 }
+
+/**
+ * Render a long list in batches: the first batch right away, the next ones
+ * as the user scrolls near the end (keeps big libraries / diaries snappy).
+ * weight(item) lets one item count as several (e.g. a month of diary rows).
+ */
+export function renderInChunks(container, items, toHTML, { size = 120, weight = () => 1 } = {}) {
+  container._chunker?.disconnect();
+  let i = 0;
+  const sentinel = document.createElement('div');
+  sentinel.className = 'chunk-sentinel';
+  container.appendChild(sentinel);
+  const obs = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting)) step();
+  }, { rootMargin: '1500px 0px' });
+  function step() {
+    let w = 0;
+    let html = '';
+    while (i < items.length && w < size) {
+      html += toHTML(items[i], i);
+      w += weight(items[i]);
+      i++;
+    }
+    sentinel.insertAdjacentHTML('beforebegin', html);
+    if (i >= items.length) {
+      obs.disconnect();
+      sentinel.remove();
+    }
+  }
+  container._chunker = obs;
+  step();
+  if (i < items.length) obs.observe(sentinel);
+}
