@@ -215,57 +215,128 @@ export async function render(root, id) {
     }
   });
 
-  function openEpisode(season, ep) {
-    openSheet((sheet, close) => {
-      sheet.insertAdjacentHTML('beforeend', `
-        ${ep.still ? `<div class="ep-still"><img src="${esc(ep.still)}" alt=""></div>` : ''}
-        <h2>${esc(ep.title || `Episode ${ep.number}`)}</h2>
-        <p class="sheet-sub">${[epCode(season.number, ep.number), ep.airdate ? formatDate(ep.airdate) : '', ep.runtime ? `${ep.runtime} min` : ''].filter(Boolean).join(' · ')}</p>
-        ${ep.overview ? `<p class="ep-overview">${esc(ep.overview)}</p>` : ''}
-        <div class="field"><span class="label">Your rating</span><div id="ep-rating"></div><div id="ep-compare"></div></div>
-        <label class="check"><input type="checkbox" id="ep-watched"> Watched</label>
-        <div class="field" id="ep-date-field"><label for="ep-date">Watched on</label><input type="date" id="ep-date"></div>
-        <div class="field"><label for="ep-note">Note</label><textarea id="ep-note" placeholder="Thoughts on this episode"></textarea></div>
-        <button class="btn btn-primary btn-block" id="ep-save">Save</button>`);
+  /**
+   * Episode sheet with ‹ › to move between episodes (also ←/→ keys and a
+   * sideways swipe on the image). Changes are saved when you move on.
+   */
+  function openEpisode(startSeason, startEp) {
+    const all = show.seasons.flatMap((s) => s.episodes.map((e) => ({ season: s, ep: e })));
+    let index = all.findIndex((x) => x.ep === startEp && x.season === startSeason);
+    let pending = null; // reads the form back into the episode; returns true if anything changed
 
-      const $ = (s) => sheet.querySelector(s);
-      let rating = ep.rating;
-      const watched = $('#ep-watched');
-      const dateField = $('#ep-date-field');
-      watched.checked = isSeen(ep);
-      $('#ep-date').value = ep.watchedAt || todayISO();
-      $('#ep-note').value = ep.note || '';
-      dateField.hidden = !watched.checked;
-      watched.onchange = () => { dateField.hidden = !watched.checked; };
+    const persist = async () => {
+      if (pending && pending()) {
+        if (all[index].ep.watched && !show.watched) show.watched = true;
+        await save();
+        if (location.hash.endsWith(`/${show.id}`)) { // still on this page
+          changed();
+          syncToggles(root, show);
+        }
+      }
+    };
 
-      const drawCompare = () => { $('#ep-compare').innerHTML = compareHTML(ep.public, rating, source, ep.publicVotes); };
-      $('#ep-rating').appendChild(createRatingInput({
-        value: rating,
-        label: 'Episode rating',
-        onChange: (v) => {
-          rating = v;
-          if (v !== null) { watched.checked = true; dateField.hidden = false; }
-          drawCompare();
-        },
-      }));
-      drawCompare();
-      const ov = $('.ep-overview');
-      if (ov) {
-        ov.classList.add('clamped');
-        ov.onclick = () => ov.classList.toggle('clamped');
+    const promise = openSheet((sheet, close) => {
+      const pane = document.createElement('div');
+      sheet.appendChild(pane);
+
+      const go = async (dir) => {
+        const next = index + dir;
+        if (next < 0 || next >= all.length) return;
+        await persist();
+        index = next;
+        draw(dir);
+      };
+
+      function draw(dir = 0) {
+        const { season, ep } = all[index];
+        pane.className = `ep-pane${dir ? (dir > 0 ? ' from-right' : ' from-left') : ''}`;
+        pane.innerHTML = `
+          <div class="ep-nav">
+            <button class="icon-btn" data-nav="-1" aria-label="Previous episode" ${index === 0 ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+            <span class="ep-nav-label"><b>${epCode(season.number, ep.number)}</b><span class="faint"> · ${index + 1} of ${all.length}</span></span>
+            <button class="icon-btn" data-nav="1" aria-label="Next episode" ${index === all.length - 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+          </div>
+          <div class="ep-hero">
+            ${ep.still ? `<div class="ep-still"><img src="${esc(ep.still)}" alt=""></div>` : ''}
+            <h2>${esc(ep.title || `Episode ${ep.number}`)}</h2>
+            <p class="sheet-sub">${[`Season ${season.number}, episode ${ep.number}`, ep.airdate ? formatDate(ep.airdate) : '', ep.runtime ? `${ep.runtime} min` : ''].filter(Boolean).join(' · ')}</p>
+          </div>
+          ${ep.overview ? `<p class="ep-overview clamped">${esc(ep.overview)}</p>` : ''}
+          <div class="field"><span class="label">Your rating</span><div class="ep-rating"></div><div class="ep-compare"></div></div>
+          <label class="check"><input type="checkbox" class="ep-watched"> Watched</label>
+          <div class="field ep-date-field"><label>Watched on</label><input type="date" class="ep-date"></div>
+          <div class="field"><label>Note</label><textarea class="ep-note" placeholder="Thoughts on this episode"></textarea></div>
+          <button class="btn btn-primary btn-block ep-save">Save</button>`;
+
+        const $ = (q) => pane.querySelector(q);
+        let rating = ep.rating;
+        const watched = $('.ep-watched');
+        const dateField = $('.ep-date-field');
+        watched.checked = isSeen(ep);
+        $('.ep-date').value = ep.watchedAt || todayISO();
+        $('.ep-note').value = ep.note || '';
+        dateField.hidden = !watched.checked;
+        watched.onchange = () => { dateField.hidden = !watched.checked; };
+
+        const drawCompare = () => { $('.ep-compare').innerHTML = compareHTML(ep.public, rating, source, ep.publicVotes); };
+        $('.ep-rating').appendChild(createRatingInput({
+          value: rating,
+          label: 'Episode rating',
+          onChange: (v) => {
+            rating = v;
+            if (v !== null) { watched.checked = true; dateField.hidden = false; }
+            drawCompare();
+          },
+        }));
+        drawCompare();
+        const ov = $('.ep-overview');
+        if (ov) ov.onclick = () => ov.classList.toggle('clamped');
+
+        pending = () => {
+          const before = JSON.stringify([ep.rating, isSeen(ep), ep.watchedAt, ep.note || '']);
+          ep.rating = rating;
+          ep.watched = watched.checked || rating !== null;
+          ep.watchedAt = ep.watched ? ($('.ep-date').value || ep.watchedAt || todayISO()) : null;
+          ep.note = $('.ep-note').value.trim();
+          return before !== JSON.stringify([ep.rating, isSeen(ep), ep.watchedAt, ep.note || '']);
+        };
+
+        pane.querySelectorAll('[data-nav]').forEach((b) => { b.onclick = () => go(Number(b.dataset.nav)); });
+        $('.ep-save').onclick = async () => {
+          await persist();
+          pending = null;
+          close();
+        };
+
+        // Swipe sideways on the image / title to change episode.
+        const hero = $('.ep-hero');
+        let sx = null;
+        let sy = null;
+        hero.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+        hero.addEventListener('touchend', (e) => {
+          if (sx === null) return;
+          const dx = e.changedTouches[0].clientX - sx;
+          const dy = e.changedTouches[0].clientY - sy;
+          sx = null;
+          if (Math.abs(dx) > 60 && Math.abs(dy) < 50) go(dx < 0 ? 1 : -1);
+        });
       }
 
-      $('#ep-save').onclick = async () => {
-        ep.rating = rating;
-        ep.watched = watched.checked || rating !== null;
-        ep.watchedAt = ep.watched ? ($('#ep-date').value || todayISO()) : null;
-        ep.note = $('#ep-note').value.trim();
-        if (ep.watched && !show.watched) show.watched = true;
-        await save();
-        close();
-        changed();
-        syncToggles(root, show);
+      // ← / → keys (when not typing).
+      const onKey = (e) => {
+        if (e.target.closest?.('input, textarea, select')) return;
+        if (e.key === 'ArrowRight') go(1);
+        if (e.key === 'ArrowLeft') go(-1);
       };
+      document.addEventListener('keydown', onKey);
+      sheet.addEventListener('remove-listeners', () => document.removeEventListener('keydown', onKey));
+      draw();
+    });
+
+    // Closing by tapping outside / swiping down keeps what was entered, too.
+    promise.then(async () => {
+      document.querySelectorAll('.sheet').forEach((el) => el.dispatchEvent(new Event('remove-listeners')));
+      await persist();
     });
   }
 

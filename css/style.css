@@ -1512,3 +1512,12 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; color: inher
 #w-suggest .recs { margin-top: 30px; padding-top: 6px; border-top: 1px solid var(--border); }
 .trending-skeleton { margin-top: 18px; }
 .trending-skeleton .sk-line { margin-top: 8px; }
+
+/* Episode sheet navigation */
+.ep-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 10px; }
+.ep-nav .icon-btn { background: var(--bg-elev-2); }
+.ep-nav .icon-btn:disabled { opacity: 0.3; pointer-events: none; }
+.ep-nav-label { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.ep-nav-label b { font-weight: 800; }
+.ep-hero { touch-action: pan-y; }
+.ep-pane .ep-still { margin-top: 0; }

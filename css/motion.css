@@ -327,3 +327,10 @@ img.broken { display: none; }
   .ac-cell:not(.out) { transition: transform 0.15s var(--ease-spring); }
   .ac-cell:not(.out):hover { transform: scale(1.35); outline: 1.5px solid var(--text-dim); outline-offset: 0; position: relative; z-index: 1; }
 }
+.ep-pane.from-right { animation: ep-in-right 0.32s var(--ease-out) both; }
+.ep-pane.from-left { animation: ep-in-left 0.32s var(--ease-out) both; }
+@keyframes ep-in-right { from { opacity: 0; transform: translateX(36px); } }
+@keyframes ep-in-left { from { opacity: 0; transform: translateX(-36px); } }
+@media (hover: hover) and (pointer: fine) {
+  .ep-nav .icon-btn:hover { background: var(--accent-soft); color: var(--accent-ink); }
+}
