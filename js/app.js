@@ -1,0 +1,75 @@
+// App entry point: hash router and view lifecycle.
+
+import { setTopbar, emptyState, icons } from './ui.js';
+
+/**
+ * Route table. Each entry maps a hash pattern to a lazily imported view
+ * module exposing `render(root, params)`; `render` may return a cleanup fn.
+ */
+const routes = [
+  { pattern: /^\/library$/, tab: 'library' },
+  { pattern: /^\/diary$/, tab: 'diary' },
+  { pattern: /^\/search$/, tab: 'search' },
+  { pattern: /^\/watchlist$/, tab: 'watchlist' },
+  { pattern: /^\/settings$/, tab: 'settings' },
+];
+
+const DEFAULT_ROUTE = '#/library';
+const root = document.getElementById('view');
+let cleanup = null;
+let depth = 0; // in-app navigation depth, used by the back button
+let renderToken = 0;
+
+function placeholder(rootEl, tab) {
+  setTopbar({ title: tab[0].toUpperCase() + tab.slice(1) });
+  rootEl.innerHTML = emptyState({ icon: icons.film, title: 'Coming soon' });
+}
+
+async function router() {
+  const path = location.hash.replace(/^#/, '') || '';
+  const match = routes.map((r) => ({ r, m: path.match(r.pattern) })).find((x) => x.m);
+  if (!match) {
+    location.replace(DEFAULT_ROUTE);
+    return;
+  }
+
+  const token = ++renderToken;
+  if (typeof cleanup === 'function') cleanup();
+  cleanup = null;
+
+  document.querySelectorAll('.tabbar a').forEach((a) => {
+    a.classList.toggle('active', a.dataset.tab === match.r.tab);
+  });
+
+  window.scrollTo(0, 0);
+  root.innerHTML = '';
+
+  if (!match.r.load) {
+    placeholder(root, match.r.tab);
+    return;
+  }
+
+  try {
+    const mod = await match.r.load();
+    if (token !== renderToken) return; // a newer navigation happened meanwhile
+    const params = match.m.slice(1).map(decodeURIComponent);
+    cleanup = await mod.render(root, ...params);
+  } catch (err) {
+    console.error(err);
+    root.innerHTML = emptyState({ title: 'Something went wrong', text: String(err.message || err) });
+  }
+}
+
+window.addEventListener('hashchange', () => { depth++; router(); });
+
+document.getElementById('back-btn').addEventListener('click', () => {
+  if (depth > 0) {
+    depth -= 2; // the back navigation itself increments depth again
+    history.back();
+  } else {
+    location.replace(DEFAULT_ROUTE);
+  }
+});
+
+if (!location.hash) location.replace(DEFAULT_ROUTE);
+router();

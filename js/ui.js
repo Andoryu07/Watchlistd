@@ -1,0 +1,96 @@
+// UI primitives shared across views: top bar, toast, bottom sheets, icons.
+
+export const icons = {
+  heart: '<svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
+  bookmark: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  calendar: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>',
+  film: '<svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M7 3v18M17 3v18M2 8h5M2 16h5M17 8h5M17 16h5M2 12h20"/></svg>',
+  tv: '<svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M17 2l-5 5-5-5"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>',
+  repeat: '<svg viewBox="0 0 24 24"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+  text: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+  refresh: '<svg viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg>',
+};
+
+/** Configure the sticky top bar for the current view. */
+export function setTopbar({ title = 'Movies & TV', back = false, actions = '' } = {}) {
+  document.getElementById('topbar-title').textContent = title;
+  document.getElementById('back-btn').hidden = !back;
+  document.getElementById('topbar-actions').innerHTML = actions;
+  document.title = title === 'Movies & TV' ? title : `${title} · Movies & TV`;
+}
+
+let toastTimer;
+export function toast(message) {
+  const el = document.getElementById('toast');
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+/**
+ * Open a bottom sheet. `render(sheetEl, close)` fills it.
+ * Returns a promise resolved with whatever is passed to close().
+ */
+export function openSheet(render) {
+  return new Promise((resolve) => {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'sheet-backdrop';
+    const sheet = document.createElement('div');
+    sheet.className = 'sheet';
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    backdrop.appendChild(sheet);
+
+    let closed = false;
+    const close = (value) => {
+      if (closed) return;
+      closed = true;
+      window.removeEventListener('hashchange', onNav);
+      document.removeEventListener('keydown', onKey);
+      backdrop.remove();
+      document.body.style.overflow = '';
+      resolve(value);
+    };
+    const onNav = () => close(undefined);
+    const onKey = (e) => { if (e.key === 'Escape') close(undefined); };
+
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(undefined); });
+    window.addEventListener('hashchange', onNav);
+    document.addEventListener('keydown', onKey);
+
+    document.body.appendChild(backdrop);
+    document.body.style.overflow = 'hidden';
+    sheet.innerHTML = '<div class="sheet-handle"></div>';
+    render(sheet, close);
+  });
+}
+
+/** Simple confirmation sheet. Resolves true when confirmed. */
+export function confirmSheet({ title, message = '', confirmLabel = 'Delete', danger = true }) {
+  return openSheet((sheet, close) => {
+    sheet.insertAdjacentHTML('beforeend', `
+      <h2></h2>
+      <p class="sheet-sub"></p>
+      <div class="btn-row">
+        <button class="btn" data-act="cancel">Cancel</button>
+        <button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-act="ok"></button>
+      </div>`);
+    sheet.querySelector('h2').textContent = title;
+    sheet.querySelector('.sheet-sub').textContent = message;
+    sheet.querySelector('[data-act="ok"]').textContent = confirmLabel;
+    sheet.querySelector('[data-act="cancel"]').onclick = () => close(false);
+    sheet.querySelector('[data-act="ok"]').onclick = () => close(true);
+  }).then(Boolean);
+}
+
+export function emptyState({ icon = icons.film, title, text = '', action = '' }) {
+  return `<div class="empty">${icon}<h2>${title}</h2>${text ? `<p>${text}</p>` : ''}${action}</div>`;
+}
