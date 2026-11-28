@@ -1,0 +1,199 @@
+// Metadata lookup. Only used to search titles and fetch details/episode lists;
+// once an item is added, everything is stored locally and works offline.
+//
+// - TMDB (themoviedb.org): movies + TV, needs a free personal API key.
+// - TVmaze (tvmaze.com): TV only, no key needed. Used for TV when no TMDB key.
+
+const TMDB_API = 'https://api.themoviedb.org/3';
+const TMDB_IMG = 'https://image.tmdb.org/t/p/';
+const TVMAZE_API = 'https://api.tvmaze.com';
+const KEY_STORAGE = 'tmdbKey';
+
+export class MissingKeyError extends Error {
+  constructor() {
+    super('A TMDB API key is needed to search movies. Add one in Settings, or add the movie manually.');
+    this.name = 'MissingKeyError';
+  }
+}
+
+export function getTmdbKey() {
+  try { return localStorage.getItem(KEY_STORAGE) || ''; } catch { return ''; }
+}
+
+export function setTmdbKey(key) {
+  const k = (key || '').trim();
+  if (k) localStorage.setItem(KEY_STORAGE, k);
+  else localStorage.removeItem(KEY_STORAGE);
+}
+
+export const hasTmdb = () => Boolean(getTmdbKey());
+
+async function getJSON(url, options) {
+  let res;
+  try {
+    res = await fetch(url, options);
+  } catch {
+    throw new Error('Network error. Are you offline?');
+  }
+  if (!res.ok) {
+    if (res.status === 401) throw new Error('TMDB rejected the API key. Check it in Settings.');
+    if (res.status === 404) throw new Error('Not found.');
+    throw new Error(`Request failed (${res.status}).`);
+  }
+  return res.json();
+}
+
+function tmdb(path, params = {}, key = getTmdbKey()) {
+  if (!key) throw new MissingKeyError();
+  const url = new URL(TMDB_API + path);
+  Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+  const headers = { Accept: 'application/json' };
+  // v4 "read access tokens" are JWTs; v3 keys go in the query string.
+  if (key.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`;
+  else url.searchParams.set('api_key', key);
+  return getJSON(url, { headers });
+}
+
+const tmdbImg = (path, size = 'w342') => (path ? TMDB_IMG + size + path : null);
+const yearOf = (date) => (date ? Number(String(date).slice(0, 4)) || null : null);
+const stripHtml = (s) => (s ? s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim() : '');
+
+/** Check that a key works. Resolves true/false. */
+export async function testTmdbKey(key) {
+  try {
+    await tmdb('/configuration', {}, key.trim());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ---------- Search ----------
+
+export async function searchMovies(query) {
+  const data = await tmdb('/search/movie', { query, include_adult: 'false' });
+  return data.results.map((m) => ({
+    type: 'movie',
+    sourceId: `tmdb:${m.id}`,
+    title: m.title,
+    year: yearOf(m.release_date),
+    poster: tmdbImg(m.poster_path),
+    overview: m.overview || '',
+  }));
+}
+
+export async function searchShows(query) {
+  if (hasTmdb()) {
+    const data = await tmdb('/search/tv', { query });
+    return data.results.map((s) => ({
+      type: 'show',
+      sourceId: `tmdb:${s.id}`,
+      title: s.name,
+      year: yearOf(s.first_air_date),
+      poster: tmdbImg(s.poster_path),
+      overview: s.overview || '',
+    }));
+  }
+  const data = await getJSON(`${TVMAZE_API}/search/shows?q=${encodeURIComponent(query)}`);
+  return data.map(({ show }) => ({
+    type: 'show',
+    sourceId: `tvmaze:${show.id}`,
+    title: show.name,
+    year: yearOf(show.premiered),
+    poster: show.image ? show.image.medium : null,
+    overview: stripHtml(show.summary),
+  }));
+}
+
+// ---------- Details ----------
+
+export async function getMovieDetails(sourceId) {
+  const id = sourceId.split(':')[1];
+  const m = await tmdb(`/movie/${id}`, { append_to_response: 'credits' });
+  const directors = (m.credits?.crew || []).filter((c) => c.job === 'Director').map((c) => c.name);
+  return {
+    sourceId,
+    title: m.title,
+    originalTitle: m.original_title !== m.title ? m.original_title : '',
+    year: yearOf(m.release_date),
+    releaseDate: m.release_date || '',
+    poster: tmdbImg(m.poster_path),
+    backdrop: tmdbImg(m.backdrop_path, 'w780'),
+    overview: m.overview || '',
+    runtime: m.runtime || null,
+    genres: (m.genres || []).map((g) => g.name),
+    directors,
+  };
+}
+
+/**
+ * Show details including the full episode list:
+ * seasons: [{ number, episodes: [{ number, title, airdate }] }]
+ * Specials (season 0) are left out.
+ */
+export async function getShowDetails(sourceId) {
+  const [source, id] = sourceId.split(':');
+  return source === 'tmdb' ? tmdbShow(id, sourceId) : tvmazeShow(id, sourceId);
+}
+
+async function tmdbShow(id, sourceId) {
+  const s = await tmdb(`/tv/${id}`);
+  const numbers = (s.seasons || []).map((x) => x.season_number).filter((n) => n > 0);
+  const seasons = [];
+  // TMDB allows appending up to 20 sub-requests per call.
+  for (let i = 0; i < numbers.length; i += 20) {
+    const chunk = numbers.slice(i, i + 20);
+    const data = await tmdb(`/tv/${id}`, { append_to_response: chunk.map((n) => `season/${n}`).join(',') });
+    for (const n of chunk) {
+      const season = data[`season/${n}`];
+      if (!season) continue;
+      seasons.push({
+        number: n,
+        episodes: (season.episodes || []).map((e) => ({
+          number: e.episode_number,
+          title: e.name || '',
+          airdate: e.air_date || '',
+        })),
+      });
+    }
+  }
+  return {
+    sourceId,
+    title: s.name,
+    year: yearOf(s.first_air_date),
+    endYear: s.status === 'Ended' || s.status === 'Canceled' ? yearOf(s.last_air_date) : null,
+    status: s.status || '',
+    poster: tmdbImg(s.poster_path),
+    backdrop: tmdbImg(s.backdrop_path, 'w780'),
+    overview: s.overview || '',
+    genres: (s.genres || []).map((g) => g.name),
+    network: (s.networks || []).map((n) => n.name).join(', '),
+    seasons: seasons.filter((x) => x.episodes.length),
+  };
+}
+
+async function tvmazeShow(id, sourceId) {
+  const s = await getJSON(`${TVMAZE_API}/shows/${id}?embed=episodes`);
+  const bySeason = new Map();
+  for (const e of s._embedded?.episodes || []) {
+    if (e.number === null || e.season < 1) continue; // specials
+    if (!bySeason.has(e.season)) bySeason.set(e.season, []);
+    bySeason.get(e.season).push({ number: e.number, title: e.name || '', airdate: e.airdate || '' });
+  }
+  const seasons = [...bySeason.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([number, episodes]) => ({ number, episodes: episodes.sort((a, b) => a.number - b.number) }));
+  return {
+    sourceId,
+    title: s.name,
+    year: yearOf(s.premiered),
+    endYear: s.status === 'Ended' ? yearOf(s.ended) : null,
+    status: s.status || '',
+    poster: s.image ? s.image.medium : null,
+    backdrop: s.image ? s.image.original : null,
+    overview: stripHtml(s.summary),
+    genres: s.genres || [],
+    network: (s.network || s.webChannel || {}).name || '',
+    seasons,
+  };
+}

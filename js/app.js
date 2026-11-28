@@ -12,7 +12,7 @@ const routes = [
   { pattern: /^\/diary$/, tab: 'diary' },
   { pattern: /^\/search$/, tab: 'search' },
   { pattern: /^\/watchlist$/, tab: 'watchlist' },
-  { pattern: /^\/settings$/, tab: 'settings' },
+  { pattern: /^\/settings$/, tab: 'settings', load: () => import('./views/settings.js') },
 ];
 
 const DEFAULT_ROUTE = '#/library';

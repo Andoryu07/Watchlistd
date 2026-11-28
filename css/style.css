@@ -291,3 +291,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
   .sheet-backdrop { align-items: center; }
   .sheet { border-radius: 18px; }
 }
+
+.card-title { margin: 0 0 8px; font-size: 1rem; font-weight: 700; }
+.link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.center { text-align: center; }
