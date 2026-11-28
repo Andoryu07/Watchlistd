@@ -14,6 +14,12 @@ as a Progressive Web App (PWA). No account, no server, no social features.
 - **Diary** – log when you watched something (date, rating, rewatch, note),
   grouped by month
 - **Backups** – automatic daily snapshots and backup files, export/import as JSON
+- **Looks good everywhere** – phone layout with a floating tab bar, tablet and
+  desktop layout with a side rail and two-column title pages
+- **Themes** – system, dark, pure black (OLED) or light, plus 8 accent colours
+- **Animations** – page transitions with posters morphing into the title page,
+  swipe-to-close sheets and small touches throughout (turned off automatically
+  if the device asks for reduced motion)
 - Works offline once loaded; posters are cached as you browse
 
 ## Where the data lives
@@ -87,8 +93,12 @@ and open <http://localhost:8000>.
 index.html              app shell
 manifest.webmanifest    PWA manifest
 sw.js                   service worker (offline cache)
-css/style.css           styles
+css/style.css           base styles and themes
+css/motion.css          transitions and animations
+css/responsive.css      tablet / desktop layout
 js/app.js               hash router
+js/motion.js            page transitions and animation helpers
+js/theme.js             theme and accent colour
 js/db.js                IndexedDB storage + import/export
 js/backup.js            automatic daily snapshots and backup files
 js/api.js               TMDB / TVmaze lookups
