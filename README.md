@@ -13,9 +13,13 @@ as a Progressive Web App (PWA). No account, no server, no social features.
   episodes include descriptions, still images and runtimes when available
 - **Episode graph** – heatmap grid (seasons × episodes, coloured by rating band)
   and a line chart with one line per season and its average
-- **Favorites** and a **watchlist** (with a random "tonight's pick")
+- **Favorites** and a **watchlist** (with a random "tonight's pick" and
+  suggestions based on what you rated highly)
+- **Title pages** with cast, details, trailer and "More like this"
+- **Continue watching** – the next episode of every show you're in the middle of
+- **Trending** movies and shows on the search page (TMDB)
 - **Diary** – log when you watched something (date, rating, rewatch, note),
-  grouped by month
+  grouped by month, with a watch-activity calendar
 - **Stats** – time spent watching per month, year or all time (movies vs TV),
   top genres, highest rated, most watched shows and your rating distribution
 - **Backups** – automatic daily snapshots and backup files, export/import as JSON

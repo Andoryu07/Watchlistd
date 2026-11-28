@@ -329,15 +329,19 @@ export function castHTML(item) {
     </section>`;
 }
 
-/** "More like this" row. `library` maps sourceId → stored item. */
-export function recsHTML(item, library) {
-  const recs = item.recommendations || [];
-  if (!recs.length) return '';
+/**
+ * A shelf of titles from TMDB (recommendations, trending, suggestions).
+ * `library` maps sourceId → stored item so owned titles open directly.
+ * layout: 'row' scrolls sideways on phones, 'grid' always wraps.
+ */
+export function shelfHTML(list, library, title, { layout = 'row', subtitle = '' } = {}) {
+  if (!list?.length) return '';
   return `
-    <section class="recs">
-      <h2 class="section-title">More like this</h2>
+    <section class="recs shelf-${layout}">
+      <h2 class="section-title">${esc(title)}</h2>
+      ${subtitle ? `<p class="faint small shelf-sub">${esc(subtitle)}</p>` : ''}
       <div class="rec-row">
-        ${recs.map((r, i) => {
+        ${list.map((r, i) => {
           const own = library.get(r.sourceId);
           return `
           <div class="rec" data-rec="${i}">
@@ -348,7 +352,7 @@ export function recsHTML(item, library) {
                 ${own ? `<span class="rec-own">${own.watchlist && !own.watched ? icons.bookmark : icons.check}</span>` : ''}
               </div>
               <div class="tile-title">${esc(r.title)}</div>
-              <div class="tile-sub">${r.year || ''}</div>
+              <div class="tile-sub">${[r.year, r.type === 'show' ? 'TV' : ''].filter(Boolean).join(' · ')}</div>
             </button>
             ${own ? '' : `<button class="icon-btn rec-wl" type="button" aria-label="Add to watchlist" title="Add to watchlist">${icons.bookmark}</button>`}
           </div>`;
@@ -357,13 +361,14 @@ export function recsHTML(item, library) {
     </section>`;
 }
 
-export function bindRecs(root, item, addFromSearch) {
-  const row = root.querySelector('.rec-row');
+/** Handle taps on a shelf: open / add a title, or add it to the watchlist. */
+export function bindShelf(el, list, addFromSearch, { onAdded = () => {} } = {}) {
+  const row = el?.querySelector('.rec-row');
   if (!row) return;
   row.addEventListener('click', async (e) => {
     const box = e.target.closest('[data-rec]');
     if (!box || box.classList.contains('busy')) return;
-    const rec = item.recommendations[Number(box.dataset.rec)];
+    const rec = list[Number(box.dataset.rec)];
     const open = box.querySelector('.rec-open');
     if (e.target.closest('.rec-wl')) {
       box.classList.add('busy');
@@ -372,6 +377,7 @@ export function bindRecs(root, item, addFromSearch) {
         box.querySelector('.rec-wl')?.remove();
         box.querySelector('.poster').insertAdjacentHTML('beforeend', `<span class="rec-own">${icons.bookmark}</span>`);
         toast(`Added “${rec.title}” to watchlist`);
+        onAdded(rec);
       } catch (err) {
         toast(err.message);
       } finally {
@@ -393,3 +399,7 @@ export function bindRecs(root, item, addFromSearch) {
     }
   });
 }
+
+/** "More like this" row on a title page. */
+export const recsHTML = (item, library) => shelfHTML(item.recommendations, library, 'More like this');
+export const bindRecs = (root, item, addFromSearch) => bindShelf(root.querySelector('.recs'), item.recommendations, addFromSearch);

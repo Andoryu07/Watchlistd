@@ -2,6 +2,30 @@ import { setTopbar, icons, emptyState, openSheet } from '../ui.js';
 import { esc } from '../utils.js';
 import * as db from '../db.js';
 import { posterCard } from './library.js';
+import { shelfHTML, bindShelf } from '../components/detail.js';
+import { addFromSearch } from '../media.js';
+
+/**
+ * Suggestions built from the stored recommendations of titles you rated 8+
+ * or favorited, skipping anything already in your library. No network needed.
+ */
+function suggestions(items) {
+  const owned = new Set(items.map((x) => x.sourceId).filter(Boolean));
+  const liked = items.filter((x) => x.favorite || (x.rating ?? 0) >= 8);
+  const score = new Map();
+  for (const item of liked) {
+    for (const r of item.recommendations || []) {
+      if (owned.has(r.sourceId)) continue;
+      const cur = score.get(r.sourceId) || { rec: r, hits: 0 };
+      cur.hits += 1 + ((item.rating ?? 8) - 8) / 2;
+      score.set(r.sourceId, cur);
+    }
+  }
+  return [...score.values()]
+    .sort((a, b) => b.hits - a.hits || (b.rec.publicScore ?? 0) - (a.rec.publicScore ?? 0))
+    .slice(0, 18)
+    .map((x) => x.rec);
+}
 
 const STATE_KEY = 'watchlist-state';
 const SORTS = {
@@ -19,6 +43,17 @@ export async function render(root) {
 
   const [movies, shows] = await Promise.all([db.getAll('movies'), db.getAll('shows')]);
   const all = [...movies, ...shows].filter((x) => x.watchlist);
+  const library = new Map([...movies, ...shows].filter((x) => x.sourceId).map((x) => [x.sourceId, x]));
+  const suggested = suggestions([...movies, ...shows]);
+  const mountSuggestions = () => {
+    const slot = root.querySelector('#w-suggest');
+    if (!slot || !suggested.length) return;
+    slot.innerHTML = shelfHTML(suggested, library, 'Suggested for you', {
+      layout: 'grid',
+      subtitle: 'Based on what you rated 8+ or added to favorites. Tap the bookmark to save one for later.',
+    });
+    bindShelf(slot.querySelector('.recs'), suggested, addFromSearch);
+  };
 
   if (!all.length) {
     document.getElementById('shuffle').hidden = true;
@@ -27,7 +62,8 @@ export async function render(root) {
       title: 'Your watchlist is empty',
       text: 'Tap the bookmark next to a search result, or the Watchlist button on a title, to save it for later.',
       action: `<a class="btn btn-primary" href="#/search">${icons.search} Find something</a>`,
-    });
+    }) + '<div id="w-suggest"></div>';
+    mountSuggestions();
     return;
   }
 
@@ -42,7 +78,8 @@ export async function render(root) {
         ${Object.entries(SORTS).map(([k, s]) => `<option value="${k}">${s.label}</option>`).join('')}
       </select>
     </div>
-    <div id="w-grid"></div>`;
+    <div id="w-grid"></div>
+    <div id="w-suggest"></div>`;
 
   const grid = root.querySelector('#w-grid');
   const sortSel = root.querySelector('#w-sort');
@@ -104,4 +141,5 @@ export async function render(root) {
   };
 
   draw();
+  mountSuggestions();
 }

@@ -195,3 +195,10 @@ html, body { overflow-x: clip; }
   .diary-aside .card { margin-bottom: 16px; animation: fade-up 0.5s var(--ease-out) 0.1s both; }
   .diary-month-title { top: calc(var(--topbar-h) + var(--safe-top)); }
 }
+
+@media (min-width: 600px) {
+  .shelf-grid .rec-row { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 22px 16px; }
+}
+@media (min-width: 1400px) {
+  .shelf-grid .rec-row { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}

@@ -1,6 +1,7 @@
 import { setTopbar, toast, icons, openSheet, emptyState } from '../ui.js';
 import { esc, debounce, todayISO } from '../utils.js';
-import { searchMovies, searchShows, hasTmdb, MissingKeyError } from '../api.js';
+import { searchMovies, searchShows, hasTmdb, MissingKeyError, trending } from '../api.js';
+import { shelfHTML, bindShelf } from '../components/detail.js';
 import { addFromSearch, newMovie, newShow, seasonsFromCounts } from '../media.js';
 import * as db from '../db.js';
 
@@ -51,9 +52,13 @@ export async function render(root) {
     saveState(state);
     const id = ++searchId;
     if (!q) {
-      out.innerHTML = state.type === 'movie' && !hasTmdb()
-        ? `<p class="hint">Movie search needs a TMDB API key — add one in <a class="link" href="#/settings">Settings</a>. You can still add movies manually.</p>`
-        : '';
+      if (hasTmdb()) {
+        showTrending(id);
+      } else {
+        out.innerHTML = state.type === 'movie'
+          ? `<p class="hint">Movie search needs a TMDB API key — add one in <a class="link" href="#/settings">Settings</a>. You can still add movies manually.</p>`
+          : '';
+      }
       return;
     }
     out.innerHTML = `<ul class="result-list">${'<li class="result skeleton"><div class="poster poster-sm"></div><div class="result-body"><div class="sk-line"></div><div class="sk-line short"></div></div></li>'.repeat(5)}</ul>`;
@@ -72,6 +77,31 @@ export async function render(root) {
         ? `<p class="hint">${esc(err.message)} <a class="link" href="#/settings">Open Settings</a></p>`
         : `<p class="hint error">${esc(err.message)}</p>`;
     }
+  }
+
+  /** Trending titles shown while the search box is empty (cached for an hour). */
+  async function showTrending(id) {
+    const key = `trending-${state.type}`;
+    let list = null;
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(key));
+      if (cached && Date.now() - cached.at < 3600e3) list = cached.list;
+    } catch { /* ignore */ }
+    if (!list) {
+      out.innerHTML = `<div class="grid trending-skeleton">${'<div class="tile skeleton"><div class="poster"></div><div class="sk-line"></div></div>'.repeat(8)}</div>`;
+      try {
+        list = await trending(state.type);
+        sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), list }));
+      } catch {
+        if (id === searchId) out.innerHTML = '';
+        return;
+      }
+    }
+    if (id !== searchId) return;
+    const lib = await libraryIds();
+    if (id !== searchId) return;
+    out.innerHTML = shelfHTML(list, lib, `Trending ${state.type === 'movie' ? 'movies' : 'shows'} this week`, { layout: 'grid' });
+    bindShelf(out.querySelector('.recs'), list, addFromSearch);
   }
 
   function resultRow(r, i, existing) {
@@ -104,7 +134,7 @@ export async function render(root) {
   out.addEventListener('click', async (e) => {
     const wl = e.target.closest('[data-wl]');
     const row = e.target.closest('.result');
-    if (!row) return;
+    if (!row || row.closest('.recs')) return;
     const r = results[Number(row.dataset.i)];
     if (row.classList.contains('busy')) return;
     row.classList.add('busy');
