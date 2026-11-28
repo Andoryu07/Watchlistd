@@ -3,7 +3,8 @@ import { esc, average, formatRating, formatDate } from '../utils.js';
 import { getTmdbKey, setTmdbKey, testTmdbKey } from '../api.js';
 import * as db from '../db.js';
 import { scoreHTML } from '../components/rating.js';
-import { countUp } from '../motion.js';
+import { countUp, pop } from '../motion.js';
+import { THEMES, ACCENTS, getTheme, getAccent, setTheme, setAccent } from '../theme.js';
 import {
   FILE_MODES, getFileMode, setFileMode, lastFileBackup, exportToFile, listSnapshots,
   createSnapshot, restoreSnapshot, deleteSnapshot, saveFile, backupFileName,
@@ -65,6 +66,22 @@ export async function render(root) {
               <span>${f.rating !== null ? formatRating(f.rating) : ''}</span>
             </a>`).join('')}
         </div>` : ''}
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">Appearance</h2>
+      <div class="field">
+        <span class="label">Theme</span>
+        <div class="segmented" id="theme" style="margin:0">
+          ${Object.entries(THEMES).map(([k, v]) => `<button data-theme="${k}" class="${k === getTheme() ? 'active' : ''}">${v}</button>`).join('')}
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <span class="label">Accent colour</span>
+        <div class="swatches" id="accents">
+          ${ACCENTS.map((c) => `<button class="swatch ${c.value === getAccent() ? 'active' : ''}" style="--c:${c.value}" data-accent="${c.value}" aria-label="${c.name}" title="${c.name}"></button>`).join('')}
+        </div>
+      </div>
     </section>
 
     <section class="card">
@@ -144,6 +161,21 @@ export async function render(root) {
     <p class="faint small center app-footer">Movies & TV · all data stays on this device</p>`;
 
   countUp(root);
+
+  // ---------- Appearance ----------
+  root.querySelector('#theme').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-theme]');
+    if (!b) return;
+    setTheme(b.dataset.theme);
+    root.querySelectorAll('#theme button').forEach((x) => x.classList.toggle('active', x === b));
+  });
+  root.querySelector('#accents').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-accent]');
+    if (!b) return;
+    setAccent(b.dataset.accent);
+    root.querySelectorAll('.swatch').forEach((x) => x.classList.toggle('active', x === b));
+    pop(b);
+  });
 
   // ---------- TMDB key ----------
   const input = root.querySelector('#tmdb-key');

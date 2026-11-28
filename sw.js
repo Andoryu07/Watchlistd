@@ -21,6 +21,7 @@ const APP_FILES = [
   './js/media.js',
   './js/motion.js',
   './js/ui.js',
+  './js/theme.js',
   './js/utils.js',
   './js/components/detail.js',
   './js/components/graph.js',

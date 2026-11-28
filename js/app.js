@@ -3,6 +3,7 @@
 import { setTopbar, emptyState, icons, showBanner, toast } from './ui.js';
 import { runDailyBackup, exportToFile, snoozeReminder } from './backup.js';
 import { requestPersistence } from './db.js';
+import { applyTheme } from './theme.js';
 import { withTransition, tagPoster, moveTabIndicator, markLoadedImages } from './motion.js';
 
 /**
@@ -116,6 +117,7 @@ document.getElementById('back-btn').addEventListener('click', () => {
   else location.replace(DEFAULT_ROUTE);
 });
 
+applyTheme();
 if (!location.hash) location.replace(DEFAULT_ROUTE);
 router();
 requestPersistence();
