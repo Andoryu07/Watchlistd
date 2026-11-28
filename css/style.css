@@ -1601,3 +1601,27 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; color: inher
   .person-toolbar .chips { flex-basis: 100%; }
   .person-toolbar select { margin-left: auto; }
 }
+
+/* ---------- Preview pages ---------- */
+.preview-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -4px 0 16px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+}
+.preview-note svg { flex: none; width: 18px; height: 18px; color: var(--accent-ink); }
+.detail-skeleton { display: flex; gap: 16px; align-items: flex-end; padding-top: calc(var(--topbar-h) + var(--safe-top) + 40px); margin-bottom: 20px; }
+.detail-skeleton .poster { width: 118px; flex: none; }
+.ds-lines { flex: 1; }
+.ds-lines .sk-line { height: 16px; }
+.sk-card { height: 120px; margin-bottom: 14px; border-radius: var(--radius-lg); }
+.skeleton-block, .detail-skeleton .sk-line {
+  background: linear-gradient(90deg, var(--bg-elev) 0%, var(--bg-elev-3) 50%, var(--bg-elev) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.3s linear infinite;
+}

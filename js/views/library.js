@@ -3,16 +3,17 @@ import { esc, todayISO, formatDate, pluralize } from '../utils.js';
 import * as db from '../db.js';
 import { scoreHTML, starsHTML } from '../components/rating.js';
 import { mountContinueWatching } from '../components/continue.js';
+import { inLibrary } from '../media.js';
 import { collectWatches, inPeriod, summarize, formatMinutes } from '../stats.js';
 
 const STATE_KEY = 'library-state';
 
 const FILTERS = {
-  all: { label: 'All', fn: (x) => !x.watchlist || x.watched || x.rating !== null },
+  all: { label: 'All', fn: (x) => inLibrary(x) && (!x.watchlist || x.watched || x.rating !== null || x.favorite) },
   watched: { label: 'Watched', fn: (x) => x.watched || x.rating !== null },
   favorites: { label: 'Favorites', fn: (x) => x.favorite },
   rated: { label: 'Rated', fn: (x) => x.rating !== null },
-  unrated: { label: 'Not rated', fn: (x) => x.rating === null && !x.watchlist },
+  unrated: { label: 'Not rated', fn: (x) => x.rating === null && inLibrary(x) && !x.watchlist },
 };
 
 const SORTS = {
@@ -65,9 +66,9 @@ export async function render(root) {
   const state = { type: 'movie', filter: 'all', sort: 'updated', q: '', ...loadState() };
   const save = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...state, q: '' })); } catch { /* ignore */ } };
 
-  const inLibrary = FILTERS.all.fn;
+  const shownInLibrary = FILTERS.all.fn;
   const [allMovies, allShows, diary] = await Promise.all([db.getAll('movies'), db.getAll('shows'), db.getAll('diary')]);
-  const [movies, shows] = [allMovies, allShows].map((list) => list.filter((x) => inLibrary(x) || x.favorite));
+  const [movies, shows] = [allMovies, allShows].map((list) => list.filter((x) => shownInLibrary(x) || x.favorite));
 
   root.innerHTML = `
     <div class="lib-layout">

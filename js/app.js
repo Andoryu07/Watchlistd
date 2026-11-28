@@ -12,8 +12,8 @@ import { withTransition, tagPoster, moveTabIndicator, markLoadedImages } from '.
  */
 const routes = [
   { pattern: /^\/library$/, tab: 'library', load: () => import('./views/library.js') },
-  { pattern: /^\/movie\/([\w-]+)$/, tab: 'library', load: () => import('./views/movie.js') },
-  { pattern: /^\/show\/([\w-]+)$/, tab: 'library', load: () => import('./views/show.js') },
+  { pattern: /^\/movie\/([\w:-]+)$/, tab: 'library', load: () => import('./views/movie.js') },
+  { pattern: /^\/show\/([\w:-]+)$/, tab: 'library', load: () => import('./views/show.js') },
   { pattern: /^\/diary$/, tab: 'diary', load: () => import('./views/diary.js') },
   { pattern: /^\/search$/, tab: 'search', load: () => import('./views/search.js') },
   { pattern: /^\/watchlist$/, tab: 'watchlist', load: () => import('./views/watchlist.js') },

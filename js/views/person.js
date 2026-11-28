@@ -5,7 +5,7 @@ import { setTopbar, icons, emptyState, toast, openSheet } from '../ui.js';
 import { esc, formatDate, pluralize } from '../utils.js';
 import * as db from '../db.js';
 import { getPerson, getCreditEpisodes, MissingKeyError } from '../api.js';
-import { addFromSearch } from '../media.js';
+import { addFromSearch, titleHref } from '../media.js';
 import { scoreHTML } from '../components/rating.js';
 
 const CACHE_MS = 6 * 3600 * 1000;
@@ -219,11 +219,8 @@ export async function render(root, pid) {
         c.own = await addFromSearch(result, { watchlist: true });
         toast(`Added “${c.title}” to watchlist`);
         draw();
-      } else if (c.own) {
-        location.hash = `#/${c.own.type}/${c.own.id}`;
       } else {
-        const added = await addFromSearch(result);
-        location.hash = `#/${added.type}/${added.id}`;
+        location.hash = titleHref(result, c.own);
       }
     } catch (err) {
       toast(err.message);

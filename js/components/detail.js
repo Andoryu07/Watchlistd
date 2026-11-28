@@ -3,7 +3,7 @@
 import { esc, debounce, formatRating } from '../utils.js';
 import { icons, openSheet, confirmSheet, toast } from '../ui.js';
 import { scoreRingHTML } from './rating.js';
-import { refreshIfStale } from '../media.js';
+import { refreshIfStale, hasPreview, loadTitle, titleHref } from '../media.js';
 import { pop, haptic } from '../motion.js';
 import * as db from '../db.js';
 
@@ -72,6 +72,50 @@ export function updatePublic(root, item) {
     const pr = item.publicRating;
     cmp.innerHTML = pr ? compareHTML(pr.value, item.rating, pr.source, pr.votes) : '';
   }
+}
+
+/**
+ * For titles not in the library yet, details have to be downloaded first.
+ * Shows a placeholder right away (so page transitions don't stall), loads the
+ * preview, then calls `rerender`. Returns true when it took over.
+ */
+export async function previewGate(root, type, ref, rerender) {
+  if (!ref.includes(':') || hasPreview(ref)) return false;
+  if (await db.findBySource(type === 'movie' ? 'movies' : 'shows', ref)) return false;
+  document.body.classList.remove('overlay-top');
+  root.innerHTML = `
+    <div class="detail-skeleton">
+      <div class="poster skeleton-block"></div>
+      <div class="ds-lines"><div class="sk-line"></div><div class="sk-line"></div><div class="sk-line short"></div></div>
+    </div>
+    <div class="sk-card skeleton-block"></div><div class="sk-card skeleton-block"></div>`;
+  loadTitle(type, ref).then(() => {
+    if (location.hash.endsWith(`/${ref}`)) rerender();
+  }).catch((err) => {
+    if (!location.hash.endsWith(`/${ref}`)) return;
+    root.innerHTML = `<div class="empty">${icons.search}<h2>${navigator.onLine ? 'Couldn\'t load this title' : 'You\'re offline'}</h2>
+      <p>${esc(err.message || 'Titles that aren\'t in your library are loaded from the internet.')}</p>
+      <button class="btn btn-primary" id="retry">Try again</button></div>`;
+    root.querySelector('#retry').onclick = () => previewGate(root, type, ref, rerender);
+  });
+  return true;
+}
+
+/** Note shown on preview pages, removed as soon as the title is saved. */
+export function previewNoteHTML(item) {
+  return item.preview ? `<p class="preview-note" id="preview-note">${icons.plus}<span>Not in your library yet — rate it, log it or add it to your watchlist to save it.</span></p>` : '';
+}
+
+export function watchPreviewSave(root, item, onSaved = () => {}) {
+  if (!item.preview) return () => {};
+  const handler = (e) => {
+    if (e.detail.record !== item) return;
+    root.querySelector('#preview-note')?.remove();
+    document.getElementById('more')?.removeAttribute('hidden');
+    onSaved();
+  };
+  window.addEventListener('db-saved', handler);
+  return () => window.removeEventListener('db-saved', handler);
 }
 
 /**
@@ -392,18 +436,7 @@ export function bindShelf(el, list, addFromSearch, { onAdded = () => {} } = {}) 
       }
       return;
     }
-    if (open.dataset.id) {
-      location.hash = `#/${rec.type}/${open.dataset.id}`;
-      return;
-    }
-    box.classList.add('busy');
-    try {
-      const added = await addFromSearch(rec);
-      location.hash = `#/${added.type}/${added.id}`;
-    } catch (err) {
-      toast(err.message);
-      box.classList.remove('busy');
-    }
+    location.hash = titleHref(rec, open.dataset.id ? { id: open.dataset.id } : null);
   });
 }
 

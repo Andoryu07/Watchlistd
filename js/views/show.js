@@ -5,9 +5,9 @@ import { createRatingInput, scoreHTML } from '../components/rating.js';
 import {
   heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, syncToggles,
   reviewCardHTML, bindReview, openMoreMenu, updateHeroRing, updatePublic, backgroundRefresh, compareHTML,
-  factsHTML, trailerHTML, castHTML, recsHTML, bindRecs,
+  factsHTML, trailerHTML, castHTML, recsHTML, bindRecs, previewGate, previewNoteHTML, watchPreviewSave,
 } from '../components/detail.js';
-import { refreshShow, addFromSearch } from '../media.js';
+import { refreshShow, addFromSearch, loadTitle } from '../media.js';
 import { renderGraph } from '../components/graph.js';
 import { mountDiarySection } from '../components/log.js';
 import { pop, haptic } from '../motion.js';
@@ -16,7 +16,8 @@ const isSeen = (e) => e.watched || e.rating !== null;
 const epCode = (s, e) => `S${String(s).padStart(2, '0')}E${String(e).padStart(2, '0')}`;
 
 export async function render(root, id) {
-  const [show, allShows] = await Promise.all([db.get('shows', id), db.getAll('shows')]);
+  if (await previewGate(root, 'show', id, () => render(root, id))) return undefined;
+  const [show, allShows] = await Promise.all([loadTitle('show', id).catch(() => null), db.getAll('shows')]);
   const library = new Map(allShows.filter((x) => x.sourceId).map((x) => [x.sourceId, x]));
   if (!show) {
     setTopbar({ title: 'Not found', back: true });
@@ -24,7 +25,7 @@ export async function render(root, id) {
     return;
   }
 
-  setTopbar({ title: show.title, back: true, overlay: true, actions: `<button class="icon-btn" id="more" aria-label="More">${icons.more}</button>` });
+  setTopbar({ title: show.title, back: true, overlay: true, actions: `<button class="icon-btn" id="more" aria-label="More" ${show.preview ? 'hidden' : ''}>${icons.more}</button>` });
 
   const openSeasons = new Set(JSON.parse(sessionStorage.getItem(`open-seasons-${id}`) || '[]'));
   const saveOpen = () => sessionStorage.setItem(`open-seasons-${id}`, JSON.stringify([...openSeasons]));
@@ -44,6 +45,7 @@ export async function render(root, id) {
     <div class="detail-grid">
       <aside class="detail-side">
         ${toggleButtonsHTML(show)}
+        ${previewNoteHTML(show)}
         ${overviewHTML(show)}
         <section class="card">
           <h2 class="card-title">Your show score</h2>
@@ -389,5 +391,6 @@ export async function render(root, id) {
   bindRecs(root, show, addFromSearch);
   backgroundRefresh(root, show, () => render(root, id));
 
-  return () => flushReview();
+  const stopWatching = watchPreviewSave(root, show);
+  return () => { flushReview(); stopWatching(); };
 }

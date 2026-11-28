@@ -149,6 +149,43 @@ export async function refreshIfStale(item) {
   }
 }
 
+// ---------- Previews ----------
+
+const previews = new Map();
+
+/**
+ * Load a title for its detail page. `ref` is a library id, or a database id
+ * like "tmdb:603" for titles you haven't saved: those open as an unsaved
+ * preview (`preview: true`) and only join the library once you rate, log,
+ * favorite or watchlist them (any db.put saves them).
+ */
+export async function loadTitle(type, ref) {
+  const store = type === 'movie' ? 'movies' : 'shows';
+  if (!ref.includes(':')) return db.get(store, ref);
+  const own = await db.findBySource(store, ref);
+  if (own) return own;
+  if (previews.has(ref)) return previews.get(ref);
+  const record = type === 'movie' ? newMovie(await getMovieDetails(ref)) : newShow(await getShowDetails(ref));
+  record.preview = true;
+  previews.set(ref, record);
+  return record;
+}
+
+/** Link to a title's page: the library copy if there is one, else a preview. */
+export const hasPreview = (ref) => previews.has(ref);
+
+export function titleHref(result, own) {
+  return `#/${result.type}/${own ? own.id : result.sourceId}`;
+}
+
+/** Is this item really part of the library (vs. an opened-but-untouched record)? */
+export function inLibrary(x) {
+  return Boolean(
+    x.watched || x.rating !== null || x.favorite || x.watchlist || (x.review || '').trim()
+    || (x.seasons || []).some((s) => s.episodes.some((e) => e.watched || e.rating !== null)),
+  );
+}
+
 /**
  * Add a search result to the library (or return the existing copy).
  * `extra` lets callers set flags such as { watchlist: true }.

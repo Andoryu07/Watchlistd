@@ -3,15 +3,16 @@ import { esc } from '../utils.js';
 import * as db from '../db.js';
 import { createRatingInput } from '../components/rating.js';
 import { mountDiarySection } from '../components/log.js';
-import { addFromSearch } from '../media.js';
+import { addFromSearch, loadTitle } from '../media.js';
 import {
   heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, syncToggles,
   reviewCardHTML, bindReview, openMoreMenu, updateHeroRing, updatePublic, backgroundRefresh,
-  factsHTML, trailerHTML, castHTML, recsHTML, bindRecs,
+  factsHTML, trailerHTML, castHTML, recsHTML, bindRecs, previewGate, previewNoteHTML, watchPreviewSave,
 } from '../components/detail.js';
 
 export async function render(root, id) {
-  const [movie, allMovies] = await Promise.all([db.get('movies', id), db.getAll('movies')]);
+  if (await previewGate(root, 'movie', id, () => render(root, id))) return undefined;
+  const [movie, allMovies] = await Promise.all([loadTitle('movie', id).catch(() => null), db.getAll('movies')]);
   const library = new Map(allMovies.filter((m) => m.sourceId).map((m) => [m.sourceId, m]));
   if (!movie) {
     setTopbar({ title: 'Not found', back: true });
@@ -19,7 +20,7 @@ export async function render(root, id) {
     return;
   }
 
-  setTopbar({ title: movie.title, back: true, overlay: true, actions: `<button class="icon-btn" id="more" aria-label="More">${icons.more}</button>` });
+  setTopbar({ title: movie.title, back: true, overlay: true, actions: `<button class="icon-btn" id="more" aria-label="More" ${movie.preview ? 'hidden' : ''}>${icons.more}</button>` });
 
   const meta = [
     movie.year,
@@ -32,6 +33,7 @@ export async function render(root, id) {
     <div class="detail-grid">
       <aside class="detail-side">
         ${toggleButtonsHTML(movie)}
+        ${previewNoteHTML(movie)}
         ${overviewHTML(movie)}
         ${trailerHTML(movie)}
         ${factsHTML(movie)}
@@ -81,5 +83,6 @@ export async function render(root, id) {
   bindRecs(root, movie, addFromSearch);
   backgroundRefresh(root, movie, () => render(root, id));
 
-  return () => { flushReview(); };
+  const stopWatching = watchPreviewSave(root, movie);
+  return () => { flushReview(); stopWatching(); };
 }

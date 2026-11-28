@@ -2,7 +2,7 @@ import { setTopbar, toast, icons, openSheet, emptyState } from '../ui.js';
 import { esc, debounce, todayISO } from '../utils.js';
 import { searchMovies, searchShows, hasTmdb, MissingKeyError, trending } from '../api.js';
 import { shelfHTML, bindShelf } from '../components/detail.js';
-import { addFromSearch, newMovie, newShow, seasonsFromCounts } from '../media.js';
+import { addFromSearch, newMovie, newShow, seasonsFromCounts, titleHref, inLibrary } from '../media.js';
 import * as db from '../db.js';
 
 const STATE_KEY = 'search-state';
@@ -111,7 +111,7 @@ export async function render(root) {
         <div class="result-body">
           <div class="result-title">${esc(r.title)} ${r.year ? `<span class="faint">${r.year}</span>` : ''}</div>
           <div class="result-overview">${esc(r.overview)}</div>
-          ${existing ? `<span class="badge">${existing.watchlist ? 'On watchlist' : 'In library'}</span>` : ''}
+          ${existing && inLibrary(existing) ? `<span class="badge">${existing.watched || existing.rating !== null ? 'Watched' : existing.watchlist ? 'On watchlist' : 'In library'}</span>` : ''}
         </div>
         <button class="icon-btn result-wl ${existing?.watchlist ? 'on' : ''}" data-wl="${i}" aria-label="Add to watchlist">${icons.bookmark}</button>
       </li>`;
@@ -145,8 +145,8 @@ export async function render(root) {
         toast(`Added “${r.title}” to watchlist`);
         runSearch();
       } else {
-        const item = await addFromSearch(r);
-        location.hash = `#/${item.type}/${item.id}`;
+        const own = (await libraryIds()).get(r.sourceId);
+        location.hash = titleHref(r, own);
       }
     } catch (err) {
       toast(err.message);

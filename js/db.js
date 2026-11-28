@@ -58,7 +58,12 @@ export const del = (store, id) => tx(store, 'readwrite', (s) => promisify(s.dele
 export function put(store, record) {
   record.updatedAt = new Date().toISOString();
   if (!record.addedAt) record.addedAt = record.updatedAt;
-  return tx(store, 'readwrite', (s) => promisify(s.put(record))).then(() => record);
+  const wasPreview = Boolean(record.preview);
+  delete record.preview; // an unsaved preview becomes a real library item
+  return tx(store, 'readwrite', (s) => promisify(s.put(record))).then(() => {
+    window.dispatchEvent(new CustomEvent('db-saved', { detail: { store, record, wasPreview } }));
+    return record;
+  });
 }
 
 /** Store a record as-is, without touching its timestamps. */
