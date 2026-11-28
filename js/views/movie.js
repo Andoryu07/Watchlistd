@@ -2,6 +2,7 @@ import { setTopbar, icons, emptyState, toast } from '../ui.js';
 import { esc } from '../utils.js';
 import * as db from '../db.js';
 import { createRatingInput } from '../components/rating.js';
+import { mountDiarySection } from '../components/log.js';
 import {
   heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, syncToggles,
   reviewCardHTML, bindReview, openMoreMenu,
@@ -32,7 +33,7 @@ export async function render(root, id) {
       <div id="rating"></div>
     </section>
     ${reviewCardHTML(movie)}
-    <div id="movie-extra"></div>`;
+    <div id="diary-anchor"></div>`;
 
   clampOverview(root);
   bindToggles(root, movie, 'movies');
@@ -58,6 +59,8 @@ export async function render(root, id) {
   document.getElementById('more').onclick = async () => {
     if ((await openMoreMenu(movie, 'movies')) === 'saved') render(root, id);
   };
+
+  await mountDiarySection(root, movie, () => render(root, id));
 
   return () => { flushReview(); };
 }

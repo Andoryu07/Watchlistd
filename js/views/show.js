@@ -8,6 +8,7 @@ import {
 } from '../components/detail.js';
 import { refreshShow } from '../media.js';
 import { renderGraph } from '../components/graph.js';
+import { mountDiarySection } from '../components/log.js';
 
 const isSeen = (e) => e.watched || e.rating !== null;
 const epCode = (s, e) => `S${String(s).padStart(2, '0')}E${String(e).padStart(2, '0')}`;
@@ -46,6 +47,7 @@ export async function render(root, id) {
     </section>
     <div id="graph-slot"></div>
     ${reviewCardHTML(show)}
+    <div id="diary-anchor"></div>
     <div class="section-head">
       <h2 class="section-title">Episodes</h2>
     </div>
@@ -275,6 +277,7 @@ export async function render(root, id) {
   drawSummary();
   drawSeasons();
   drawGraph();
+  await mountDiarySection(root, show, () => render(root, id));
 
   return () => flushReview();
 }
