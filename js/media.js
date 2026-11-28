@@ -104,6 +104,7 @@ export function mergeEpisodes(show, freshSeasons) {
 /** Copy fresh metadata onto an item, skipping fields the user edited by hand. */
 function applyMeta(item, meta) {
   const locked = new Set(item.locked || []);
+  locked.delete('title'); // titles always follow the database
   for (const [k, v] of Object.entries(meta)) if (!locked.has(k)) item[k] = v;
 }
 

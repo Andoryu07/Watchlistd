@@ -226,7 +226,6 @@ export async function render(root, id) {
         <label class="check"><input type="checkbox" id="ep-watched"> Watched</label>
         <div class="field" id="ep-date-field"><label for="ep-date">Watched on</label><input type="date" id="ep-date"></div>
         <div class="field"><label for="ep-note">Note</label><textarea id="ep-note" placeholder="Thoughts on this episode"></textarea></div>
-        <div class="field"><label for="ep-title">Episode title</label><input type="text" id="ep-title"></div>
         <button class="btn btn-primary btn-block" id="ep-save">Save</button>`);
 
       const $ = (s) => sheet.querySelector(s);
@@ -236,7 +235,6 @@ export async function render(root, id) {
       watched.checked = isSeen(ep);
       $('#ep-date').value = ep.watchedAt || todayISO();
       $('#ep-note').value = ep.note || '';
-      $('#ep-title').value = ep.title || '';
       dateField.hidden = !watched.checked;
       watched.onchange = () => { dateField.hidden = !watched.checked; };
 
@@ -262,7 +260,6 @@ export async function render(root, id) {
         ep.watched = watched.checked || rating !== null;
         ep.watchedAt = ep.watched ? ($('#ep-date').value || todayISO()) : null;
         ep.note = $('#ep-note').value.trim();
-        ep.title = $('#ep-title').value.trim();
         if (ep.watched && !show.watched) show.watched = true;
         await save();
         close();

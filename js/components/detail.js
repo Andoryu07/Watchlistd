@@ -226,10 +226,12 @@ export function openMoreMenu(item, store, extraItems = []) {
 }
 
 function editDetails(item, store) {
+  // Titles of database entries are fixed; only manually added items can be renamed.
+  const canRename = !item.sourceId;
   return openSheet((sheet, close) => {
     sheet.insertAdjacentHTML('beforeend', `
       <h2>Edit details</h2>
-      <div class="field"><label for="e-title">Title</label><input id="e-title" type="text"></div>
+      ${canRename ? '<div class="field"><label for="e-title">Title</label><input id="e-title" type="text"></div>' : ''}
       <div class="field-row">
         <div class="field"><label for="e-year">Year</label><input id="e-year" type="number" inputmode="numeric"></div>
         ${item.type === 'movie' ? '<div class="field"><label for="e-runtime">Runtime (min)</label><input id="e-runtime" type="number" inputmode="numeric"></div>' : ''}
@@ -239,7 +241,7 @@ function editDetails(item, store) {
       <div class="field"><label for="e-overview">Description</label><textarea id="e-overview"></textarea></div>
       <button class="btn btn-primary btn-block" id="e-save">Save</button>`);
     const $ = (s) => sheet.querySelector(s);
-    $('#e-title').value = item.title;
+    if (canRename) $('#e-title').value = item.title;
     $('#e-year').value = item.year ?? '';
     if ($('#e-runtime')) $('#e-runtime').value = item.runtime ?? '';
     $('#e-poster').value = item.poster ?? '';
@@ -248,7 +250,7 @@ function editDetails(item, store) {
     $('#e-save').onclick = async () => {
       const before = JSON.stringify([item.title, item.year, item.runtime, item.poster, item.genres, item.overview]);
       const snapshot = { title: item.title, year: item.year, runtime: item.runtime, poster: item.poster, genres: (item.genres || []).join(), overview: item.overview };
-      item.title = $('#e-title').value.trim() || item.title;
+      if (canRename) item.title = $('#e-title').value.trim() || item.title;
       item.year = Number($('#e-year').value) || null;
       if ($('#e-runtime')) item.runtime = Number($('#e-runtime').value) || null;
       item.poster = $('#e-poster').value.trim() || null;
