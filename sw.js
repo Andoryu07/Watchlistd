@@ -20,6 +20,7 @@ const APP_FILES = [
   './js/utils.js',
   './js/components/detail.js',
   './js/components/rating.js',
+  './js/views/library.js',
   './js/views/movie.js',
   './js/views/search.js',
   './js/views/settings.js',

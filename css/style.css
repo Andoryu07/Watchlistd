@@ -473,3 +473,44 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .menu-item:last-child { border-bottom: 0; }
 .menu-item svg { width: 20px; height: 20px; color: var(--text-dim); }
 .menu-item.danger, .menu-item.danger svg { color: var(--danger); }
+
+/* ---------- Library grid ---------- */
+.segmented .count { margin-left: 4px; color: var(--text-faint); font-size: 0.8rem; font-weight: 600; }
+.toolbar { display: flex; gap: 8px; margin-bottom: 4px; }
+.toolbar .search-box { flex: 1; margin-bottom: 0; }
+.toolbar select { width: auto; max-width: 48%; }
+.list-count { margin: 10px 0 8px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 10px;
+}
+@media (min-width: 520px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 760px) { .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+.tile { display: block; min-width: 0; }
+.tile .poster { transition: transform 0.15s; }
+.tile:active .poster { transform: scale(0.97); }
+.tile-title { margin-top: 6px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-sub { color: var(--text-faint); font-size: 0.72rem; }
+.tile-score { position: absolute; top: 6px; right: 6px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
+.tile-fav {
+  position: absolute;
+  bottom: 6px; left: 6px;
+  display: flex;
+  padding: 4px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: var(--heart);
+}
+.tile-fav svg { width: 14px; height: 14px; fill: currentColor; }
+.poster-title {
+  position: absolute;
+  inset: auto 6px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--text-dim);
+}
+.poster:has(.poster-title) svg { margin-bottom: 20px; }

@@ -8,7 +8,7 @@ import { requestPersistence } from './db.js';
  * module exposing `render(root, params)`; `render` may return a cleanup fn.
  */
 const routes = [
-  { pattern: /^\/library$/, tab: 'library' },
+  { pattern: /^\/library$/, tab: 'library', load: () => import('./views/library.js') },
   { pattern: /^\/movie\/([\w-]+)$/, tab: 'library', load: () => import('./views/movie.js') },
   { pattern: /^\/diary$/, tab: 'diary' },
   { pattern: /^\/search$/, tab: 'search', load: () => import('./views/search.js') },
