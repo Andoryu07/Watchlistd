@@ -9,6 +9,7 @@ import { requestPersistence } from './db.js';
  */
 const routes = [
   { pattern: /^\/library$/, tab: 'library' },
+  { pattern: /^\/movie\/([\w-]+)$/, tab: 'library', load: () => import('./views/movie.js') },
   { pattern: /^\/diary$/, tab: 'diary' },
   { pattern: /^\/search$/, tab: 'search', load: () => import('./views/search.js') },
   { pattern: /^\/watchlist$/, tab: 'watchlist' },
