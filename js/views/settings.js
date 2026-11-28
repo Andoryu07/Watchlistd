@@ -117,6 +117,12 @@ export async function render(root) {
     </section>
 
     <section class="card">
+      <h2 class="card-title">${icons.upload} Import from Letterboxd</h2>
+      <p class="muted small">Bring over your Letterboxd diary, ratings, reviews, watchlist and likes from its data export.</p>
+      <a class="btn btn-block" href="#/import/letterboxd">Import Letterboxd data</a>
+    </section>
+
+    <section class="card">
       <div class="card-head">
         <h2 class="card-title">${icons.clock} Automatic snapshots</h2>
         <button class="btn btn-sm" id="snap-now">${icons.plus} Now</button>

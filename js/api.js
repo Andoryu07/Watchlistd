@@ -482,3 +482,30 @@ export async function discover(type, genreId, sort = 'popular', page = 1) {
   const data = await tmdb(`/discover/${type === 'movie' ? 'movie' : 'tv'}`, params);
   return { results: recsOf(data, type, 20), totalPages: Math.min(data.total_pages || 1, 500) };
 }
+
+// ---------- Matching titles from other apps ----------
+
+/**
+ * Find the TMDB movie id for a title + year (e.g. from a Letterboxd export).
+ * Tries the exact release year first, then any release in that year
+ * (e.g. festival premieres), then ±1 year. Resolves null when unsure.
+ */
+export async function findMovie(name, year) {
+  const norm = (t) => (t || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '');
+  const pick = (results, strictYear) => {
+    const withYear = results.filter((r) => {
+      const y = yearOf(r.release_date);
+      return !year || (strictYear ? y === year : y && Math.abs(y - year) <= 1);
+    });
+    return withYear.find((r) => norm(r.title) === norm(name) || norm(r.original_title) === norm(name)) || withYear[0] || null;
+  };
+  const tries = year
+    ? [{ query: name, primary_release_year: year }, { query: name, year }, { query: name }]
+    : [{ query: name }];
+  for (const [i, params] of tries.entries()) {
+    const data = await tmdb('/search/movie', { ...params, include_adult: 'false' });
+    const hit = pick(data.results || [], i < 2);
+    if (hit) return hit.id;
+  }
+  return null;
+}

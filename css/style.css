@@ -1689,3 +1689,29 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; color: inher
 .genre-toolbar .chips { margin: 0; }
 #g-explore .recs { margin-top: 6px; }
 .load-more { margin-top: 20px; }
+
+/* ---------- Letterboxd import ---------- */
+.import-card .card-title { font-size: 1.15rem; }
+.lb-logo { display: flex; gap: 4px; margin-bottom: 12px; }
+.lb-logo i { width: 22px; height: 22px; border-radius: 50%; }
+.lb-logo i:nth-child(1) { background: #ff8000; }
+.lb-logo i:nth-child(2) { background: #00e054; margin-left: -9px; mix-blend-mode: screen; }
+.lb-logo i:nth-child(3) { background: #40bcf4; margin-left: -9px; mix-blend-mode: screen; }
+.steps { margin: 0 0 14px; padding-left: 20px; line-height: 1.6; }
+.steps li { margin-bottom: 4px; }
+.file-btn { position: relative; margin-top: 8px; cursor: pointer; }
+.file-btn.disabled { opacity: 0.5; pointer-events: none; }
+.import-counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 16px; }
+.import-counts > div { display: flex; flex-direction: column; align-items: center; padding: 12px 4px; border-radius: 12px; background: var(--bg-elev-2); }
+.import-counts b { font-family: var(--font-display); font-size: 1.35rem; font-weight: 850; font-variant-numeric: tabular-nums; }
+.import-counts span { color: var(--text-faint); font-size: 0.7rem; font-weight: 700; text-align: center; }
+.import-bar { height: 10px; margin: 14px 0 10px; border-radius: 5px; background: var(--bg-elev-2); overflow: hidden; }
+.import-bar i { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff8000, #00e054, #40bcf4); transition: width 0.3s var(--ease-out); }
+.import-status { margin: 0 0 4px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.import-live { margin-bottom: 16px; font-variant-numeric: tabular-nums; }
+.import-done { display: flex; width: 54px; height: 54px; margin-bottom: 10px; align-items: center; justify-content: center; border-radius: 50%; background: var(--accent); color: var(--accent-contrast); }
+.import-done svg { width: 28px; height: 28px; stroke-width: 3; }
+.unmatched { list-style: none; margin: 8px 0 0; padding: 0; }
+.unmatched li { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--border); }
+.unmatched li.busy { opacity: 0.5; pointer-events: none; }
+.um-body { flex: 1; min-width: 0; }

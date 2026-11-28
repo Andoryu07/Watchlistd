@@ -68,6 +68,19 @@ GitHub outage can't affect it, and the installed app keeps working offline.
 
 Import a backup file to restore it or move to a new phone.
 
+## Importing from Letterboxd
+
+1. On letterboxd.com go to **Settings → Data → Export your data** and save the ZIP
+2. In the app: **Settings → Import from Letterboxd**, choose the ZIP
+3. Review what was found and start the import
+
+Imported: diary entries (watch date, rating, rewatch, review, tags), every
+watched and rated film, the watchlist and (optionally) liked films as favorites.
+Half-star ratings are doubled (★★★½ → 7.0). Each film is matched on TMDB by
+title and year (needs the TMDB key); films that can't be matched are listed at
+the end so you can pick the right one. Importing the same file again only adds
+what's new, so an interrupted import can simply be restarted.
+
 ## Getting a TMDB API key
 
 1. Create a free account at <https://www.themoviedb.org/signup>

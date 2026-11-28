@@ -21,6 +21,7 @@ const routes = [
   { pattern: /^\/stats$/, tab: null, load: () => import('./views/stats.js') },
   { pattern: /^\/person\/([\w:-]+)$/, tab: null, load: () => import('./views/person.js') },
   { pattern: /^\/genre\/(movie|show)\/([^/]+)$/, tab: null, load: () => import('./views/genre.js') },
+  { pattern: /^\/import\/letterboxd$/, tab: 'settings', load: () => import('./views/import.js') },
 ];
 
 const DEFAULT_ROUTE = '#/library';
@@ -36,7 +37,7 @@ function placeholder(rootEl, tab) {
   rootEl.innerHTML = emptyState({ icon: icons.film, title: 'Coming soon' });
 }
 
-const depthOf = (h) => (/^#\/(movie\/|show\/|person\/|genre\/|stats)/.test(h) ? 1 : 0);
+const depthOf = (h) => (/^#\/(movie\/|show\/|person\/|genre\/|import\/|stats)/.test(h) ? 1 : 0);
 
 /** Work out how we got here: 'forward', 'back', 'tab' or 'none' (first load). */
 function navDirection(hash) {
