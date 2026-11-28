@@ -4,8 +4,8 @@
 // interrupted import continues where it stopped.
 
 import * as db from './db.js';
-import { findMovie, getMovieDetails } from './api.js';
-import { newMovie } from './media.js';
+import { matchTitle, getMovieDetails, getShowDetails } from './api.js';
+import { newMovie, newShow } from './media.js';
 
 // ---------- ZIP ----------
 
@@ -198,6 +198,13 @@ const MATCH_CACHE = 'lb-matches';
 function loadMatches() {
   try { return JSON.parse(localStorage.getItem(MATCH_CACHE)) || {}; } catch { return {}; }
 }
+
+/** Cached match → { type, id, certain, reason } | null (older versions stored a bare movie id). */
+function cachedMatch(v) {
+  if (v === undefined || v === null) return v;
+  if (typeof v === 'number') return { type: 'movie', id: v, certain: true };
+  return v;
+}
 function saveMatches(m) {
   try { localStorage.setItem(MATCH_CACHE, JSON.stringify(m)); } catch { /* ignore */ }
 }
@@ -208,18 +215,32 @@ function saveMatches(m) {
  */
 const inFlight = new Map(); // tmdbId → promise, so parallel workers never create duplicates
 
-export function applyFilm(f, tmdbId, opts = {}) {
-  const prev = inFlight.get(tmdbId) || Promise.resolve();
-  const run = prev.catch(() => {}).then(() => applyFilmNow(f, tmdbId, opts));
-  inFlight.set(tmdbId, run);
-  run.finally(() => { if (inFlight.get(tmdbId) === run) inFlight.delete(tmdbId); }).catch(() => {});
+export function applyFilm(f, match, opts = {}) {
+  const m = typeof match === 'number' ? { type: 'movie', id: match } : match;
+  const key = `${m.type}:${m.id}`;
+  const prev = inFlight.get(key) || Promise.resolve();
+  const run = prev.catch(() => {}).then(() => applyFilmNow(f, m, opts));
+  inFlight.set(key, run);
+  run.finally(() => { if (inFlight.get(key) === run) inFlight.delete(key); }).catch(() => {});
   return run;
 }
 
-async function applyFilmNow(f, tmdbId, { likesAsFavorites = true, overwrite = false } = {}) {
-  const sourceId = `tmdb:${tmdbId}`;
-  let movie = await db.findBySource('movies', sourceId);
-  if (!movie) movie = newMovie(await getMovieDetails(sourceId));
+async function applyFilmNow(f, match, { likesAsFavorites = true, overwrite = false } = {}) {
+  const sourceId = `tmdb:${match.id}`;
+  const store = match.type === 'show' ? 'shows' : 'movies';
+  let movie = await db.findBySource(store, sourceId);
+  if (!movie) {
+    movie = match.type === 'show' ? newShow(await getShowDetails(sourceId)) : newMovie(await getMovieDetails(sourceId));
+    movie.createdByImport = true;
+  }
+  const latestDate = [...f.entries].map((e) => e.date).sort().at(-1) || null;
+  // A miniseries logged on Letterboxd: tick its (aired) episodes as watched.
+  if (match.type === 'show' && f.watched && !movie.seasons.some((s) => s.episodes.some((e) => e.watched || e.rating !== null))) {
+    const today = new Date().toISOString().slice(0, 10);
+    movie.seasons.forEach((s) => s.episodes.forEach((e) => {
+      if (!e.airdate || e.airdate <= today) { e.watched = true; e.watchedAt = latestDate; }
+    }));
+  }
 
   if (f.watched) movie.watched = true;
   if (f.rating !== null && (movie.rating === null || overwrite)) movie.rating = f.rating;
@@ -229,7 +250,7 @@ async function applyFilmNow(f, tmdbId, { likesAsFavorites = true, overwrite = fa
   const latestReview = [...f.entries].sort((a, b) => b.date.localeCompare(a.date)).find((e) => e.review)?.review || f.reviewOnly || '';
   if (latestReview && (!movie.review || overwrite)) movie.review = latestReview;
   movie.importedFrom = 'letterboxd';
-  await db.put('movies', movie);
+  await db.put(store, movie);
 
   let added = 0;
   for (const e of f.entries) {
@@ -237,7 +258,7 @@ async function applyFilmNow(f, tmdbId, { likesAsFavorites = true, overwrite = fa
     const existing = await db.get('diary', e.id);
     await db.putRaw('diary', {
       id: e.id,
-      mediaType: 'movie',
+      mediaType: match.type,
       mediaId: movie.id,
       date: e.date,
       time: '',
@@ -261,7 +282,7 @@ async function applyFilmNow(f, tmdbId, { likesAsFavorites = true, overwrite = fa
  */
 export async function importFilms(films, opts, { onProgress = () => {}, isCancelled = () => false, concurrency = 4 } = {}) {
   const matches = loadMatches();
-  const result = { matched: 0, diary: 0, unmatched: [], failed: 0 };
+  const result = { matched: 0, diary: 0, unmatched: [], uncertain: [], failed: 0 };
   let done = 0;
   let next = 0;
   let lastSave = Date.now();
@@ -270,15 +291,17 @@ export async function importFilms(films, opts, { onProgress = () => {}, isCancel
     while (next < films.length && !isCancelled()) {
       const f = films[next++];
       try {
-        let id = matches[f.key];
-        if (id === undefined) {
-          id = await findMovie(f.name, f.year);
-          matches[f.key] = id;
+        let match = cachedMatch(matches[f.key]);
+        // Unknown, previously unmatched, or "re-check everything": search again.
+        if (match === undefined || match === null || (opts.recheck && !match.confirmed)) {
+          match = await matchTitle(f.name, f.year);
+          matches[f.key] = match;
         }
-        if (id) {
-          const { added } = await applyFilm(f, id, opts);
+        if (match) {
+          const { movie, added } = await applyFilm(f, match, opts);
           result.matched++;
           result.diary += added;
+          if (!match.certain && !match.confirmed) result.uncertain.push({ film: f, match: describe(match, movie) });
         } else {
           result.unmatched.push(f);
         }
@@ -295,13 +318,82 @@ export async function importFilms(films, opts, { onProgress = () => {}, isCancel
     await Promise.all(Array.from({ length: Math.min(concurrency, films.length) }, worker));
   } finally {
     saveMatches(matches);
+    addToReview(result);
   }
   return result;
 }
 
+const describe = (match, record) => ({
+  type: match.type,
+  id: match.id,
+  reason: match.reason || '',
+  recordId: record.id,
+  title: record.title,
+  year: record.year,
+  poster: record.poster,
+});
+
+// ---------- Review list (kept until you've dealt with every film) ----------
+
+const REVIEW_KEY = 'lb-review';
+
+export function loadReview() {
+  try {
+    const r = JSON.parse(localStorage.getItem(REVIEW_KEY));
+    return { unmatched: r?.unmatched || [], uncertain: r?.uncertain || [] };
+  } catch {
+    return { unmatched: [], uncertain: [] };
+  }
+}
+
+function saveReview(r) {
+  try { localStorage.setItem(REVIEW_KEY, JSON.stringify(r)); } catch { /* ignore */ }
+}
+
+function addToReview(result) {
+  const r = loadReview();
+  const keys = new Set([...result.unmatched.map((f) => f.key), ...result.uncertain.map((x) => x.film.key)]);
+  r.unmatched = r.unmatched.filter((f) => !keys.has(f.key)).concat(result.unmatched);
+  r.uncertain = r.uncertain.filter((x) => !keys.has(x.film.key)).concat(result.uncertain);
+  saveReview(r);
+}
+
+export const reviewCount = () => { const r = loadReview(); return r.unmatched.length + r.uncertain.length; };
+
+/** Drop a film from the review list (confirmed, fixed or skipped). */
+export function resolveReview(key, { confirm = false } = {}) {
+  const r = loadReview();
+  if (confirm) {
+    const m = loadMatches();
+    const cur = cachedMatch(m[key]);
+    if (cur) { m[key] = { ...cur, confirmed: true }; saveMatches(m); }
+  }
+  r.unmatched = r.unmatched.filter((f) => f.key !== key);
+  r.uncertain = r.uncertain.filter((x) => x.film.key !== key);
+  saveReview(r);
+}
+
+/**
+ * Use a different TMDB title for a film: imports it onto the new title and
+ * removes the old record if the import created it and nothing else uses it.
+ */
+export async function rematch(film, newMatch, oldMatch, opts) {
+  const { movie, added } = await applyFilm(film, newMatch, opts);
+  rememberMatch(film, { ...newMatch, certain: true, confirmed: true });
+  if (oldMatch?.recordId && oldMatch.recordId !== movie.id) {
+    const store = oldMatch.type === 'show' ? 'shows' : 'movies';
+    const old = await db.get(store, oldMatch.recordId);
+    const stillUsed = (await db.getByIndex('diary', 'mediaId', oldMatch.recordId)).length > 0;
+    const otherFilms = Object.entries(loadMatches()).some(([k, v]) => k !== film.key && cachedMatch(v)?.id === oldMatch.id);
+    if (old && old.createdByImport && !stillUsed && !otherFilms) await db.del(store, old.id);
+  }
+  resolveReview(film.key);
+  return { movie, added };
+}
+
 /** Remember a hand-picked match so a re-import uses it too. */
-export function rememberMatch(film, tmdbId) {
+export function rememberMatch(film, match) {
   const m = loadMatches();
-  m[film.key] = tmdbId;
+  m[film.key] = typeof match === 'number' ? { type: 'movie', id: match, certain: true, confirmed: true } : match;
   saveMatches(m);
 }

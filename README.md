@@ -77,8 +77,11 @@ Import a backup file to restore it or move to a new phone.
 Imported: diary entries (watch date, rating, rewatch, review, tags), every
 watched and rated film, the watchlist and (optionally) liked films as favorites.
 Half-star ratings are doubled (★★★½ → 7.0). Each film is matched on TMDB by
-title and year (needs the TMDB key); films that can't be matched are listed at
-the end so you can pick the right one. Importing the same file again only adds
+title and year (needs the TMDB key), falling back to TV series for miniseries
+Letterboxd lists as films. Matches that aren't certain (several titles share the
+name and year, the year is off by one, or it was found as a TV series) are listed
+under "Check matches" to confirm or change; films that can't be matched at all
+can be searched by hand. The list stays in Settings until you've gone through it. Importing the same file again only adds
 what's new, so an interrupted import can simply be restarted.
 
 ## Getting a TMDB API key

@@ -1716,3 +1716,17 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; color: inher
 .unmatched li.busy { opacity: 0.5; pointer-events: none; }
 .um-body { flex: 1; min-width: 0; }
 .chunk-sentinel { grid-column: 1 / -1; height: 1px; }
+
+/* Letterboxd review */
+.review-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.review-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.review-list li { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 12px 0; border-top: 1px solid var(--border); transition: opacity 0.25s, transform 0.25s; }
+.review-list li.busy { opacity: 0.5; pointer-events: none; }
+.review-list li.leaving { opacity: 0; transform: translateX(20px); }
+.rv-reason { color: var(--warn); margin-top: 2px; }
+.rv-to { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; background: var(--bg-elev-2); }
+.rv-to > span { display: flex; flex-direction: column; min-width: 0; }
+.rv-actions { display: flex; gap: 8px; }
+@media (min-width: 700px) {
+  .review-list li { grid-template-columns: 1fr 1.2fr auto; align-items: center; }
+}

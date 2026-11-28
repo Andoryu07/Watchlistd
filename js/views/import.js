@@ -3,8 +3,11 @@
 
 import { setTopbar, icons, toast, openSheet } from '../ui.js';
 import { esc, pluralize } from '../utils.js';
-import { hasTmdb, searchMovies } from '../api.js';
-import { readExport, importFilms, applyFilm, rememberMatch } from '../letterboxd.js';
+import { hasTmdb, searchMovies, searchShows } from '../api.js';
+import { readExport, importFilms, rematch, resolveReview, loadReview, reviewCount } from '../letterboxd.js';
+
+const OPTS_KEY = 'lb-opts';
+const lastOpts = () => { try { return JSON.parse(localStorage.getItem(OPTS_KEY)) || {}; } catch { return {}; } };
 import { createSnapshot } from '../backup.js';
 
 export async function render(root) {
@@ -16,7 +19,12 @@ export async function render(root) {
   const releaseWake = () => { try { wakeLock?.release(); } catch { /* ignore */ } wakeLock = null; };
 
   function intro() {
+    const pending = reviewCount();
     root.innerHTML = `
+      ${pending ? `<section class="card review-banner">
+        <div><b>${pluralize(pending, 'film needs', 'films need')} checking</b><div class="faint small">From your last Letterboxd import.</div></div>
+        <button class="btn btn-primary btn-sm" id="lb-review">Review</button>
+      </section>` : ''}
       <section class="card import-card">
         <div class="lb-logo" aria-hidden="true"><i></i><i></i><i></i></div>
         <h2 class="card-title">Bring your Letterboxd history</h2>
@@ -36,6 +44,7 @@ export async function render(root) {
           <input type="file" id="lb-file" accept=".zip,.csv,application/zip,text/csv" multiple hidden ${hasTmdb() ? '' : 'disabled'}>
         </label>
       </section>`;
+    root.querySelector('#lb-review')?.addEventListener('click', () => reviewScreen());
     root.querySelector('#lb-file').onchange = async (e) => {
       const files = [...e.target.files];
       if (!files.length) return;
@@ -65,6 +74,7 @@ export async function render(root) {
         </div>
         <label class="check"><input type="checkbox" id="opt-likes" checked> Mark liked films (♥) as favorites</label>
         <label class="check"><input type="checkbox" id="opt-over"> Replace ratings and reviews already in this app</label>
+        <label class="check"><input type="checkbox" id="opt-recheck"> Re-check films matched in an earlier import (slower)</label>
         <p class="faint small">Each film is looked up on TMDB, so ${data.films.length > 300 ? 'this takes a few minutes' : 'this takes a moment'}.
           Keep the app open; if it gets interrupted, just import the same file again — it continues where it stopped.
           A snapshot of your library is saved first.</p>
@@ -74,10 +84,15 @@ export async function render(root) {
         </div>
       </section>`;
     root.querySelector('#lb-back').onclick = intro;
-    root.querySelector('#lb-start').onclick = () => run(data, {
-      likesAsFavorites: root.querySelector('#opt-likes').checked,
-      overwrite: root.querySelector('#opt-over').checked,
-    });
+    root.querySelector('#lb-start').onclick = () => {
+      const opts = {
+        likesAsFavorites: root.querySelector('#opt-likes').checked,
+        overwrite: root.querySelector('#opt-over').checked,
+        recheck: root.querySelector('#opt-recheck').checked,
+      };
+      try { localStorage.setItem(OPTS_KEY, JSON.stringify({ ...opts, recheck: false })); } catch { /* ignore */ }
+      run(data, opts);
+    };
   }
 
   async function run(data, opts) {
@@ -127,8 +142,7 @@ export async function render(root) {
   }
 
   function done(result, opts, stopped) {
-    const left = result.unmatched;
-    root.innerHTML = `
+    reviewScreen(`
       <section class="card import-card">
         <div class="import-done">${icons.check}</div>
         <h2 class="card-title">${stopped ? 'Import stopped' : 'Import finished'}</h2>
@@ -139,70 +153,133 @@ export async function render(root) {
           <a class="btn btn-primary" href="#/diary">Open diary</a>
           <a class="btn" href="#/library">Library</a>
         </div>
-      </section>
-      ${left.length ? `
+      </section>`);
+  }
+
+  /** Films to double-check (uncertain matches) and to fix (no match). Survives leaving the page. */
+  function reviewScreen(header = '') {
+    const { unmatched, uncertain } = loadReview();
+    const opts = lastOpts();
+    const thumb = (poster, type) => `<div class="poster poster-xs">${poster ? `<img src="${esc(poster)}" alt="">` : icons[type === 'show' ? 'tv' : 'film']}</div>`;
+    root.innerHTML = `
+      ${header}
+      ${uncertain.length ? `
       <section class="card">
-        <h2 class="card-title">Couldn't match ${pluralize(left.length, 'film')}</h2>
-        <p class="muted small">TMDB had no film with this title and year. Tap “Find” to pick the right one, or skip it.</p>
-        <ul class="unmatched">${left.map((f, i) => `
-          <li data-i="${i}">
+        <h2 class="card-title">Check ${pluralize(uncertain.length, 'match', 'matches')}</h2>
+        <p class="muted small">These were imported, but the title alone wasn't enough to be sure — e.g. several films share the
+          name and year. Confirm each one, or change it to the right title.</p>
+        <ul class="review-list">${uncertain.map((x, i) => `
+          <li data-u="${i}">
+            <div class="rv-from"><b>${esc(x.film.name)}</b> <span class="faint">${x.film.year || ''}</span>
+              <div class="rv-reason small">${esc(x.match.reason || 'Please check')}</div></div>
+            <a class="rv-to" href="#/${x.match.type}/${x.match.recordId}">
+              ${thumb(x.match.poster, x.match.type)}
+              <span><b>${esc(x.match.title)}</b><span class="faint small">${[x.match.year, x.match.type === 'show' ? 'TV series' : 'Movie'].filter(Boolean).join(' · ')}</span></span>
+            </a>
+            <div class="rv-actions">
+              <button class="btn btn-sm" data-ok>${icons.check} Looks right</button>
+              <button class="btn btn-sm btn-ghost" data-change>Change</button>
+            </div>
+          </li>`).join('')}</ul>
+      </section>` : ''}
+      ${unmatched.length ? `
+      <section class="card">
+        <h2 class="card-title">Couldn't match ${pluralize(unmatched.length, 'film')}</h2>
+        <p class="muted small">No movie or TV series on TMDB had this title and year. Tap “Find” to search for it yourself
+          (try the original title if it's a foreign film), or skip it.</p>
+        <ul class="unmatched">${unmatched.map((f, i) => `
+          <li data-m="${i}">
             <div class="um-body"><b>${esc(f.name)}</b> <span class="faint">${f.year || ''}</span>
               <div class="faint small">${[f.entries.length ? pluralize(f.entries.length, 'diary entry', 'diary entries') : '', f.rating !== null ? `rated ${f.rating}` : ''].filter(Boolean).join(' · ')}</div></div>
             <button class="btn btn-sm" data-find>${icons.search} Find</button>
             <button class="btn btn-sm btn-ghost" data-skip>Skip</button>
           </li>`).join('')}</ul>
-      </section>` : ''}`;
+      </section>` : ''}
+      ${!uncertain.length && !unmatched.length ? (header ? '' : `<section class="card import-card"><div class="import-done">${icons.check}</div>
+        <h2 class="card-title">All checked</h2><p class="muted">Every imported film is matched.</p>
+        <a class="btn btn-primary btn-block" href="#/diary">Open diary</a></section>`) : ''}`;
 
-    root.querySelector('.unmatched')?.addEventListener('click', async (e) => {
-      const li = e.target.closest('li');
-      if (!li) return;
-      const f = left[Number(li.dataset.i)];
-      if (e.target.closest('[data-skip]')) { li.remove(); return; }
-      if (!e.target.closest('[data-find]')) return;
-      const picked = await pickMatch(f);
-      if (!picked) return;
-      li.classList.add('busy');
-      try {
-        rememberMatch(f, picked);
-        const { added } = await applyFilm(f, picked, opts);
-        toast(`Imported “${f.name}”${added ? ` with ${pluralize(added, 'diary entry', 'diary entries')}` : ''}`);
-        li.remove();
-      } catch (err) {
-        toast(err.message);
-        li.classList.remove('busy');
-      }
+    root.querySelectorAll('[data-u]').forEach((li) => {
+      const x = uncertain[Number(li.dataset.u)];
+      li.querySelector('[data-ok]').onclick = () => {
+        resolveReview(x.film.key, { confirm: true });
+        li.classList.add('leaving');
+        setTimeout(() => reviewScreen(header), 250);
+      };
+      li.querySelector('[data-change]').onclick = async () => {
+        const picked = await pickMatch(x.film, x.match.type);
+        if (!picked) return;
+        li.classList.add('busy');
+        try {
+          await rematch(x.film, picked, x.match, opts);
+          toast(`“${x.film.name}” moved to the title you picked`);
+          reviewScreen(header);
+        } catch (err) {
+          toast(err.message);
+          li.classList.remove('busy');
+        }
+      };
+    });
+    root.querySelectorAll('[data-m]').forEach((li) => {
+      const f = unmatched[Number(li.dataset.m)];
+      li.querySelector('[data-skip]').onclick = () => { resolveReview(f.key); reviewScreen(header); };
+      li.querySelector('[data-find]').onclick = async () => {
+        const picked = await pickMatch(f, 'movie');
+        if (!picked) return;
+        li.classList.add('busy');
+        try {
+          const { added } = await rematch(f, picked, null, opts);
+          toast(`Imported “${f.name}”${added ? ` with ${pluralize(added, 'diary entry', 'diary entries')}` : ''}`);
+          reviewScreen(header);
+        } catch (err) {
+          toast(err.message);
+          li.classList.remove('busy');
+        }
+      };
     });
   }
 
-  /** Let the user choose the right TMDB film for an unmatched title. */
-  function pickMatch(f) {
+  /** Search TMDB (movies or TV) for the right title. Resolves { type, id } or undefined. */
+  function pickMatch(f, startType = 'movie') {
+    let type = startType;
     return openSheet(async (sheet, close) => {
       sheet.insertAdjacentHTML('beforeend', `
         <h2>Find “${esc(f.name)}”</h2>
-        <p class="sheet-sub">${f.year ? `Letterboxd says ${f.year}` : ''}</p>
-        <div class="search-box">${icons.search}<input type="search" id="pm-q" autocomplete="off"></div>
-        <ul class="result-list" id="pm-list"><li class="hint">Searching…</li></ul>`);
+        <p class="sheet-sub">${f.year ? `Letterboxd lists it as ${f.year}` : ''}${f.entries.length ? ` · watched ${pluralize(f.entries.length, 'time')}` : ''}</p>
+        <div class="segmented" id="pm-type"><button data-t="movie">Movies</button><button data-t="show">TV series</button></div>
+        <div class="search-box">${icons.search}<input type="search" id="pm-q" autocomplete="off" enterkeyhint="search"></div>
+        <ul class="result-list" id="pm-list"></ul>`);
       const input = sheet.querySelector('#pm-q');
       const list = sheet.querySelector('#pm-list');
       input.value = f.name;
       const search = async () => {
+        sheet.querySelectorAll('#pm-type button').forEach((b) => b.classList.toggle('active', b.dataset.t === type));
         list.innerHTML = '<li class="hint">Searching…</li>';
         try {
-          const res = (await searchMovies(input.value.trim())).slice(0, 8);
+          const res = (await (type === 'movie' ? searchMovies : searchShows)(input.value.trim()))
+            .sort((a, b) => Math.abs((a.year || 0) - (f.year || 0)) - Math.abs((b.year || 0) - (f.year || 0)))
+            .slice(0, 12);
           list.innerHTML = res.length ? res.map((r) => `
-            <li class="result" data-id="${r.sourceId.split(':')[1]}">
-              <div class="poster poster-sm">${r.poster ? `<img src="${esc(r.poster)}" alt="">` : icons.film}</div>
-              <div class="result-body"><div class="result-title">${esc(r.title)} <span class="faint">${r.year || ''}</span></div>
+            <li class="result" data-id="${r.sourceId.split(':')[1]}" data-src="${esc(r.sourceId)}">
+              <div class="poster poster-sm">${r.poster ? `<img src="${esc(r.poster)}" alt="">` : icons[type === 'show' ? 'tv' : 'film']}</div>
+              <div class="result-body"><div class="result-title">${esc(r.title)} <span class="faint">${r.year || ''}</span>
+                ${f.year && r.year === f.year ? '<span class="badge">Same year</span>' : ''}</div>
               <div class="result-overview">${esc(r.overview)}</div></div>
-            </li>`).join('') : '<li class="hint">No results — try another spelling.</li>';
+            </li>`).join('') : '<li class="hint">No results — try another spelling or the original title.</li>';
         } catch (err) {
           list.innerHTML = `<li class="hint error">${esc(err.message)}</li>`;
         }
       };
+      sheet.querySelector('#pm-type').onclick = (e) => {
+        const b = e.target.closest('[data-t]');
+        if (b && b.dataset.t !== type) { type = b.dataset.t; search(); }
+      };
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
       list.addEventListener('click', (e) => {
         const li = e.target.closest('[data-id]');
-        if (li) close(Number(li.dataset.id));
+        if (!li) return;
+        if (!li.dataset.src.startsWith('tmdb:')) { toast('Add a TMDB key in Settings to pick TV series'); return; }
+        close({ type, id: Number(li.dataset.id) });
       });
       search();
     });

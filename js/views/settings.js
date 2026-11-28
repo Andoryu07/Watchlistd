@@ -4,6 +4,7 @@ import { getTmdbKey, setTmdbKey, testTmdbKey } from '../api.js';
 import * as db from '../db.js';
 import { scoreHTML } from '../components/rating.js';
 import { countUp, pop } from '../motion.js';
+import { reviewCount } from '../letterboxd.js';
 import { THEMES, ACCENTS, getTheme, getAccent, setTheme, setAccent } from '../theme.js';
 import {
   FILE_MODES, getFileMode, setFileMode, lastFileBackup, exportToFile, listSnapshots,
@@ -41,6 +42,7 @@ export async function render(root) {
   const ratedMovies = movies.filter((m) => m.rating !== null);
   const favorites = [...movies, ...shows].filter((x) => x.favorite).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
   const lastBackup = lastFileBackup();
+  const lbPending = reviewCount();
   const snapshots = await listSnapshots();
   const fileMode = getFileMode();
   const persisted = navigator.storage?.persisted ? await navigator.storage.persisted().catch(() => false) : false;
@@ -119,7 +121,8 @@ export async function render(root) {
     <section class="card">
       <h2 class="card-title">${icons.upload} Import from Letterboxd</h2>
       <p class="muted small">Bring over your Letterboxd diary, ratings, reviews, watchlist and likes from its data export.</p>
-      <a class="btn btn-block" href="#/import/letterboxd">Import Letterboxd data</a>
+      ${lbPending ? `<p class="warn small">${lbPending} imported film${lbPending === 1 ? ' needs' : 's need'} checking.</p>` : ''}
+      <a class="btn btn-block" href="#/import/letterboxd">${lbPending ? 'Review imported films' : 'Import Letterboxd data'}</a>
     </section>
 
     <section class="card">

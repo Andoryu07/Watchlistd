@@ -486,26 +486,45 @@ export async function discover(type, genreId, sort = 'popular', page = 1) {
 // ---------- Matching titles from other apps ----------
 
 /**
- * Find the TMDB movie id for a title + year (e.g. from a Letterboxd export).
- * Tries the exact release year first, then any release in that year
- * (e.g. festival premieres), then ±1 year. Resolves null when unsure.
+ * Match a title + year from another app (e.g. Letterboxd) to TMDB.
+ * Resolves { type: 'movie'|'show', id, certain, reason } or null.
+ *  - certain: exactly one title match in that release year
+ *  - otherwise `reason` says why it should be checked: several titles share
+ *    the name and year, the year is off by one, the title differs, or it was
+ *    only found as a TV series (Letterboxd lists some miniseries as films).
  */
-export async function findMovie(name, year) {
-  const norm = (t) => (t || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '');
-  const pick = (results, strictYear) => {
-    const withYear = results.filter((r) => {
-      const y = yearOf(r.release_date);
-      return !year || (strictYear ? y === year : y && Math.abs(y - year) <= 1);
-    });
-    return withYear.find((r) => norm(r.title) === norm(name) || norm(r.original_title) === norm(name)) || withYear[0] || null;
+export async function matchTitle(name, year) {
+  const norm = (t) => (t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/&/g, 'and').replace(/^(the|a|an) /, '').replace(/[^a-z0-9]+/g, '');
+  const n = norm(name);
+  const same = (r) => norm(r.title || r.name) === n || norm(r.original_title || r.original_name) === n;
+  const yr = (r) => yearOf(r.release_date || r.first_air_date);
+
+  const decide = (results, type, yearOk, loose) => {
+    const inYear = results.filter((r) => !year || yearOk(yr(r)));
+    const exact = inYear.filter(same);
+    if (exact.length === 1 && !loose) return { type, id: exact[0].id, certain: true };
+    if (exact.length) {
+      return { type, id: exact[0].id, certain: false, reason: exact.length > 1 ? `${exact.length} titles called “${name}” from ${year || 'that year'}` : 'release year differs by one' };
+    }
+    if (inYear.length && !loose) return { type, id: inYear[0].id, certain: false, reason: `matched as “${inYear[0].title || inYear[0].name}”` };
+    return null;
   };
-  const tries = year
-    ? [{ query: name, primary_release_year: year }, { query: name, year }, { query: name }]
-    : [{ query: name }];
-  for (const [i, params] of tries.entries()) {
-    const data = await tmdb('/search/movie', { ...params, include_adult: 'false' });
-    const hit = pick(data.results || [], i < 2);
-    if (hit) return hit.id;
+
+  const movie = (params) => tmdb('/search/movie', { query: name, include_adult: 'false', ...params }).then((d) => d.results || []);
+  if (year) {
+    const hit = decide(await movie({ primary_release_year: year }), 'movie', (y) => y === year, false)
+      || decide(await movie({ year }), 'movie', (y) => y === year, false)
+      || decide(await movie({}), 'movie', (y) => y && Math.abs(y - year) <= 1, true);
+    if (hit) return hit;
+  } else {
+    const hit = decide(await movie({}), 'movie', () => true, false);
+    if (hit) return hit;
   }
+  // Not a movie on TMDB: try TV (miniseries, TV films listed as series).
+  const tv = await tmdb('/search/tv', { query: name, ...(year ? { first_air_date_year: year } : {}) })
+    .then((d) => d.results || []).catch(() => []);
+  const show = decide(tv, 'show', (y) => !year || y === year, false);
+  if (show) return { ...show, certain: false, reason: 'found as a TV series' };
   return null;
 }
