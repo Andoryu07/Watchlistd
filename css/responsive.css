@@ -125,7 +125,8 @@ html, body { overflow-x: clip; }
   .diary-stats { gap: 16px; }
   .toolbar select { max-width: 220px; }
 
-  .narrow { max-width: 820px; margin: 0 auto; }
+  .narrow { max-width: 860px; margin: 0 auto; }
+  .ac-grid { --cell: 13px; }
 
   /* Settings: two columns of cards */
   .settings-cols { columns: 2; column-gap: 18px; }
@@ -184,4 +185,13 @@ html, body { overflow-x: clip; }
   .lib-aside { display: block; position: sticky; top: calc(var(--topbar-h) + var(--safe-top) + 16px); }
   .lib-aside .card { margin-bottom: 16px; }
   .lib-main .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+}
+
+/* Diary: list + side panel */
+@media (min-width: 1200px) {
+  .diary-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
+  .diary-layout .narrow { max-width: none; margin: 0; }
+  .diary-aside { display: block; position: sticky; top: calc(var(--topbar-h) + var(--safe-top) + 16px); }
+  .diary-aside .card { margin-bottom: 16px; animation: fade-up 0.5s var(--ease-out) 0.1s both; }
+  .diary-month-title { top: calc(var(--topbar-h) + var(--safe-top)); }
 }

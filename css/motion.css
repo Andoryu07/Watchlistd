@@ -322,3 +322,8 @@ img.broken { display: none; }
   .cw-check:hover { border-color: var(--accent); color: var(--accent-ink); transform: scale(1.08); }
   .aside-posters .tile:hover .poster { transform: translateY(-3px); }
 }
+.ac-week { animation: fade-in 0.4s ease both; }
+@media (hover: hover) and (pointer: fine) {
+  .ac-cell:not(.out) { transition: transform 0.15s var(--ease-spring); }
+  .ac-cell:not(.out):hover { transform: scale(1.35); outline: 1.5px solid var(--text-dim); outline-offset: 0; position: relative; z-index: 1; }
+}

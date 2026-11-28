@@ -24,6 +24,7 @@ const APP_FILES = [
   './js/ui.js',
   './js/theme.js',
   './js/utils.js',
+  './js/components/activity.js',
   './js/components/barchart.js',
   './js/components/continue.js',
   './js/components/detail.js',
