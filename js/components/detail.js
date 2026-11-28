@@ -21,6 +21,7 @@ export function heroHTML(item, metaLine) {
           <h1 class="hero-title">${esc(item.title)}</h1>
           ${item.originalTitle ? `<div class="faint small">${esc(item.originalTitle)}</div>` : ''}
           <div class="hero-meta">${metaLine}</div>
+          ${item.tagline ? `<div class="hero-tagline">${esc(item.tagline)}</div>` : ''}
         </div>
         <div class="hero-rings">
           <div class="hero-ring public" id="public-ring" ${item.publicRating ? '' : 'hidden'}>${publicRingHTML(item)}</div>
@@ -262,5 +263,133 @@ function editDetails(item, store) {
       await db.put(store, item);
       close('saved');
     };
+  });
+}
+
+// ---------- Extra sections: details, trailer, cast, similar titles ----------
+
+const money = (n) => (n ? new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(n) : '');
+const hm = (min) => (min ? (min >= 60 ? `${Math.floor(min / 60)}h ${min % 60 ? `${min % 60}m` : ''}`.trim() : `${min}m`) : '');
+
+/** Key facts as a definition list card. */
+export function factsHTML(item) {
+  const rows = [];
+  const add = (label, value) => { if (value) rows.push([label, value]); };
+  const date = (d) => (d ? new Date(`${d}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+  if (item.type === 'movie') {
+    add('Released', date(item.releaseDate));
+    add('Runtime', hm(item.runtime));
+    add(item.directors?.length > 1 ? 'Directors' : 'Director', (item.directors || []).join(', '));
+    add('Original title', item.originalTitle);
+    add('Language', item.language);
+    add('Country', (item.countries || []).join(', '));
+    add('Budget', money(item.budget));
+    add('Box office', money(item.revenue));
+  } else {
+    const eps = (item.seasons || []).reduce((n, s) => n + s.episodes.length, 0);
+    add('First aired', date(item.firstAired));
+    add(item.status === 'Ended' || item.status === 'Canceled' ? 'Last aired' : 'Latest episode', date(item.lastAired));
+    add('Status', item.status);
+    add('Network', item.network);
+    add('Created by', (item.createdBy || []).join(', '));
+    add('Seasons', item.seasons?.length ? `${item.seasons.length} · ${eps} episodes` : '');
+    add('Episode length', hm(item.runtime));
+    add('Language', item.language);
+  }
+  if (item.publicRating) {
+    add(`${item.publicRating.source} rating`, `${formatRating(item.publicRating.value)} / 10${item.publicRating.votes ? ` · ${formatVotes(item.publicRating.votes)}` : ''}`);
+  }
+  if (!rows.length) return '';
+  return `
+    <section class="card facts-card">
+      <h2 class="card-title">Details</h2>
+      <dl class="facts">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    </section>`;
+}
+
+export function trailerHTML(item) {
+  if (!item.trailer) return '';
+  return `<a class="btn btn-block trailer-btn" href="https://www.youtube.com/watch?v=${encodeURIComponent(item.trailer)}" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg> Watch trailer</a>`;
+}
+
+export function castHTML(item) {
+  if (!item.cast?.length) return '';
+  return `
+    <section class="card cast-card">
+      <h2 class="card-title">Cast</h2>
+      <ul class="cast-row">
+        ${item.cast.map((c) => `
+          <li class="person">
+            <div class="person-photo">${c.photo ? `<img src="${esc(c.photo)}" alt="" loading="lazy">` : `<span>${esc((c.name || '?').split(' ').map((w) => w[0]).slice(0, 2).join(''))}</span>`}</div>
+            <div class="person-name">${esc(c.name)}</div>
+            <div class="person-role">${esc(c.role)}</div>
+          </li>`).join('')}
+      </ul>
+    </section>`;
+}
+
+/** "More like this" row. `library` maps sourceId → stored item. */
+export function recsHTML(item, library) {
+  const recs = item.recommendations || [];
+  if (!recs.length) return '';
+  return `
+    <section class="recs">
+      <h2 class="section-title">More like this</h2>
+      <div class="rec-row">
+        ${recs.map((r, i) => {
+          const own = library.get(r.sourceId);
+          return `
+          <div class="rec" data-rec="${i}">
+            <button class="tile rec-open" type="button" data-id="${own ? own.id : ''}">
+              <div class="poster">
+                ${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy">` : `${icons[r.type === 'movie' ? 'film' : 'tv']}<span class="poster-title">${esc(r.title)}</span>`}
+                ${r.publicScore ? `<span class="rec-score">${icons.star}${formatRating(r.publicScore)}</span>` : ''}
+                ${own ? `<span class="rec-own">${own.watchlist && !own.watched ? icons.bookmark : icons.check}</span>` : ''}
+              </div>
+              <div class="tile-title">${esc(r.title)}</div>
+              <div class="tile-sub">${r.year || ''}</div>
+            </button>
+            ${own ? '' : `<button class="icon-btn rec-wl" type="button" aria-label="Add to watchlist" title="Add to watchlist">${icons.bookmark}</button>`}
+          </div>`;
+        }).join('')}
+      </div>
+    </section>`;
+}
+
+export function bindRecs(root, item, addFromSearch) {
+  const row = root.querySelector('.rec-row');
+  if (!row) return;
+  row.addEventListener('click', async (e) => {
+    const box = e.target.closest('[data-rec]');
+    if (!box || box.classList.contains('busy')) return;
+    const rec = item.recommendations[Number(box.dataset.rec)];
+    const open = box.querySelector('.rec-open');
+    if (e.target.closest('.rec-wl')) {
+      box.classList.add('busy');
+      try {
+        await addFromSearch(rec, { watchlist: true });
+        box.querySelector('.rec-wl')?.remove();
+        box.querySelector('.poster').insertAdjacentHTML('beforeend', `<span class="rec-own">${icons.bookmark}</span>`);
+        toast(`Added “${rec.title}” to watchlist`);
+      } catch (err) {
+        toast(err.message);
+      } finally {
+        box.classList.remove('busy');
+      }
+      return;
+    }
+    if (open.dataset.id) {
+      location.hash = `#/${rec.type}/${open.dataset.id}`;
+      return;
+    }
+    box.classList.add('busy');
+    try {
+      const added = await addFromSearch(rec);
+      location.hash = `#/${added.type}/${added.id}`;
+    } catch (err) {
+      toast(err.message);
+      box.classList.remove('busy');
+    }
   });
 }

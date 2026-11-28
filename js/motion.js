@@ -46,12 +46,14 @@ export async function withTransition(update, direction = 'tab') {
 export function tagPoster(el) {
   if (!document.startViewTransition || !el) return;
   document.querySelectorAll('[style*="view-transition-name"]').forEach((x) => { x.style.viewTransitionName = ''; });
+  // On a title page the header poster already owns the name: release it.
+  document.querySelectorAll('.hero-poster').forEach((h) => { if (h !== el) h.style.viewTransitionName = 'none'; });
   el.style.viewTransitionName = 'poster';
 }
 
 // Tag posters automatically when a tile / row linking to a title is tapped.
 document.addEventListener('click', (e) => {
-  const link = e.target.closest('a.tile, a.fav-item, .diary-row, .result');
+  const link = e.target.closest('a.tile, a.fav-item, .diary-row, .result, .rec-open, .top-row, .cw-card');
   if (link) tagPoster(link.querySelector('.poster'));
 }, true);
 

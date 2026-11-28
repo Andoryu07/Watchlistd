@@ -5,8 +5,9 @@ import { createRatingInput, scoreHTML } from '../components/rating.js';
 import {
   heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, syncToggles,
   reviewCardHTML, bindReview, openMoreMenu, updateHeroRing, updatePublic, backgroundRefresh, compareHTML,
+  factsHTML, trailerHTML, castHTML, recsHTML, bindRecs,
 } from '../components/detail.js';
-import { refreshShow } from '../media.js';
+import { refreshShow, addFromSearch } from '../media.js';
 import { renderGraph } from '../components/graph.js';
 import { mountDiarySection } from '../components/log.js';
 import { pop, haptic } from '../motion.js';
@@ -15,7 +16,8 @@ const isSeen = (e) => e.watched || e.rating !== null;
 const epCode = (s, e) => `S${String(s).padStart(2, '0')}E${String(e).padStart(2, '0')}`;
 
 export async function render(root, id) {
-  const show = await db.get('shows', id);
+  const [show, allShows] = await Promise.all([db.get('shows', id), db.getAll('shows')]);
+  const library = new Map(allShows.filter((x) => x.sourceId).map((x) => [x.sourceId, x]));
   if (!show) {
     setTopbar({ title: 'Not found', back: true });
     root.innerHTML = emptyState({ icon: icons.tv, title: 'Show not found', text: 'It may have been deleted.' });
@@ -50,17 +52,21 @@ export async function render(root, id) {
           <div class="ep-summary" id="ep-summary"></div>
           <div class="progress" id="ep-progress" hidden><i></i></div>
         </section>
+        ${trailerHTML(show)}
+        ${factsHTML(show)}
       </aside>
       <div class="detail-main">
         <div id="graph-slot"></div>
         ${reviewCardHTML(show)}
+        ${castHTML(show)}
         <div id="diary-anchor"></div>
         <div class="section-head">
           <h2 class="section-title">Episodes</h2>
         </div>
         <div id="seasons"></div>
       </div>
-    </div>`;
+    </div>
+    ${recsHTML(show, library)}`;
 
   clampOverview(root);
   bindToggles(root, show, 'shows');
@@ -312,6 +318,7 @@ export async function render(root, id) {
   drawGraph();
   await mountDiarySection(root, show, () => render(root, id));
   updatePublic(root, show);
+  bindRecs(root, show, addFromSearch);
   backgroundRefresh(root, show, () => render(root, id));
 
   return () => flushReview();

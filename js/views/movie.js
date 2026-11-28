@@ -3,13 +3,16 @@ import { esc } from '../utils.js';
 import * as db from '../db.js';
 import { createRatingInput } from '../components/rating.js';
 import { mountDiarySection } from '../components/log.js';
+import { addFromSearch } from '../media.js';
 import {
   heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, syncToggles,
   reviewCardHTML, bindReview, openMoreMenu, updateHeroRing, updatePublic, backgroundRefresh,
+  factsHTML, trailerHTML, castHTML, recsHTML, bindRecs,
 } from '../components/detail.js';
 
 export async function render(root, id) {
-  const movie = await db.get('movies', id);
+  const [movie, allMovies] = await Promise.all([db.get('movies', id), db.getAll('movies')]);
+  const library = new Map(allMovies.filter((m) => m.sourceId).map((m) => [m.sourceId, m]));
   if (!movie) {
     setTopbar({ title: 'Not found', back: true });
     root.innerHTML = emptyState({ title: 'Movie not found', text: 'It may have been deleted.' });
@@ -30,6 +33,8 @@ export async function render(root, id) {
       <aside class="detail-side">
         ${toggleButtonsHTML(movie)}
         ${overviewHTML(movie)}
+        ${trailerHTML(movie)}
+        ${factsHTML(movie)}
       </aside>
       <div class="detail-main">
         <section class="card">
@@ -38,9 +43,11 @@ export async function render(root, id) {
           <div id="compare"></div>
         </section>
         ${reviewCardHTML(movie)}
+        ${castHTML(movie)}
         <div id="diary-anchor"></div>
       </div>
-    </div>`;
+    </div>
+    ${recsHTML(movie, library)}`;
 
   clampOverview(root);
   bindToggles(root, movie, 'movies');
@@ -71,6 +78,7 @@ export async function render(root, id) {
 
   await mountDiarySection(root, movie, () => render(root, id));
   updatePublic(root, movie);
+  bindRecs(root, movie, addFromSearch);
   backgroundRefresh(root, movie, () => render(root, id));
 
   return () => { flushReview(); };

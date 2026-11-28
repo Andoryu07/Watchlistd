@@ -103,6 +103,7 @@ html, body { overflow-x: clip; }
   .ring-value { font-size: 1.6rem; }
   .ring-value small { font-size: 0.6rem; }
 
+  .detail-side, .detail-main { display: block; }
   .detail-grid {
     display: grid;
     grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
@@ -110,7 +111,7 @@ html, body { overflow-x: clip; }
     align-items: start;
     margin-top: 26px;
   }
-  .detail-side { position: sticky; top: calc(var(--topbar-h) + var(--safe-top) + 16px); }
+  .recs { margin-top: 18px; }
   .detail-side .action-row { margin-top: 0; }
   .detail-main > .section-head .section-title { margin-top: 10px; }
 
@@ -142,6 +143,7 @@ html, body { overflow-x: clip; }
 
 /* Public + your score rings sit side by side when there's room */
 @media (min-width: 600px) {
+  .hero-tagline { display: block; }
   .hero-rings { flex-direction: row; align-items: flex-end; gap: 14px; }
   .hero-ring.public .ring { width: 66px; height: 66px; }
   .hero-ring.public .ring-value { font-size: 1.15rem; }
@@ -161,4 +163,13 @@ html, body { overflow-x: clip; }
   .stats-cols { columns: 2; column-gap: 18px; }
   .stats-cols > .card { break-inside: avoid; display: inline-block; width: 100%; }
   .stat-row.tiles { gap: 16px; }
+}
+
+/* Title pages on wide screens: cast and similar titles wrap into grids */
+@media (min-width: 900px) {
+  .cast-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); row-gap: 18px; margin: 0; padding: 0; overflow: visible; }
+  .person { width: auto; }
+  .person-photo { width: 80px; height: 80px; }
+  .rec-row { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 22px 16px; margin: 0; padding: 0; overflow: visible; }
+  .cast-card .cast-row .person:nth-child(n+13) { display: none; }
 }
