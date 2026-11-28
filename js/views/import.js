@@ -4,7 +4,10 @@
 import { setTopbar, icons, toast, openSheet } from '../ui.js';
 import { esc, pluralize } from '../utils.js';
 import { hasTmdb, searchMovies, searchShows } from '../api.js';
-import { readExport, importFilms, rematch, resolveReview, loadReview, reviewCount } from '../letterboxd.js';
+import {
+  readExport, importFilms, rematch, resolveReview, loadReview, reviewCount,
+  isWatchlistOnly, importedWatchlist, removeImportedWatchlist,
+} from '../letterboxd.js';
 
 const OPTS_KEY = 'lb-opts';
 const lastOpts = () => { try { return JSON.parse(localStorage.getItem(OPTS_KEY)) || {}; } catch { return {}; } };
@@ -45,6 +48,7 @@ export async function render(root) {
         </label>
       </section>`;
     root.querySelector('#lb-review')?.addEventListener('click', () => reviewScreen());
+    showWatchlistCleanup();
     root.querySelector('#lb-file').onchange = async (e) => {
       const files = [...e.target.files];
       if (!files.length) return;
@@ -56,6 +60,36 @@ export async function render(root) {
         toast(err.message);
         intro();
       }
+    };
+  }
+
+  /** Offer to remove watchlist titles an earlier import added (if any are untouched). */
+  async function showWatchlistCleanup() {
+    const items = await importedWatchlist();
+    if (!items.length || !root.querySelector('.import-card')) return;
+    root.querySelector('.import-card').insertAdjacentHTML('afterend', `
+      <section class="card" id="wl-cleanup">
+        <h2 class="card-title">${icons.bookmark} Imported watchlist</h2>
+        <p class="muted small">${pluralize(items.length, 'title')} on your watchlist came from a Letterboxd import and
+          ${items.length === 1 ? 'hasn\'t' : 'haven\'t'} been touched since. Don't want them? Remove them in one go —
+          anything you've rated, logged or favorited stays.</p>
+        <button class="btn btn-block" id="wl-remove">${icons.trash} Remove ${pluralize(items.length, 'imported watchlist title')}</button>
+      </section>`);
+    root.querySelector('#wl-remove').onclick = async () => {
+      const ok = await openSheet((sheet, close) => {
+        sheet.insertAdjacentHTML('beforeend', `
+          <h2>Remove ${pluralize(items.length, 'title')}?</h2>
+          <p class="sheet-sub">They'll be taken off your watchlist and out of the app. A snapshot is saved first, so this can be undone.</p>
+          <ul class="wl-preview">${items.slice(0, 40).map((x) => `<li>${esc(x.title)} <span class="faint">${x.year || ''}</span></li>`).join('')}
+            ${items.length > 40 ? `<li class="faint">…and ${items.length - 40} more</li>` : ''}</ul>
+          <div class="btn-row"><button class="btn" data-a="no">Cancel</button><button class="btn btn-danger" data-a="yes">Remove</button></div>`);
+        sheet.querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => close(b.dataset.a === 'yes'); });
+      });
+      if (!ok) return;
+      await createSnapshot('before-delete');
+      await removeImportedWatchlist(items);
+      toast(`Removed ${pluralize(items.length, 'title')} from your watchlist`);
+      root.querySelector('#wl-cleanup')?.remove();
     };
   }
 
@@ -72,6 +106,7 @@ export async function render(root) {
           <div><b>${c.watchlist}</b><span>on watchlist</span></div>
           <div><b>${c.liked}</b><span>liked</span></div>
         </div>
+        <label class="check"><input type="checkbox" id="opt-watchlist" ${lastOpts().includeWatchlist === false ? '' : 'checked'}> Import watchlist (${pluralize(data.films.filter(isWatchlistOnly).length, 'film')})</label>
         <label class="check"><input type="checkbox" id="opt-likes" checked> Mark liked films (♥) as favorites</label>
         <label class="check"><input type="checkbox" id="opt-over"> Replace ratings and reviews already in this app</label>
         <label class="check"><input type="checkbox" id="opt-recheck"> Re-check films matched in an earlier import (slower)</label>
@@ -84,8 +119,16 @@ export async function render(root) {
         </div>
       </section>`;
     root.querySelector('#lb-back').onclick = intro;
-    root.querySelector('#lb-start').onclick = () => {
+    const startBtn = root.querySelector('#lb-start');
+    const syncCount = () => {
+      const n = root.querySelector('#opt-watchlist').checked ? data.films.length : data.films.filter((f) => !isWatchlistOnly(f)).length;
+      startBtn.textContent = `Import ${pluralize(n, 'film')}`;
+    };
+    root.querySelector('#opt-watchlist').onchange = syncCount;
+    syncCount();
+    startBtn.onclick = () => {
       const opts = {
+        includeWatchlist: root.querySelector('#opt-watchlist').checked,
         likesAsFavorites: root.querySelector('#opt-likes').checked,
         overwrite: root.querySelector('#opt-over').checked,
         recheck: root.querySelector('#opt-recheck').checked,
@@ -115,7 +158,7 @@ export async function render(root) {
     await createSnapshot('before-import');
 
     // Most recently watched first, so the newest diary shows up right away.
-    const films = [...data.films].sort((a, b) => (b.entries[0]?.date || '').localeCompare(a.entries[0]?.date || ''));
+    const films = data.films.filter((f) => opts.includeWatchlist !== false || !isWatchlistOnly(f)).sort((a, b) => (b.entries[0]?.date || '').localeCompare(a.entries[0]?.date || ''));
     let result;
     try {
       result = await importFilms(films, opts, {

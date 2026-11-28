@@ -191,6 +191,27 @@ function aggregate(t) {
   };
 }
 
+// ---------- Watchlist ----------
+
+/** A film that's only on the Letterboxd watchlist (nothing watched, rated or reviewed). */
+export const isWatchlistOnly = (f) => !f.watched && !f.entries.length && f.rating === null && !f.reviewOnly && f.watchlist;
+
+/**
+ * Watchlist titles a Letterboxd import put in the app that you haven't
+ * touched since (not watched, rated, favorited, reviewed or logged).
+ */
+export async function importedWatchlist() {
+  const [movies, shows, diary] = await Promise.all([db.getAll('movies'), db.getAll('shows'), db.getAll('diary')]);
+  const logged = new Set(diary.map((e) => e.mediaId));
+  return [...movies, ...shows].filter((x) => x.importedFrom === 'letterboxd' && x.watchlist && !x.watched
+    && x.rating === null && !x.favorite && !(x.review || '').trim() && !logged.has(x.id)
+    && !(x.seasons || []).some((s) => s.episodes.some((e) => e.watched || e.rating !== null)));
+}
+
+export async function removeImportedWatchlist(items) {
+  for (const x of items) await db.deleteMedia(x.type === 'show' ? 'shows' : 'movies', x.id);
+}
+
 // ---------- Importing ----------
 
 const MATCH_CACHE = 'lb-matches';
@@ -225,7 +246,7 @@ export function applyFilm(f, match, opts = {}) {
   return run;
 }
 
-async function applyFilmNow(f, match, { likesAsFavorites = true, overwrite = false } = {}) {
+async function applyFilmNow(f, match, { likesAsFavorites = true, overwrite = false, includeWatchlist = true } = {}) {
   const sourceId = `tmdb:${match.id}`;
   const store = match.type === 'show' ? 'shows' : 'movies';
   let movie = await db.findBySource(store, sourceId);
@@ -244,7 +265,7 @@ async function applyFilmNow(f, match, { likesAsFavorites = true, overwrite = fal
 
   if (f.watched) movie.watched = true;
   if (f.rating !== null && (movie.rating === null || overwrite)) movie.rating = f.rating;
-  if (f.watchlist && !movie.watched) movie.watchlist = true;
+  if (f.watchlist && !movie.watched && includeWatchlist) movie.watchlist = true;
   if (movie.watched) movie.watchlist = false;
   if (f.liked && likesAsFavorites) movie.favorite = true;
   const latestReview = [...f.entries].sort((a, b) => b.date.localeCompare(a.date)).find((e) => e.review)?.review || f.reviewOnly || '';

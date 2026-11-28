@@ -75,7 +75,9 @@ Import a backup file to restore it or move to a new phone.
 3. Review what was found and start the import
 
 Imported: diary entries (watch date, rating, rewatch, review, tags), every
-watched and rated film, the watchlist and (optionally) liked films as favorites.
+watched and rated film, (optionally) the watchlist and (optionally) liked films
+as favorites. Watchlist titles brought in by an earlier import can be removed
+in one go from the import page.
 Half-star ratings are doubled (★★★½ → 7.0). Each film is matched on TMDB by
 title and year (needs the TMDB key), falling back to TV series for miniseries
 Letterboxd lists as films. Matches that aren't certain (several titles share the

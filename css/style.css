@@ -1730,3 +1730,4 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; color: inher
 @media (min-width: 700px) {
   .review-list li { grid-template-columns: 1fr 1.2fr auto; align-items: center; }
 }
+.wl-preview { max-height: 40vh; overflow-y: auto; margin: 0 0 16px; padding: 0 0 0 18px; font-size: 0.9rem; line-height: 1.7; }
