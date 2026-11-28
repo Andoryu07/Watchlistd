@@ -127,6 +127,7 @@ const STALE_MS = 3 * 24 * 60 * 60 * 1000;
 /** True when an item from a database hasn't had its details refreshed lately. */
 export function isStale(item) {
   if (!item.sourceId) return false;
+  if (item.cast === undefined) return true; // added before cast & recommendations existed
   return !item.detailsFetchedAt || Date.now() - new Date(item.detailsFetchedAt).getTime() > STALE_MS;
 }
 

@@ -56,6 +56,34 @@ function tmdb(path, params = {}, key = getTmdbKey()) {
 
 const tmdbImg = (path, size = 'w342') => (path ? TMDB_IMG + size + path : null);
 const round1 = (n) => Math.round(n * 10) / 10;
+
+/** Pick the best YouTube trailer from a TMDB `videos` block. */
+function trailerOf(videos) {
+  const yt = (videos?.results || []).filter((v) => v.site === 'YouTube');
+  const pick = yt.find((v) => v.type === 'Trailer' && v.official) || yt.find((v) => v.type === 'Trailer') || yt.find((v) => v.type === 'Teaser');
+  return pick ? pick.key : null;
+}
+
+/** Top-billed cast as [{ name, role, photo }]. */
+const castOf = (list, roleOf) => (list || []).slice(0, 15).map((c) => ({
+  name: c.name,
+  role: roleOf(c) || '',
+  photo: tmdbImg(c.profile_path, 'w185'),
+}));
+
+/** TMDB recommendations as compact search-result-like objects. */
+const recsOf = (recs, type, limit = 12) => (recs?.results || []).slice(0, limit).map((r) => ({
+  type,
+  sourceId: `tmdb:${r.id}`,
+  title: r.title || r.name,
+  year: yearOf(r.release_date || r.first_air_date),
+  poster: tmdbImg(r.poster_path),
+  overview: r.overview || '',
+  publicScore: r.vote_count > 0 ? round1(r.vote_average) : null,
+}));
+
+const LANG = typeof Intl !== 'undefined' && Intl.DisplayNames ? new Intl.DisplayNames(undefined, { type: 'language' }) : null;
+const languageName = (code) => { try { return code && LANG ? LANG.of(code) : code || ''; } catch { return code || ''; } };
 /** Public score from TMDB vote data; null when nobody has voted yet. */
 const tmdbPublic = (avg, votes) => (votes > 0 && avg > 0 ? { value: round1(avg), votes, source: 'TMDB' } : null);
 const yearOf = (date) => (date ? Number(String(date).slice(0, 4)) || null : null);
@@ -112,7 +140,7 @@ export async function searchShows(query) {
 
 export async function getMovieDetails(sourceId) {
   const id = sourceId.split(':')[1];
-  const m = await tmdb(`/movie/${id}`, { append_to_response: 'credits' });
+  const m = await tmdb(`/movie/${id}`, { append_to_response: 'credits,videos,recommendations' });
   const directors = (m.credits?.crew || []).filter((c) => c.job === 'Director').map((c) => c.name);
   return {
     sourceId,
@@ -127,6 +155,14 @@ export async function getMovieDetails(sourceId) {
     genres: (m.genres || []).map((g) => g.name),
     directors,
     publicRating: tmdbPublic(m.vote_average, m.vote_count),
+    tagline: m.tagline || '',
+    language: languageName(m.original_language),
+    countries: (m.production_countries || []).map((c) => c.name).slice(0, 3),
+    budget: m.budget || null,
+    revenue: m.revenue || null,
+    cast: castOf(m.credits?.cast, (c) => c.character),
+    trailer: trailerOf(m.videos),
+    recommendations: recsOf(m.recommendations, 'movie'),
     detailsFetchedAt: new Date().toISOString(),
   };
 }
@@ -142,7 +178,7 @@ export async function getShowDetails(sourceId) {
 }
 
 async function tmdbShow(id, sourceId) {
-  const s = await tmdb(`/tv/${id}`);
+  const s = await tmdb(`/tv/${id}`, { append_to_response: 'aggregate_credits,videos,recommendations' });
   const numbers = (s.seasons || []).map((x) => x.season_number).filter((n) => n > 0);
   const seasons = [];
   // TMDB allows appending up to 20 sub-requests per call.
@@ -180,13 +216,21 @@ async function tmdbShow(id, sourceId) {
     network: (s.networks || []).map((n) => n.name).join(', '),
     runtime: (s.episode_run_time || [])[0] || null,
     publicRating: tmdbPublic(s.vote_average, s.vote_count),
+    tagline: s.tagline || '',
+    language: languageName(s.original_language),
+    createdBy: (s.created_by || []).map((c) => c.name),
+    firstAired: s.first_air_date || '',
+    lastAired: s.last_air_date || '',
+    cast: castOf(s.aggregate_credits?.cast, (c) => (c.roles || []).map((r) => r.character).filter(Boolean)[0]),
+    trailer: trailerOf(s.videos),
+    recommendations: recsOf(s.recommendations, 'show'),
     detailsFetchedAt: new Date().toISOString(),
     seasons: seasons.filter((x) => x.episodes.length),
   };
 }
 
 async function tvmazeShow(id, sourceId) {
-  const s = await getJSON(`${TVMAZE_API}/shows/${id}?embed=episodes`);
+  const s = await getJSON(`${TVMAZE_API}/shows/${id}?embed[]=episodes&embed[]=cast`);
   const bySeason = new Map();
   for (const e of s._embedded?.episodes || []) {
     if (e.number === null || e.season < 1) continue; // specials
@@ -218,7 +262,25 @@ async function tvmazeShow(id, sourceId) {
     network: (s.network || s.webChannel || {}).name || '',
     runtime: s.averageRuntime || s.runtime || null,
     publicRating: s.rating?.average ? { value: round1(s.rating.average), votes: null, source: 'TVmaze' } : null,
+    language: s.language || '',
+    firstAired: s.premiered || '',
+    lastAired: s.ended || '',
+    cast: (s._embedded?.cast || []).slice(0, 15).map((c) => ({
+      name: c.person?.name || '',
+      role: c.character?.name || '',
+      photo: c.person?.image?.medium || null,
+    })),
+    trailer: null,
+    recommendations: [],
     detailsFetchedAt: new Date().toISOString(),
     seasons,
   };
+}
+
+// ---------- Trending ----------
+
+/** This week's trending movies or shows (TMDB, needs a key). */
+export async function trending(type) {
+  const data = await tmdb(`/trending/${type === 'movie' ? 'movie' : 'tv'}/week`);
+  return recsOf(data, type === 'movie' ? 'movie' : 'show', 20);
 }
