@@ -75,3 +75,9 @@ document.getElementById('back-btn').addEventListener('click', () => {
 if (!location.hash) location.replace(DEFAULT_ROUTE);
 router();
 requestPersistence();
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW registration failed', err));
+  });
+}

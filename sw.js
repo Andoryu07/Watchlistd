@@ -1,0 +1,87 @@
+// Service worker: keeps the app usable offline.
+// App files are served stale-while-revalidate (updates show on next launch),
+// posters are cached on first view, API requests always go to the network.
+
+const VERSION = 'v1';
+const APP_CACHE = `app-${VERSION}`;
+const IMG_CACHE = 'images';
+const IMG_CACHE_LIMIT = 600;
+
+const APP_FILES = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './css/style.css',
+  './js/app.js',
+  './js/db.js',
+  './js/ui.js',
+  './js/utils.js',
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/apple-touch-icon.png',
+];
+
+const IMAGE_HOSTS = ['image.tmdb.org', 'static.tvmaze.com'];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(APP_CACHE).then((c) => c.addAll(APP_FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k.startsWith('app-') && k !== APP_CACHE).map((k) => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+
+async function trimCache(name, limit) {
+  const cache = await caches.open(name);
+  const keys = await cache.keys();
+  for (let i = 0; i < keys.length - limit; i++) await cache.delete(keys[i]);
+}
+
+async function cacheFirstImage(request) {
+  const cache = await caches.open(IMG_CACHE);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const res = await fetch(request);
+  if (res.ok || res.type === 'opaque') {
+    cache.put(request, res.clone()).then(() => trimCache(IMG_CACHE, IMG_CACHE_LIMIT));
+  }
+  return res;
+}
+
+async function staleWhileRevalidate(event) {
+  const cache = await caches.open(APP_CACHE);
+  const hit = await cache.match(event.request, { ignoreSearch: true });
+  const network = fetch(event.request)
+    .then((res) => {
+      if (res.ok) cache.put(event.request, res.clone());
+      return res;
+    })
+    .catch(() => null);
+  if (hit) {
+    event.waitUntil(network);
+    return hit;
+  }
+  const res = await network;
+  if (res) return res;
+  // Offline navigation to an unknown URL: fall back to the shell.
+  if (event.request.mode === 'navigate') return cache.match('./index.html');
+  return Response.error();
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+
+  if (IMAGE_HOSTS.includes(url.hostname)) {
+    event.respondWith(cacheFirstImage(request));
+  } else if (url.origin === self.location.origin) {
+    event.respondWith(staleWhileRevalidate(event));
+  }
+  // Everything else (metadata APIs) goes straight to the network.
+});
