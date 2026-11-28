@@ -43,7 +43,12 @@ const APP_FILES = [
 const IMAGE_HOSTS = ['image.tmdb.org', 'static.tvmaze.com'];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(APP_CACHE).then((c) => c.addAll(APP_FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' bypasses the HTTP cache so a new version is fetched fresh.
+  event.waitUntil(
+    caches.open(APP_CACHE)
+      .then((c) => c.addAll(APP_FILES.map((url) => new Request(url, { cache: 'reload' }))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (event) => {

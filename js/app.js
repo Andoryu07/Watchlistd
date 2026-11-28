@@ -156,4 +156,15 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW registration failed', err));
   });
+  // A new version took over: offer to reload so all files match.
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    showBanner({
+      icon: icons.refresh,
+      title: 'Update installed',
+      text: 'A new version of the app is ready.',
+      actions: [{ label: 'Later' }, { label: 'Reload', primary: true, run: () => location.reload() }],
+    });
+  });
 }
