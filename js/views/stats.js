@@ -42,7 +42,7 @@ function defaultPeriod(mode) {
 }
 
 export async function render(root) {
-  setTopbar({ title: 'Stats', back: true });
+  setTopbar({ title: 'Stats', back: true, actions: `<a class="icon-btn" href="#/achievements" aria-label="Achievements" title="Achievements">${icons.trophy}</a>` });
   let period;
   try { period = JSON.parse(sessionStorage.getItem(STATE_KEY)); } catch { /* ignore */ }
   if (!period || !period.mode) period = defaultPeriod('month');

@@ -21,6 +21,7 @@ const routes = [
   { pattern: /^\/stats$/, tab: null, load: () => import('./views/stats.js') },
   { pattern: /^\/person\/([\w:-]+)$/, tab: null, load: () => import('./views/person.js') },
   { pattern: /^\/genre\/(movie|show)\/([^/]+)$/, tab: null, load: () => import('./views/genre.js') },
+  { pattern: /^\/achievements$/, tab: null, load: () => import('./views/achievements.js') },
   { pattern: /^\/import\/letterboxd$/, tab: 'settings', load: () => import('./views/import.js') },
 ];
 
@@ -37,7 +38,7 @@ function placeholder(rootEl, tab) {
   rootEl.innerHTML = emptyState({ icon: icons.film, title: 'Coming soon' });
 }
 
-const depthOf = (h) => (/^#\/(movie\/|show\/|person\/|genre\/|import\/|stats)/.test(h) ? 1 : 0);
+const depthOf = (h) => (/^#\/(movie\/|show\/|person\/|genre\/|import\/|stats|achievements)/.test(h) ? 1 : 0);
 
 /** Work out how we got here: 'forward', 'back', 'tab' or 'none' (first load). */
 function navDirection(hash) {
@@ -138,6 +139,28 @@ applyTheme();
 if (!location.hash) location.replace(DEFAULT_ROUTE);
 router();
 requestPersistence();
+
+// ---------- Achievement unlocks ----------
+let achTimer = null;
+async function checkAchievements() {
+  try {
+    const { checkNewUnlocks } = await import('./achievements.js');
+    const fresh = await checkNewUnlocks();
+    if (fresh.length) {
+      const { showUnlock } = await import('./components/unlock.js');
+      showUnlock(fresh);
+    }
+  } catch (err) {
+    console.warn('Achievement check failed', err);
+  }
+}
+// Re-check shortly after data changes (debounced: imports save thousands of records).
+window.addEventListener('db-saved', () => {
+  clearTimeout(achTimer);
+  achTimer = setTimeout(checkAchievements, 1500);
+});
+setTimeout(checkAchievements, 2500);
+window.addEventListener('achievements-check', () => setTimeout(checkAchievements, 300));
 
 // ---------- Automatic daily backups ----------
 function backupReminder() {

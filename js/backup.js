@@ -128,6 +128,7 @@ export async function exportToFile({ interactive = true } = {}) {
   await saveFile(data, backupFileName(), { interactive });
   try { localStorage.setItem(LAST_FILE, new Date().toISOString()); } catch { /* ignore */ }
   try { localStorage.removeItem(SNOOZE_KEY); } catch { /* ignore */ }
+  window.dispatchEvent(new Event('achievements-check'));
 }
 
 export function snoozeReminder(hours = 12) {

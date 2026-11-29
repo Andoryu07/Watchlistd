@@ -30,6 +30,9 @@ as a Progressive Web App (PWA). No account, no server, no social features.
 - **Trending** movies and shows on the search page (TMDB)
 - **Diary** – log when you watched something (date, rating, rewatch, note),
   grouped by month, with a watch-activity calendar
+- **Achievements** – 17 tiered badge categories (Bronze → Diamond) for movies,
+  episodes, watch time, streaks, ratings, reviews, genres and more, plus special
+  one-off badges; a pop-up celebrates each new unlock
 - **Stats** – time spent watching per month, year or all time (movies vs TV),
   top genres, highest rated, most watched shows and your rating distribution
 - **Backups** – automatic daily snapshots and backup files, export/import as JSON
@@ -139,6 +142,7 @@ js/theme.js             theme and accent colour
 js/db.js                IndexedDB storage + import/export
 js/backup.js            automatic daily snapshots and backup files
 js/stats.js             watch-time statistics
+js/achievements.js      achievement badges and unlock tracking
 js/api.js               TMDB / TVmaze lookups
 js/media.js             creating and updating movie/show records
 js/components/          rating input, episode graph, diary logging, shared detail UI
