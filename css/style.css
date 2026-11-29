@@ -1761,3 +1761,64 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; color: inher
   .toolbar-actions { width: 100%; }
   .toolbar-actions select { flex: 1; max-width: none; }
 }
+
+/* =========================================================
+   Lighter surfaces: fewer outlines, tighter spacing.
+   Containers are separated by background shade instead of borders;
+   thin dividers between list rows stay.
+   ========================================================= */
+:root { --card-pad: 16px; --chip-bg: var(--bg-elev-2); --seg-bg: var(--bg-elev); --field-bg: var(--bg-elev); --field-bg-inset: var(--bg-elev-2); }
+:root[data-theme="light"] { --chip-bg: #e6e9ef; --seg-bg: #e9ecf1; --field-bg: #ffffff; --field-bg-inset: #f1f3f7; }
+
+.view { padding-top: calc(var(--topbar-h) + var(--safe-top) + 6px); }
+
+.card {
+  padding: var(--card-pad);
+  margin-bottom: 12px;
+  border: 0;
+  box-shadow: none;
+  background: var(--bg-elev);
+}
+:root[data-theme="light"] .card { box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06); }
+.card-title { margin-bottom: 8px; }
+.card-head { margin-bottom: 8px; }
+.section-title { margin: 20px 0 10px; }
+
+.chip, .chip-wrap .chip { border: 0; background: var(--chip-bg); }
+.chip.active { box-shadow: none; }
+.chip.clear-chip { background: transparent; }
+.segmented { border: 0; background: var(--seg-bg); margin-bottom: 10px; }
+.segmented button.active { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
+:root[data-theme="light"] .segmented button.active { background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
+
+.btn { border-color: transparent; }
+.btn-danger { border-color: transparent; background: color-mix(in srgb, var(--danger) 14%, transparent); }
+:root[data-theme="light"] .btn:not(.btn-primary):not(.btn-ghost):not(.btn-danger) { background: var(--chip-bg); }
+
+input[type="text"], input[type="search"], input[type="number"], input[type="date"], input[type="time"],
+input[type="password"], select, textarea { border-color: transparent; background-color: var(--field-bg); }
+.card input[type="text"], .card input[type="password"], .card select, .card textarea,
+.sheet input[type="text"], .sheet input[type="search"], .sheet input[type="date"], .sheet input[type="time"],
+.sheet input[type="number"], .sheet select, .sheet textarea { background-color: var(--field-bg-inset); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+
+.action, .action-slot > * { border: 0; padding: 10px 4px 8px; }
+.action-row { margin: 14px 0 12px; }
+.season, .cw-card, .stat-row > div, .diary-stats > div, .banner, .review-banner { border: 0; box-shadow: none; }
+.season summary { min-height: 52px; }
+.episode { min-height: 52px; }
+.diary-stats, .stat-row { margin-bottom: 12px; gap: 8px; }
+.sheet { border: 0; }
+.tabbar { border-color: var(--border); }
+.hero-genres span, .hero-genres a { border: 0; background: rgba(255, 255, 255, 0.08); }
+:root[data-theme="light"] .hero-genres a { background: rgba(15, 23, 42, 0.06); }
+.credit-eps { border: 0; background: var(--chip-bg); }
+.preview-note { border: 0; background: var(--bg-elev); }
+.ep-summary { margin-top: 14px; padding-top: 12px; }
+.import-counts > div, .cmp, .time-split > div, .rv-to { background: var(--field-bg-inset); }
+
+/* Edge-to-edge strips inside cards follow the card padding */
+.heatmap-scroll, .chart-scroll, .ac-scroll { margin: 0 calc(-1 * var(--card-pad)); padding: 0 var(--card-pad) 4px; }
+.cast-row, .fav-strip { margin: 0 calc(-1 * var(--card-pad)); padding-left: var(--card-pad); padding-right: var(--card-pad); }
+.genre-mine .rec-row { margin: 0 calc(-1 * var(--card-pad)); padding: 0 var(--card-pad) 4px; }
+.ep-still { margin: 0 -18px 14px; }
