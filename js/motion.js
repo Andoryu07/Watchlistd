@@ -59,6 +59,13 @@ document.addEventListener('click', (e) => {
 
 // ---------- Tab indicator ----------
 
+let lastIndex = null;
+
+/**
+ * Slide the highlight behind the active tab. The edge in the direction of
+ * travel leads and the other follows a moment later, so the pill stretches
+ * and settles instead of jumping. Works for the bottom bar and the side rail.
+ */
 export function moveTabIndicator() {
   const bar = document.getElementById('tabbar');
   if (!bar) return;
@@ -68,19 +75,32 @@ export function moveTabIndicator() {
     ind.className = 'tab-indicator';
     bar.prepend(ind);
   }
+  const tabs = [...bar.querySelectorAll('a[data-tab]')];
   const active = bar.querySelector('a.active');
   if (!active) { ind.style.opacity = '0'; return; }
   const vertical = getComputedStyle(bar).flexDirection === 'column';
-  ind.style.opacity = '1';
-  if (vertical) {
-    ind.style.transform = `translateY(${active.offsetTop}px)`;
-    ind.style.height = `${active.offsetHeight}px`;
-    ind.style.width = '';
+  const index = tabs.indexOf(active);
+  const first = lastIndex === null || ind.style.opacity === '0';
+  const forward = lastIndex !== null && index > lastIndex;
+  lastIndex = index;
+
+  const [start, end] = vertical ? ['top', 'bottom'] : ['left', 'right'];
+  const pos = vertical ? active.offsetTop : active.offsetLeft;
+  const size = vertical ? active.offsetHeight : active.offsetWidth;
+  const total = vertical ? bar.clientHeight : bar.clientWidth;
+
+  if (first || reducedMotion()) {
+    ind.style.transition = 'none';
   } else {
-    ind.style.transform = `translateX(${active.offsetLeft}px)`;
-    ind.style.width = `${active.offsetWidth}px`;
-    ind.style.height = '';
+    const lead = '0.32s cubic-bezier(0.3, 0.7, 0.2, 1)';
+    const trail = '0.46s cubic-bezier(0.5, 0, 0.1, 1) 0.04s';
+    ind.style.transition = `${start} ${forward ? trail : lead}, ${end} ${forward ? lead : trail}, opacity 0.2s`;
   }
+  ind.style.opacity = '1';
+  ind.style[start] = `${pos}px`;
+  ind.style[end] = `${total - pos - size}px`;
+  if (vertical) { ind.style.left = ''; ind.style.right = ''; } else { ind.style.top = ''; ind.style.bottom = ''; }
+  if (first) requestAnimationFrame(() => { ind.style.transition = ''; });
 }
 window.addEventListener('resize', moveTabIndicator);
 
