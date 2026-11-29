@@ -1822,3 +1822,20 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .cast-row, .fav-strip { margin: 0 calc(-1 * var(--card-pad)); padding-left: var(--card-pad); padding-right: var(--card-pad); }
 .genre-mine .rec-row { margin: 0 calc(-1 * var(--card-pad)); padding: 0 var(--card-pad) 4px; }
 .ep-still { margin: 0 -18px 14px; }
+
+/* Offer to apply a new rating to diary entries */
+.rating-sync {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  font-size: 0.85rem;
+}
+.rs-icon { display: flex; color: var(--accent-ink); }
+.rs-icon svg { width: 18px; height: 18px; }
+.rs-text { flex: 1 1 200px; color: var(--text); }
+.rs-actions { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -177,4 +177,47 @@ export async function mountDiarySection(root, item, onSaved = () => {}) {
 
   await syncLogBtn();
   await draw();
+  return { refresh: draw };
+}
+
+/**
+ * After changing a title's rating, offer to apply it to diary entries that
+ * still have a different rating. Renders into `slot`; refresh() redraws the
+ * diary card afterwards.
+ */
+export async function offerDiaryRatingSync(slot, item, value, refresh = () => {}) {
+  if (!slot) return;
+  slot.innerHTML = '';
+  if (value === null || value === undefined) return;
+  const entries = await entriesFor(item.id);
+  const differ = entries.filter((e) => e.rating !== value);
+  if (!differ.length) return;
+  const latest = entries[0];
+  const latestDiffers = latest.rating !== value;
+  const fmt = (r) => (r === null ? 'unrated' : `rated ${r.toFixed(1)}`);
+  slot.innerHTML = `
+    <div class="rating-sync">
+      <span class="rs-icon">${icons.calendar}</span>
+      <span class="rs-text">${latestDiffers
+        ? `Your latest diary entry (${formatDate(latest.date)}) is ${fmt(latest.rating)}.`
+        : `${differ.length} older diary ${differ.length === 1 ? 'entry has' : 'entries have'} a different rating.`}
+        Update to <b>${value.toFixed(1)}</b>?</span>
+      <span class="rs-actions">
+        ${latestDiffers ? '<button class="btn btn-sm btn-primary" data-sync="latest">Update latest</button>' : ''}
+        ${differ.length > (latestDiffers ? 1 : 0) ? `<button class="btn btn-sm" data-sync="all">Update all ${differ.length}</button>` : ''}
+        <button class="btn btn-sm btn-ghost" data-sync="no" aria-label="Dismiss">Not now</button>
+      </span>
+    </div>`;
+  slot.querySelectorAll('[data-sync]').forEach((b) => {
+    b.onclick = async () => {
+      const mode = b.dataset.sync;
+      if (mode !== 'no') {
+        const targets = mode === 'latest' ? [latest] : differ;
+        for (const e of targets) await db.put('diary', { ...e, rating: value });
+        toast(`Updated ${targets.length === 1 ? 'diary entry' : `${targets.length} diary entries`} to ${value.toFixed(1)}`);
+        await refresh();
+      }
+      slot.innerHTML = '';
+    };
+  });
 }

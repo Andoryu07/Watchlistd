@@ -380,3 +380,4 @@ img.broken { display: none; }
 @media (hover: hover) and (pointer: fine) {
   .hero-genres a:hover { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
 }
+.rating-sync { animation: slide-down 0.35s var(--ease-out) both; }

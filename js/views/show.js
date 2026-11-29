@@ -9,7 +9,7 @@ import {
 } from '../components/detail.js';
 import { refreshShow, loadTitle } from '../media.js';
 import { renderGraph } from '../components/graph.js';
-import { mountDiarySection } from '../components/log.js';
+import { mountDiarySection, offerDiaryRatingSync } from '../components/log.js';
 import { pop, haptic } from '../motion.js';
 
 const isSeen = (e) => e.watched || e.rating !== null;
@@ -51,6 +51,7 @@ export async function render(root, id) {
           <h2 class="card-title">Your show score</h2>
           <div id="rating"></div>
           <div id="compare"></div>
+          <div id="rating-sync"></div>
           <div class="ep-summary" id="ep-summary"></div>
           <div class="progress" id="ep-progress" hidden><i></i></div>
         </section>
@@ -73,6 +74,7 @@ export async function render(root, id) {
   clampOverview(root);
   bindToggles(root, show, 'shows');
   const flushReview = bindReview(root, show, 'shows');
+  let diaryCard = null;
 
   root.querySelector('#rating').appendChild(createRatingInput({
     value: show.rating,
@@ -88,6 +90,7 @@ export async function render(root, id) {
       syncToggles(root, show);
       updateHeroRing(root, value);
       updatePublic(root, show);
+      offerDiaryRatingSync(root.querySelector('#rating-sync'), show, value, () => diaryCard?.refresh());
     },
   }));
 
@@ -386,7 +389,7 @@ export async function render(root, id) {
   drawSummary();
   drawSeasons();
   drawGraph();
-  await mountDiarySection(root, show, () => render(root, id));
+  diaryCard = await mountDiarySection(root, show, () => render(root, id));
   updatePublic(root, show);
   bindRecs(root, show, library);
   backgroundRefresh(root, show, () => render(root, id));

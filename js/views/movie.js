@@ -2,7 +2,7 @@ import { setTopbar, icons, emptyState, toast } from '../ui.js';
 import { esc } from '../utils.js';
 import * as db from '../db.js';
 import { createRatingInput } from '../components/rating.js';
-import { mountDiarySection } from '../components/log.js';
+import { mountDiarySection, offerDiaryRatingSync } from '../components/log.js';
 import { loadTitle } from '../media.js';
 import {
   heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, syncToggles,
@@ -43,6 +43,7 @@ export async function render(root, id) {
           <h2 class="card-title">Your rating</h2>
           <div id="rating"></div>
           <div id="compare"></div>
+          <div id="rating-sync"></div>
         </section>
         ${reviewCardHTML(movie)}
         ${castHTML(movie)}
@@ -54,6 +55,7 @@ export async function render(root, id) {
   clampOverview(root);
   bindToggles(root, movie, 'movies');
   const flushReview = bindReview(root, movie, 'movies');
+  let diaryCard = null;
 
   root.querySelector('#rating').appendChild(createRatingInput({
     value: movie.rating,
@@ -71,6 +73,7 @@ export async function render(root, id) {
       syncToggles(root, movie);
       updateHeroRing(root, value);
       updatePublic(root, movie);
+      offerDiaryRatingSync(root.querySelector('#rating-sync'), movie, value, () => diaryCard?.refresh());
     },
   }));
 
@@ -78,7 +81,7 @@ export async function render(root, id) {
     if ((await openMoreMenu(movie, 'movies')) === 'saved') render(root, id);
   };
 
-  await mountDiarySection(root, movie, () => render(root, id));
+  diaryCard = await mountDiarySection(root, movie, () => render(root, id));
   updatePublic(root, movie);
   bindRecs(root, movie, library);
   backgroundRefresh(root, movie, () => render(root, id));
