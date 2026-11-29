@@ -147,7 +147,7 @@ img.broken { display: none; }
   background-size: 200% 100%;
   animation: shimmer 1.3s linear infinite;
 }
-.sk-line { height: 12px; margin: 6px 0; border-radius: 6px; width: 70%; }
+.sk-line { height: 12px; margin: 6px 0; border-radius: 0; width: 70%; }
 .sk-line.short { width: 40%; }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
@@ -401,4 +401,17 @@ img.broken { display: none; }
   .ach-badge { transition: transform 0.35s var(--ease-spring); }
   .ach-tier:hover .badge-svg { transform: scale(1.15); }
   .ach-tier .badge-svg { transition: transform 0.25s var(--ease-spring); }
+}
+
+/* Poster style: hover = colour change, not floating */
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover, .btn-primary:hover, .btn-danger:hover { transform: none; box-shadow: none; filter: brightness(1.12); }
+  .action:hover, .action-slot > *:hover { transform: none; box-shadow: none; background: var(--bg-elev-2); }
+  .card:hover { box-shadow: none; }
+  .chip:hover:not(.active) { transform: none; background: var(--bg-elev-3); }
+  .tile:hover .poster { transform: none; box-shadow: none; outline: 3px solid var(--accent); outline-offset: -3px; }
+  .tile:hover .poster img { transform: scale(1.04); }
+  .cw-card:hover, .ach-card:hover { transform: none; box-shadow: none; }
+  .tabbar a:hover:not(.active) { background: var(--bg-elev-2); }
+  .tabbar a:hover svg { transform: none; }
 }

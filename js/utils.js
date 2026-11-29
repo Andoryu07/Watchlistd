@@ -51,12 +51,12 @@ export function average(values) {
 
 /** Rating bands used for colouring scores and the episode graph. */
 export const RATING_BANDS = [
-  { min: 9, label: 'Awesome', color: '#1e8449', text: '#fff' },
-  { min: 8, label: 'Great', color: '#2ecc71', text: '#06210f' },
-  { min: 7, label: 'Good', color: '#f4d03f', text: '#2b2300' },
-  { min: 6, label: 'Regular', color: '#eb984e', text: '#2e1600' },
-  { min: 5, label: 'Bad', color: '#e74c3c', text: '#fff' },
-  { min: 0, label: 'Garbage', color: '#8e44ad', text: '#fff' },
+  { min: 9, label: 'Awesome', color: '#009e47', text: '#fff' },
+  { min: 8, label: 'Great', color: '#2fd35f', text: '#04210d' },
+  { min: 7, label: 'Good', color: '#ffd400', text: '#231c00' },
+  { min: 6, label: 'Regular', color: '#ff8a00', text: '#2a1300' },
+  { min: 5, label: 'Bad', color: '#ff3b30', text: '#fff' },
+  { min: 0, label: 'Garbage', color: '#a634e8', text: '#fff' },
 ];
 
 export function ratingBand(r) {

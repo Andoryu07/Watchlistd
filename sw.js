@@ -2,7 +2,7 @@
 // App files are served stale-while-revalidate (updates show on next launch),
 // posters are cached on first view, API requests always go to the network.
 
-const VERSION = 'v14';
+const VERSION = 'v15';
 const APP_CACHE = `app-${VERSION}`;
 const IMG_CACHE = 'images';
 const IMG_CACHE_LIMIT = 600;
@@ -50,6 +50,11 @@ const APP_FILES = [
   './js/views/stats.js',
   './js/views/watchlist.js',
   './icons/icon.svg',
+  './icons/maskable.svg',
+  './fonts/barlow-condensed-600-latin.woff2',
+  './fonts/barlow-condensed-600-latin-ext.woff2',
+  './fonts/barlow-condensed-800-latin.woff2',
+  './fonts/barlow-condensed-800-latin-ext.woff2',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',

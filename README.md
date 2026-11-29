@@ -147,4 +147,5 @@ js/api.js               TMDB / TVmaze lookups
 js/media.js             creating and updating movie/show records
 js/components/          rating input, episode graph, diary logging, shared detail UI
 js/views/               library, search, movie, show, diary, watchlist, settings
+fonts/                  Barlow Condensed (self-hosted, SIL Open Font License)
 ```
