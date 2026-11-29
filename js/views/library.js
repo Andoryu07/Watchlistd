@@ -4,6 +4,10 @@ import * as db from '../db.js';
 import { scoreHTML, starsHTML } from '../components/rating.js';
 import { mountContinueWatching } from '../components/continue.js';
 import { inLibrary } from '../media.js';
+import {
+  SORTS, sortItems, buildContext, applyAdvanced, activeCount, activeChips, removeChip,
+  emptyAdvanced, openFilterSheet, sortIcon,
+} from '../components/libfilters.js';
 import { qaButtonsHTML, bindQuickActions } from '../components/quick.js';
 import { collectWatches, inPeriod, summarize, formatMinutes } from '../stats.js';
 
@@ -17,13 +21,7 @@ const FILTERS = {
   unrated: { label: 'Not rated', fn: (x) => x.rating === null && inLibrary(x) && !x.watchlist },
 };
 
-const SORTS = {
-  updated: { label: 'Updated', fn: (a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '') },
-  added: { label: 'Added', fn: (a, b) => (b.addedAt || '').localeCompare(a.addedAt || '') },
-  rating: { label: 'Rating', fn: (a, b) => (b.rating ?? -1) - (a.rating ?? -1) },
-  title: { label: 'Title', fn: (a, b) => a.title.localeCompare(b.title) },
-  year: { label: 'Year', fn: (a, b) => (b.year ?? 0) - (a.year ?? 0) },
-};
+// Sort orders and advanced filters live in components/libfilters.js
 
 function loadState() {
   try { return JSON.parse(localStorage.getItem(STATE_KEY)) || {}; } catch { return {}; }
@@ -41,7 +39,7 @@ export function showProgress(show) {
   return { total, watched };
 }
 
-export function posterCard(item) {
+export function posterCard(item, hint = '') {
   let sub = item.year ? String(item.year) : '';
   let progress = '';
   if (item.type === 'show') {
@@ -60,16 +58,24 @@ export function posterCard(item) {
       </div>
       <div class="tile-title">${esc(item.title)}</div>
       <div class="tile-sub">${esc(sub)}</div>
+      ${hint ? `<div class="tile-hint">${esc(hint)}</div>` : ''}
     </a>`;
 }
 
 export async function render(root) {
   setTopbar({ title: 'Library' });
-  const state = { type: 'movie', filter: 'all', sort: 'updated', q: '', ...loadState() };
+  const state = { type: 'movie', filter: 'all', sort: 'updated', dir: null, q: '', adv: {}, ...loadState() };
+  if (!SORTS[state.sort]) state.sort = 'updated';
+  const advFor = (t) => {
+    state.adv[t] = { ...emptyAdvanced(), ...(state.adv[t] || {}) };
+    return state.adv[t];
+  };
   const save = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...state, q: '' })); } catch { /* ignore */ } };
 
   const shownInLibrary = FILTERS.all.fn;
-  const [allMovies, allShows, diary] = await Promise.all([db.getAll('movies'), db.getAll('shows'), db.getAll('diary')]);
+  const [allMovies, allShows, diaryAll] = await Promise.all([db.getAll('movies'), db.getAll('shows'), db.getAll('diary')]);
+  let diary = diaryAll;
+  let ctx = buildContext([...allMovies, ...allShows], diary);
   const [movies, shows] = [allMovies, allShows].map((list) => list.filter((x) => shownInLibrary(x) || x.favorite));
 
   root.innerHTML = `
@@ -83,12 +89,15 @@ export async function render(root) {
     <div class="chips" id="lib-filter">
       ${Object.entries(FILTERS).map(([k, f]) => `<button class="chip" data-filter="${k}">${f.label}</button>`).join('')}
     </div>
-    <div class="toolbar">
+    <div class="toolbar lib-toolbar">
       <div class="search-box">${icons.search}<input id="lib-q" type="search" placeholder="Filter by title…" autocomplete="off"></div>
-      <select id="lib-sort" aria-label="Sort">
-        ${Object.entries(SORTS).map(([k, s]) => `<option value="${k}">${s.label}</option>`).join('')}
-      </select>
+      <div class="toolbar-actions">
+        <button class="btn btn-sm filter-btn" id="lib-filters"><svg viewBox="0 0 24 24"><path d="M3 5h18M6 12h12M10 19h4"/></svg>Filters<span class="filter-count" id="lib-fcount"></span></button>
+        <select id="lib-sort" aria-label="Sort by"></select>
+        <button class="icon-btn dir-btn" id="lib-dir" aria-label="Reverse order"></button>
+      </div>
     </div>
+    <div class="active-filters" id="lib-active"></div>
     <div id="lib-grid"></div>
     </div>
     ${asideHTML(allMovies, allShows, diary)}
@@ -98,18 +107,54 @@ export async function render(root) {
 
   const grid = root.querySelector('#lib-grid');
   const sortSel = root.querySelector('#lib-sort');
-  sortSel.value = state.sort;
+  const dirBtn = root.querySelector('#lib-dir');
+
+  /** Small line under each poster showing the value you're sorting by. */
+  const hintFor = (x) => {
+    switch (state.sort) {
+      case 'watched': { const d = ctx.lastWatched(x); return d ? formatDate(d, { day: 'numeric', month: 'short', year: 'numeric' }) : ''; }
+      case 'public': return x.publicRating ? `Public ${x.publicRating.value.toFixed(1)}` : '';
+      case 'diff': { const v = SORTS.diff.key(x); return v === null ? '' : `${v > 0 ? '+' : ''}${v.toFixed(1)} vs. public`; }
+      case 'runtime': return x.type === 'movie' && x.runtime ? formatMinutes(x.runtime) : '';
+      case 'times': return ctx.times(x) ? `Watched ${ctx.times(x)}×` : '';
+      case 'progress': { const p = ctx.progress(x); return p.total ? `${Math.round((p.seen / p.total) * 100)}% watched` : ''; }
+      default: return '';
+    }
+  };
+
+  function syncControls() {
+    sortSel.innerHTML = Object.entries(SORTS)
+      .filter(([, s]) => !s.only || s.only === state.type)
+      .map(([k, s]) => `<option value="${k}">${s.label}</option>`).join('');
+    if (SORTS[state.sort].only && SORTS[state.sort].only !== state.type) state.sort = 'updated';
+    sortSel.value = state.sort;
+    const dir = state.dir || SORTS[state.sort].dir;
+    dirBtn.innerHTML = sortIcon(dir);
+    dirBtn.title = dir === 'asc' ? 'Ascending — tap to reverse' : 'Descending — tap to reverse';
+    const adv = advFor(state.type);
+    const n = activeCount(adv);
+    root.querySelector('#lib-fcount').textContent = n ? String(n) : '';
+    root.querySelector('#lib-filters').classList.toggle('on', n > 0);
+    const chips = activeChips(adv);
+    root.querySelector('#lib-active').innerHTML = chips.length
+      ? `${chips.map((c, i) => `<button class="chip active removable" data-chip="${i}">${esc(c.label)}<span aria-hidden="true">×</span></button>`).join('')}
+         <button class="chip clear-chip" data-clear>Clear all</button>`
+      : '';
+  }
 
   function draw() {
     root.querySelectorAll('#lib-type button').forEach((b) => b.classList.toggle('active', b.dataset.type === state.type));
     root.querySelectorAll('#lib-filter .chip').forEach((b) => b.classList.toggle('active', b.dataset.filter === state.filter));
+    syncControls();
 
     const source = state.type === 'movie' ? movies : shows;
     const q = state.q.toLowerCase();
-    const list = source
-      .filter(FILTERS[state.filter].fn)
-      .filter((x) => !q || x.title.toLowerCase().includes(q))
-      .sort(SORTS[state.sort].fn);
+    const filtered = applyAdvanced(
+      source.filter(FILTERS[state.filter].fn).filter((x) => !q || x.title.toLowerCase().includes(q)),
+      advFor(state.type),
+      ctx,
+    );
+    const list = sortItems(filtered, state.sort, state.dir, ctx);
 
     if (!source.length) {
       grid.innerHTML = emptyState({
@@ -123,13 +168,48 @@ export async function render(root) {
     grid.innerHTML = list.length
       ? `<p class="faint small list-count">${list.length} ${list.length === 1 ? 'title' : 'titles'}</p><div class="grid"></div>`
       : emptyState({ icon: icons.search, title: 'Nothing here', text: 'No titles match this filter.' });
-    if (list.length) renderInChunks(grid.querySelector('.grid'), list, posterCard, { size: 60 });
+    if (list.length) renderInChunks(grid.querySelector('.grid'), list, (x) => posterCard(x, hintFor(x)), { size: 60 });
   }
 
   bindQuickActions(grid, (tile) => {
     const item = [...movies, ...shows].find((x) => x.id === tile.dataset.id);
     return item ? { result: item, own: item } : null;
-  }, () => draw());
+  }, async () => {
+    diary = await db.getAll('diary');
+    ctx = buildContext([...allMovies, ...allShows], diary);
+    draw();
+  });
+
+  root.querySelector('#lib-filters').addEventListener('click', async () => {
+    const res = await openFilterSheet({
+      adv: advFor(state.type),
+      type: state.type,
+      items: state.type === 'movie' ? movies : shows,
+      ctx,
+      baseFilter: FILTERS[state.filter].fn,
+    });
+    if (!res) return;
+    state.adv[state.type] = res;
+    save();
+    draw();
+  });
+  root.querySelector('#lib-active').addEventListener('click', (e) => {
+    const adv = advFor(state.type);
+    if (e.target.closest('[data-clear]')) {
+      state.adv[state.type] = emptyAdvanced();
+    } else {
+      const b = e.target.closest('[data-chip]');
+      if (!b) return;
+      removeChip(adv, activeChips(adv)[Number(b.dataset.chip)]);
+    }
+    save();
+    draw();
+  });
+  dirBtn.addEventListener('click', () => {
+    state.dir = (state.dir || SORTS[state.sort].dir) === 'asc' ? 'desc' : 'asc';
+    save();
+    draw();
+  });
 
   root.querySelector('#lib-type').addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -145,7 +225,7 @@ export async function render(root) {
     save();
     draw();
   });
-  sortSel.addEventListener('change', () => { state.sort = sortSel.value; save(); draw(); });
+  sortSel.addEventListener('change', () => { state.sort = sortSel.value; state.dir = null; save(); draw(); });
   root.querySelector('#lib-q').addEventListener('input', (e) => { state.q = e.target.value.trim(); draw(); });
 
   draw();

@@ -1731,3 +1731,33 @@ button.tile { width: 100%; padding: 0; border: 0; background: none; color: inher
   .review-list li { grid-template-columns: 1fr 1.2fr auto; align-items: center; }
 }
 .wl-preview { max-height: 40vh; overflow-y: auto; margin: 0 0 16px; padding: 0 0 0 18px; font-size: 0.9rem; line-height: 1.7; }
+
+/* ---------- Library filters & sorting ---------- */
+.lib-toolbar { flex-wrap: wrap; }
+.lib-toolbar .search-box { flex: 1 1 220px; }
+.toolbar-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; margin-left: auto; }
+.toolbar-actions select { width: auto; min-height: 40px; padding-top: 8px; padding-bottom: 8px; }
+.filter-btn { min-height: 40px; gap: 6px; }
+.filter-btn svg { width: 16px; height: 16px; }
+.filter-btn.on { background: var(--accent-soft); color: var(--accent-ink); }
+.filter-count:not(:empty) { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-contrast); font-size: 0.7rem; font-weight: 800; line-height: 18px; text-align: center; }
+.dir-btn { width: 40px; height: 40px; background: var(--bg-elev); }
+.dir-btn svg { width: 18px; height: 18px; }
+.active-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
+.active-filters:empty { display: none; }
+.chip.removable { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px 0 12px; font-size: 0.8rem; }
+.chip.removable span { font-size: 1rem; line-height: 1; opacity: 0.8; }
+.chip.clear-chip { min-height: 30px; font-size: 0.8rem; background: transparent; }
+.tile-hint { margin-top: 1px; color: var(--accent-ink); font-size: 0.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.filter-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.filter-group { margin: 14px 0 0; }
+.filter-group .label { display: block; margin-bottom: 8px; }
+.chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-wrap .chip { min-height: 32px; padding: 0 12px; font-size: 0.82rem; }
+.filter-apply { position: sticky; bottom: 0; margin-top: 20px; box-shadow: 0 -10px 20px var(--bg-elev); }
+@media (max-width: 599px) {
+  .lib-toolbar .search-box { flex-basis: 100%; }
+  .toolbar-actions { width: 100%; }
+  .toolbar-actions select { flex: 1; max-width: none; }
+}

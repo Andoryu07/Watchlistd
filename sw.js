@@ -30,6 +30,7 @@ const APP_FILES = [
   './js/components/continue.js',
   './js/components/detail.js',
   './js/components/graph.js',
+  './js/components/libfilters.js',
   './js/components/log.js',
   './js/components/quick.js',
   './js/components/rating.js',
