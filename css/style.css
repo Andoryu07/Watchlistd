@@ -2049,3 +2049,33 @@ body.overlay-top.scrolled-far .topbar { background: var(--bg); border-bottom: 2p
 .graph-legend, .chart-legend { font-size: 0.82rem; text-transform: uppercase; }
 .tile-title { font-weight: 700; }
 :root[data-theme="light"] { --chip-bg: #e7e3da; --seg-bg: #e9e5dc; --field-bg: #ffffff; --field-bg-inset: #f3f0e9; --badge-locked: #ddd8cd; --badge-locked-deep: #c8c2b5; }
+
+/* Rating slider: thin bar handle (the whole row stays draggable) */
+.rating-input { --thumb: 34px; --thumb-w: 8px; }
+.rating-slider input[type="range"]::-webkit-slider-runnable-track { height: 8px; }
+.rating-slider input[type="range"]::-webkit-slider-thumb {
+  width: var(--thumb-w);
+  height: 28px;
+  margin-top: -10px;
+  border: 0;
+  background: var(--text);
+  box-shadow: 0 0 0 2px var(--band);
+}
+.rating-slider input[type="range"]::-moz-range-thumb {
+  width: var(--thumb-w);
+  height: 28px;
+  border: 0;
+  background: var(--text);
+  box-shadow: 0 0 0 2px var(--band);
+}
+.rating-slider input[type="range"]:active::-webkit-slider-thumb { transform: scaleY(1.12); box-shadow: 0 0 0 3px var(--band); }
+.rating-slider input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--accent); }
+.rating-input.unrated input[type="range"]::-webkit-slider-thumb { background: var(--text-faint); box-shadow: none; }
+.rating-input.unrated input[type="range"]::-moz-range-thumb { background: var(--text-faint); box-shadow: none; }
+.rating-ticks button { left: calc(var(--thumb-w) / 2 + (100% - var(--thumb-w)) * var(--i) / 9); }
+
+/* Episode grid: heavier, larger numbers */
+.heatmap td { font-family: var(--font-display); font-size: 1rem; font-weight: 800; letter-spacing: 0.02em; }
+.heatmap th { font-family: var(--font-display); font-size: 0.85rem; font-weight: 800; letter-spacing: 0.04em; }
+.line-chart .axis { font-family: var(--font-display); font-size: 11px; font-weight: 800; }
+.line-chart .season-label { font-size: 13px; }

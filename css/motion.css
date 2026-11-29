@@ -415,3 +415,6 @@ img.broken { display: none; }
   .tabbar a:hover:not(.active) { background: var(--bg-elev-2); }
   .tabbar a:hover svg { transform: none; }
 }
+@media (hover: hover) and (pointer: fine) {
+  .rating-slider input[type="range"]:hover::-webkit-slider-thumb { transform: scaleY(1.08); box-shadow: 0 0 0 3px var(--band); }
+}
