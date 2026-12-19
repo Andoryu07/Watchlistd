@@ -4,6 +4,7 @@ import { esc, debounce, formatRating, placeholderPosterHTML } from '../utils.js'
 import { icons, openSheet, confirmSheet, toast } from '../ui.js';
 import { scoreRingHTML } from './rating.js';
 import { refreshIfStale, hasPreview, loadTitle, titleHref } from '../media.js';
+import { imdbUrl } from '../imdb.js';
 import { pop, haptic } from '../motion.js';
 import { qaButtonsHTML, statusBadgeHTML, bindQuickActions, refreshTile } from './quick.js';
 import * as db from '../db.js';
@@ -22,6 +23,7 @@ export function heroHTML(item, metaLine) {
           <h1 class="hero-title">${esc(item.title)}</h1>
           ${item.originalTitle ? `<div class="faint small">${esc(item.originalTitle)}</div>` : ''}
           <div class="hero-meta">${metaLine}</div>
+          <div id="imdb-slot">${imdbChipHTML(item)}</div>
           ${item.tagline ? `<div class="hero-tagline">${esc(item.tagline)}</div>` : ''}
         </div>
         <div class="hero-rings">
@@ -36,6 +38,22 @@ export function heroHTML(item, metaLine) {
 function publicRingHTML(item) {
   const pr = item.publicRating;
   return scoreRingHTML(pr ? pr.value : null, pr ? pr.source : 'Public', `${pr ? pr.source : 'Public'} rating`);
+}
+
+/** Yellow IMDb badge linking to the title on imdb.com. */
+export function imdbChipHTML(item) {
+  const r = item.imdbRating;
+  if (!item.imdbId || !r) return '';
+  const short = r.votes >= 1e6 ? `${(r.votes / 1e6).toFixed(1).replace(/\.0$/, '')}M` : r.votes >= 1e3 ? `${Math.round(r.votes / 1e3)}k` : String(r.votes);
+  return `<a class="imdb-chip" href="${imdbUrl(item.imdbId)}" target="_blank" rel="noopener" title="IMDb rating · ${formatVotes(r.votes)}">`
+    + `<b>IMDb</b><span>${formatRating(r.value)}</span><small>${short}</small></a>`;
+}
+
+/** TMDB / TVmaze and IMDb comparison lines under the rating input. */
+export function publicCompareHTML(item) {
+  const pr = item.publicRating;
+  return (pr ? compareHTML(pr.value, item.rating, pr.source, pr.votes) : '')
+    + (item.imdbRating ? compareHTML(item.imdbRating.value, item.rating, 'IMDb', item.imdbRating.votes) : '');
 }
 
 export function formatVotes(n) {
@@ -69,10 +87,9 @@ export function updatePublic(root, item) {
     ring.innerHTML = publicRingHTML(item);
   }
   const cmp = root.querySelector('#compare');
-  if (cmp) {
-    const pr = item.publicRating;
-    cmp.innerHTML = pr ? compareHTML(pr.value, item.rating, pr.source, pr.votes) : '';
-  }
+  if (cmp) cmp.innerHTML = publicCompareHTML(item);
+  const slot = root.querySelector('#imdb-slot');
+  if (slot) slot.innerHTML = imdbChipHTML(item);
 }
 
 /**
@@ -354,6 +371,7 @@ export function factsHTML(item) {
   if (item.publicRating) {
     add(`${item.publicRating.source} rating`, `${formatRating(item.publicRating.value)} / 10${item.publicRating.votes ? ` · ${formatVotes(item.publicRating.votes)}` : ''}`);
   }
+  if (item.imdbRating) add('IMDb rating', `${formatRating(item.imdbRating.value)} / 10 · ${formatVotes(item.imdbRating.votes)}`);
   if (!rows.length) return '';
   return `
     <section class="card facts-card">

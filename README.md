@@ -61,6 +61,20 @@ Movie/show details are looked up online only when you search and add a title:
 GitHub only hosts the app's code. Your library never leaves the device, so a
 GitHub outage can't affect it, and the installed app keeps working offline.
 
+### IMDb ratings
+
+Title pages show the IMDb rating (linking to the title on imdb.com) next to
+the TMDB score, and the library can be sorted by it. IMDb has no API a
+browser can use, so `.github/workflows/imdb-ratings.yml` downloads IMDb's
+official [ratings dataset](https://developer.imdb.com/non-commercial-datasets/)
+once a day and splits it into 1000 small files on the `imdb-ratings` branch
+(`scripts/imdb-shards.mjs`). The app looks a title up by its IMDb id (from
+TMDB or TVmaze), downloading only the ~12 KB file that id falls into, and
+stores the rating with the title so it also works offline. Ratings in the
+library are refreshed weekly.
+
+Information courtesy of IMDb (https://www.imdb.com). Used with permission.
+
 ### Offline mode
 
 Settings → Offline mode downloads a catalog of TMDB's best-known titles
@@ -220,7 +234,7 @@ manifest.webmanifest    PWA manifest
 sw.js                   service worker (offline cache)
 android/                Android project (Capacitor)
 capacitor.config.json   Android app id, name and settings
-scripts/                build-web.mjs (copy into www/), make-icons.mjs
+scripts/                build-web.mjs (copy into www/), make-icons.mjs, imdb-shards.mjs
 assets/                 icon and splash sources for the Android app
 css/style.css           base styles and themes
 css/motion.css          transitions and animations
@@ -237,6 +251,7 @@ js/stats.js             watch-time statistics
 js/achievements.js      achievement badges and unlock tracking
 js/api.js               TMDB / TVmaze lookups
 js/catalog.js           offline catalog: download, search index, weekly top-up
+js/imdb.js              IMDb rating lookups and the daily library sync
 js/media.js             creating and updating movie/show records
 js/components/          rating input, episode graph, diary logging, shared detail UI
 js/views/               library, search, movie, show, diary, watchlist, settings

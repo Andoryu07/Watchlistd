@@ -186,3 +186,44 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
   .rail-brand img { border-radius: 14px; }
   .tabbar a.tab-add::before, .tabbar a.tab-add::after { background: var(--card); }
 }
+
+/* ---------- IMDb rating chip ---------- */
+#imdb-slot:empty { display: none; }
+.imdb-chip {
+  display: inline-flex;
+  align-items: stretch;
+  margin-top: 10px;
+  border: var(--bw) solid var(--hard);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 3px 3px 0 var(--shadow);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  transform: rotate(-2deg);
+  transition: transform 0.2s var(--ease-spring, ease-out), box-shadow 0.2s;
+}
+.imdb-chip b {
+  display: flex;
+  align-items: center;
+  padding: 3px 7px;
+  background: #f5c518;
+  color: #141210;
+  font-weight: 900;
+  font-size: 0.82rem;
+  letter-spacing: -0.02em;
+  border-right: var(--bw) solid var(--hard);
+}
+.imdb-chip span { display: flex; align-items: center; padding: 0 6px 0 8px; font-weight: 800; font-size: 1rem; }
+.imdb-chip small {
+  display: flex;
+  align-items: center;
+  padding-right: 8px;
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+.imdb-chip:hover { transform: rotate(0deg) translate(-1px, -1px); box-shadow: 4px 4px 0 var(--shadow); }
+.imdb-chip:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--shadow); }

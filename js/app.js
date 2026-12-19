@@ -152,6 +152,7 @@ function onConnectivity() {
   // Titles added offline get their full details; the catalog gets new releases.
   syncPending().then((n) => { if (n) toast(`Updated ${n} title${n === 1 ? '' : 's'} added offline`); }).catch(() => {});
   refreshCatalog().catch(() => {});
+  import('./imdb.js').then((m) => m.syncImdb()).catch(() => {});
 }
 window.addEventListener('online', () => setTimeout(onConnectivity, 1500));
 window.addEventListener('offline', onConnectivity);

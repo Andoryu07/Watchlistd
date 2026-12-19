@@ -4,6 +4,7 @@ import * as db from './db.js';
 import { uid } from './utils.js';
 import { getMovieDetails, getShowDetails, MissingKeyError } from './api.js';
 import * as catalog from './catalog.js';
+import { withImdb } from './imdb.js';
 
 /**
  * Full details from the database, or, when that can't be reached, the offline
@@ -11,7 +12,7 @@ import * as catalog from './catalog.js';
  */
 async function fetchDetails(type, sourceId) {
   try {
-    return type === 'movie' ? await getMovieDetails(sourceId) : await getShowDetails(sourceId);
+    return await withImdb(type === 'movie' ? await getMovieDetails(sourceId) : await getShowDetails(sourceId));
   } catch (err) {
     if (err.offline || !navigator.onLine) {
       const offline = await catalog.details(type, sourceId);
@@ -126,7 +127,7 @@ function applyMeta(item, meta) {
 }
 
 export async function refreshShow(show) {
-  const details = await getShowDetails(show.sourceId);
+  const details = await withImdb(await getShowDetails(show.sourceId));
   const { seasons, ...meta } = details;
   applyMeta(show, meta);
   delete show.pendingSync;
@@ -137,7 +138,7 @@ export async function refreshShow(show) {
 
 /** Re-download details (public rating, runtime, ...) for a stored movie. */
 export async function refreshMovie(movie) {
-  applyMeta(movie, await getMovieDetails(movie.sourceId));
+  applyMeta(movie, await withImdb(await getMovieDetails(movie.sourceId)));
   delete movie.pendingSync;
   await db.putRaw('movies', movie);
 }
@@ -148,6 +149,7 @@ const STALE_MS = 3 * 24 * 60 * 60 * 1000;
 export function isStale(item) {
   if (!item.sourceId) return false;
   if (item.pendingSync) return true; // added offline from the catalog
+  if (item.imdbId === undefined && !item.manual) return true; // saved before IMDb ratings
   if (item.cast === undefined) return true; // added before cast & recommendations existed
   if (item.cast?.length && item.cast[0].pid === undefined) return true; // cast saved before person links
   return !item.detailsFetchedAt || Date.now() - new Date(item.detailsFetchedAt).getTime() > STALE_MS;

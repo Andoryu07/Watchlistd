@@ -151,6 +151,7 @@ export async function getMovieDetails(sourceId) {
   const directors = directorList.map((c) => c.name);
   return {
     sourceId,
+    imdbId: m.imdb_id || null,
     title: m.title,
     originalTitle: m.original_title !== m.title ? m.original_title : '',
     year: yearOf(m.release_date),
@@ -186,7 +187,7 @@ export async function getShowDetails(sourceId) {
 }
 
 async function tmdbShow(id, sourceId) {
-  const s = await tmdb(`/tv/${id}`, { append_to_response: 'aggregate_credits,videos,recommendations' });
+  const s = await tmdb(`/tv/${id}`, { append_to_response: 'aggregate_credits,videos,recommendations,external_ids' });
   const numbers = (s.seasons || []).map((x) => x.season_number).filter((n) => n > 0);
   const seasons = [];
   // TMDB allows appending up to 20 sub-requests per call.
@@ -213,6 +214,7 @@ async function tmdbShow(id, sourceId) {
   }
   return {
     sourceId,
+    imdbId: s.external_ids?.imdb_id || null,
     title: s.name,
     year: yearOf(s.first_air_date),
     endYear: s.status === 'Ended' || s.status === 'Canceled' ? yearOf(s.last_air_date) : null,
@@ -260,6 +262,7 @@ async function tvmazeShow(id, sourceId) {
     .map(([number, episodes]) => ({ number, episodes: episodes.sort((a, b) => a.number - b.number) }));
   return {
     sourceId,
+    imdbId: s.externals?.imdb || null,
     title: s.name,
     year: yearOf(s.premiered),
     endYear: s.status === 'Ended' ? yearOf(s.ended) : null,
@@ -285,6 +288,13 @@ async function tvmazeShow(id, sourceId) {
     detailsFetchedAt: new Date().toISOString(),
     seasons,
   };
+}
+
+/** Just the IMDb id of a title ("tt0816692"), or null. Cheap: used to fill in older library items. */
+export async function getImdbId(type, sourceId) {
+  const [src, id] = sourceId.split(':');
+  if (src === 'tvmaze') return (await getJSON(`${TVMAZE_API}/shows/${id}`)).externals?.imdb || null;
+  return (await tmdb(`/${type === 'movie' ? 'movie' : 'tv'}/${id}/external_ids`)).imdb_id || null;
 }
 
 // ---------- Trending ----------

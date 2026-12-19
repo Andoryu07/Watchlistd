@@ -175,7 +175,9 @@ export async function render(root) {
     </section>
 
     </div>
-    <p class="faint small center app-footer">Watchlistd · all data stays on this device</p>`;
+    <p class="faint small center app-footer">Watchlistd · all data stays on this device<br>
+      Movie and show data from TMDB and TVmaze. IMDb ratings: information courtesy of
+      <a class="link" href="https://www.imdb.com" target="_blank" rel="noopener">IMDb</a>, used with permission.</p>`;
 
   countUp(root);
   bindOfflineCard(root);

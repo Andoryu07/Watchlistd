@@ -114,6 +114,7 @@ export async function render(root) {
     switch (state.sort) {
       case 'watched': { const d = ctx.lastWatched(x); return d ? formatDate(d, { day: 'numeric', month: 'short', year: 'numeric' }) : ''; }
       case 'public': return x.publicRating ? `Public ${x.publicRating.value.toFixed(1)}` : '';
+      case 'imdb': return x.imdbRating ? `IMDb ${x.imdbRating.value.toFixed(1)}` : '';
       case 'diff': { const v = SORTS.diff.key(x); return v === null ? '' : `${v > 0 ? '+' : ''}${v.toFixed(1)} vs. public`; }
       case 'runtime': return x.type === 'movie' && x.runtime ? formatMinutes(x.runtime) : '';
       case 'times': return ctx.times(x) ? `Watched ${ctx.times(x)}×` : '';

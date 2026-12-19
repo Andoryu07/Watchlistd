@@ -52,6 +52,7 @@ export const SORTS = {
   watched: { label: 'Last watched', dir: 'desc', key: (x, c) => c.lastWatched(x) },
   rating: { label: 'Your rating', dir: 'desc', key: (x) => x.rating },
   public: { label: 'Public rating', dir: 'desc', key: (x) => x.publicRating?.value ?? null },
+  imdb: { label: 'IMDb rating', dir: 'desc', key: (x) => x.imdbRating?.value ?? null },
   diff: { label: 'You vs. public', dir: 'desc', key: (x) => (x.rating !== null && x.publicRating ? Math.round((x.rating - x.publicRating.value) * 10) / 10 : null) },
   title: { label: 'Title', dir: 'asc', key: (x) => x.title.toLowerCase() },
   year: { label: 'Release year', dir: 'desc', key: (x) => x.year ?? null },
