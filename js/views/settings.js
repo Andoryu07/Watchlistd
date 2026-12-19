@@ -113,7 +113,7 @@ export async function render(root) {
         </select>
         <span class="faint small">
           ${isNative
-            ? 'Once every 24 hours the app saves a file to Documents/Movies & TV on your phone (the newest two weeks are kept), or shows a reminder you can tap to share it to Files, Google Drive or anywhere else.'
+            ? 'Once every 24 hours the app saves a file to Documents/Watchlistd on your phone (the newest two weeks are kept), or shows a reminder you can tap to share it to Files, Google Drive or anywhere else.'
             : 'Once every 24 hours the app saves a file to your Downloads (where the browser allows it), or shows a reminder you can tap to save it to Files / iCloud Drive / Google Drive. On iPhone, pick “Remind me” — Safari doesn\'t allow silent downloads.'}
         </span>
       </div>
@@ -175,7 +175,7 @@ export async function render(root) {
     </section>
 
     </div>
-    <p class="faint small center app-footer">Movies & TV · all data stays on this device</p>`;
+    <p class="faint small center app-footer">Watchlistd · all data stays on this device</p>`;
 
   countUp(root);
   bindOfflineCard(root);
@@ -300,7 +300,7 @@ export async function render(root) {
       data = JSON.parse(await file.text());
       if (data.app !== 'movies-tv') throw new Error();
     } catch {
-      toast('That file is not a Movies & TV backup');
+      toast('That file is not a Watchlistd backup');
       return;
     }
     const mode = await openSheet((sheet, close) => {

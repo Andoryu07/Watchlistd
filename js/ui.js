@@ -26,12 +26,12 @@ export const icons = {
 };
 
 /** Configure the sticky top bar for the current view. */
-export function setTopbar({ title = 'Movies & TV', back = false, actions = '', overlay = false } = {}) {
+export function setTopbar({ title = 'Watchlistd', back = false, actions = '', overlay = false } = {}) {
   document.body.classList.toggle('overlay-top', overlay);
   document.getElementById('topbar-title').textContent = title;
   document.getElementById('back-btn').hidden = !back;
   document.getElementById('topbar-actions').innerHTML = actions;
-  document.title = title === 'Movies & TV' ? title : `${title} · Movies & TV`;
+  document.title = title === 'Watchlistd' ? title : `${title} · Watchlistd`;
 }
 
 let toastTimer;

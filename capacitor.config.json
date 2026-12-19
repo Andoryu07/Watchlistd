@@ -1,6 +1,6 @@
 {
   "appId": "io.github.andoryu07.moviestv",
-  "appName": "Movies & TV",
+  "appName": "Watchlistd",
   "webDir": "www",
   "android": {
     "backgroundColor": "#13120F"

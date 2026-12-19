@@ -1,8 +1,8 @@
 {
-  "name": "movies-tv",
+  "name": "watchlistd",
   "private": true,
   "version": "1.0.0",
-  "description": "Movies & TV - a personal, offline-first movie and TV show tracker",
+  "description": "Watchlistd - a personal, offline-first movie and TV show tracker",
   "type": "module",
   "scripts": {
     "build": "node scripts/build-web.mjs",

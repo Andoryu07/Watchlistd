@@ -20,7 +20,7 @@ const SNOOZE_KEY = 'backupSnoozedUntil';
 
 export const FILE_MODES = {
   remind: 'Remind me daily (one tap to save)',
-  download: isNative ? 'Save to Documents/Movies & TV every day' : 'Download automatically every day',
+  download: isNative ? 'Save to Documents/Watchlistd every day' : 'Download automatically every day',
   off: 'Off',
 };
 
@@ -97,7 +97,7 @@ export const deleteSnapshot = (id) => db.del('backups', id);
 // ---------- Files ----------
 
 export function backupFileName(date = todayISO()) {
-  return `movies-tv-backup-${date}.json`;
+  return `watchlistd-backup-${date}.json`;
 }
 
 /**
@@ -108,8 +108,8 @@ export function backupFileName(date = todayISO()) {
 export async function saveFile(data, name = backupFileName(), { interactive = true } = {}) {
   const json = JSON.stringify(data, null, 1);
   if (isNative) {
-    // Android app: share sheet when tapped, Documents/Movies & TV for the silent daily file.
-    if (interactive) await shareFile(name, json, 'Movies & TV backup');
+    // Android app: share sheet when tapped, Documents/Watchlistd for the silent daily file.
+    if (interactive) await shareFile(name, json, 'Watchlistd backup');
     else await saveToDocuments(name, json);
     return;
   }

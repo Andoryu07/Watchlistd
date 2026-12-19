@@ -101,7 +101,7 @@ export async function exportAll() {
  * merged and the most recently updated copy of each record wins.
  */
 export async function importAll(data, { replace = false } = {}) {
-  if (!data || data.app !== 'movies-tv') throw new Error('This is not a Movies & TV backup file.');
+  if (!data || data.app !== 'movies-tv') throw new Error('This is not a Watchlistd backup file.');
   const counts = {};
   for (const store of STORES) {
     const incoming = Array.isArray(data[store]) ? data[store] : [];

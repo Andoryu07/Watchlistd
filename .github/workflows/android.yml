@@ -61,7 +61,7 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/moviestv.keystore"
             echo "MOVIESTV_KEYSTORE_FILE=$RUNNER_TEMP/moviestv.keystore" >> "$GITHUB_ENV"
-            echo "Signing with the Movies & TV key from repository secrets."
+            echo "Signing with the Watchlistd key from repository secrets."
           else
             echo "::warning::MOVIESTV_KEYSTORE_BASE64 secret not set - APK is signed with a throwaway debug key, so it cannot update a previously installed copy."
           fi
@@ -83,22 +83,22 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
           mkdir -p ../out
-          cp app/build/outputs/apk/release/app-release.apk ../out/Movies-TV.apk
+          cp app/build/outputs/apk/release/app-release.apk ../out/Watchlistd.apk
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Movies-TV-${{ steps.version.outputs.name }}
-          path: out/Movies-TV.apk
+          name: Watchlistd-${{ steps.version.outputs.name }}
+          path: out/Watchlistd.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.version.outputs.name }}
-          name: Movies & TV ${{ steps.version.outputs.name }}
+          name: Watchlistd ${{ steps.version.outputs.name }}
           make_latest: true
-          files: out/Movies-TV.apk
+          files: out/Watchlistd.apk
           body: |
-            Download **Movies-TV.apk** below and open it on your Android phone to install.
+            Download **Watchlistd.apk** below and open it on your Android phone to install.
             If the phone asks, allow installing apps from your browser or file manager.
 
             The app keeps its own library, separate from the browser version: move your data

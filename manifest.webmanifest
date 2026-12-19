@@ -1,6 +1,6 @@
 {
-  "name": "Movies & TV",
-  "short_name": "Movies & TV",
+  "name": "Watchlistd",
+  "short_name": "Watchlistd",
   "description": "Personal movie and TV show tracker",
   "start_url": "./#/library",
   "scope": "./",

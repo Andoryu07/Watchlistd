@@ -55,11 +55,11 @@ export async function shareFile(name, text, title = name) {
   }
 }
 
-const BACKUP_DIR = 'Movies & TV';
+const BACKUP_DIR = 'Watchlistd';
 const KEEP_FILES = 14;
 
 /**
- * Silent daily backup: write the file to Documents/Movies & TV on the phone
+ * Silent daily backup: write the file to Documents/Watchlistd on the phone
  * and keep the newest two weeks of them. Throws if storage isn't writable
  * (the caller then falls back to a reminder).
  */
@@ -70,7 +70,7 @@ export async function saveToDocuments(name, text) {
   try {
     const { files } = await call('Filesystem', 'readdir', { path: BACKUP_DIR, directory: 'DOCUMENTS' });
     const backups = files.map((f) => (typeof f === 'string' ? f : f.name))
-      .filter((n) => /^movies-tv-backup-.*\.json$/.test(n)).sort().reverse();
+      .filter((n) => /^(watchlistd|movies-tv)-backup-.*\.json$/.test(n)).sort().reverse();
     for (const old of backups.slice(KEEP_FILES)) {
       await call('Filesystem', 'deleteFile', { path: `${BACKUP_DIR}/${old}`, directory: 'DOCUMENTS' }).catch(() => {});
     }

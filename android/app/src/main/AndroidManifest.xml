@@ -33,6 +33,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Daily backup file in Documents/Movies & TV on Android 9 and older -->
+    <!-- Daily backup file in Documents/Watchlistd on Android 9 and older -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 </manifest>

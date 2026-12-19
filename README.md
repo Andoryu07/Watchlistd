@@ -1,4 +1,4 @@
-# Movies & TV
+# Watchlistd
 
 A personal, offline-first tracker for movies and TV shows. It runs entirely in
 the browser, stores everything on the device and can be installed on a phone
@@ -135,16 +135,16 @@ There is no build step, the files in the repository are served as they are.
 ### Android app (APK)
 
 1. Open the [latest release](https://github.com/Andoryu07/Watchlistd/releases/latest) on your phone.
-2. Download **Movies-TV.apk** and open it.
+2. Download **Watchlistd.apk** and open it.
 3. If Android asks, allow installing apps from your browser / file manager, then tap **Install**.
 
-Direct link: <https://github.com/Andoryu07/Watchlistd/releases/latest/download/Movies-TV.apk>
+Direct link: <https://github.com/Andoryu07/Watchlistd/releases/latest/download/Watchlistd.apk>
 
 The APK contains the whole app, so it starts without a connection. It keeps
 its own library, separate from the browser version. To move your data, use
 Settings → Backup → **Save backup** in the browser, then **Import** in the app.
 Inside the app, backups go through the share sheet (Files, Google Drive, …),
-and the automatic daily file is saved to *Documents/Movies & TV*.
+and the automatic daily file is saved to *Documents/Watchlistd*.
 
 ### From the browser (PWA)
 
