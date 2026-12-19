@@ -1,0 +1,25 @@
+{
+  "name": "movies-tv",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Movies & TV - a personal, offline-first movie and TV show tracker",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-web.mjs",
+    "icons": "node scripts/make-icons.mjs && capacitor-assets generate --android --splashBackgroundColor '#F3EEE3' --splashBackgroundColorDark '#13120F'",
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "cap open android"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0",
+    "sharp": "^0.35.6"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2"
+  }
+}
