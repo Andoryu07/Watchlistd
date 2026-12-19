@@ -6,6 +6,7 @@ import { requestPersistence } from './db.js';
 import { syncPending } from './media.js';
 import { refreshIfDue as refreshCatalog } from './catalog.js';
 import { applyTheme } from './theme.js';
+import { isNative, setupBackButton } from './native.js';
 import { withTransition, tagPoster, moveTabIndicator, markLoadedImages } from './motion.js';
 
 /**
@@ -138,6 +139,7 @@ document.getElementById('back-btn').addEventListener('click', () => {
 });
 
 applyTheme();
+setupBackButton({ home: DEFAULT_ROUTE });
 if (!location.hash) location.replace(DEFAULT_ROUTE);
 router();
 requestPersistence();
@@ -210,12 +212,13 @@ setInterval(dailyBackup, 60 * 60 * 1000);
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW registration failed', err));
+    // In the Android app the files ship inside the APK: the worker only caches images there.
+    navigator.serviceWorker.register(isNative ? './sw.js?native=1' : './sw.js').catch((err) => console.warn('SW registration failed', err));
   });
   // A new version took over: offer to reload so all files match.
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController) return;
+    if (!hadController || isNative) return;
     showBanner({
       icon: icons.refresh,
       title: 'Update installed',

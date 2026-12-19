@@ -6,6 +6,7 @@ import { scoreHTML } from '../components/rating.js';
 import { countUp, pop } from '../motion.js';
 import { reviewCount } from '../letterboxd.js';
 import { offlineCardHTML, bindOfflineCard } from '../components/offline.js';
+import { isNative } from '../native.js';
 import { THEMES, ACCENTS, getTheme, getAccent, setTheme, setAccent } from '../theme.js';
 import {
   FILE_MODES, getFileMode, setFileMode, lastFileBackup, exportToFile, listSnapshots,
@@ -111,14 +112,14 @@ export async function render(root) {
           ${Object.entries(FILE_MODES).map(([k, v]) => `<option value="${k}" ${k === fileMode ? 'selected' : ''}>${v}</option>`).join('')}
         </select>
         <span class="faint small">
-          Once every 24 hours the app saves a file to your Downloads (where the browser allows it),
-          or shows a reminder you can tap to save it to Files / iCloud Drive / Google Drive.
-          On iPhone, pick “Remind me” — Safari doesn't allow silent downloads.
+          ${isNative
+            ? 'Once every 24 hours the app saves a file to Documents/Movies & TV on your phone (the newest two weeks are kept), or shows a reminder you can tap to share it to Files, Google Drive or anywhere else.'
+            : 'Once every 24 hours the app saves a file to your Downloads (where the browser allows it), or shows a reminder you can tap to save it to Files / iCloud Drive / Google Drive. On iPhone, pick “Remind me” — Safari doesn\'t allow silent downloads.'}
         </span>
       </div>
       <input type="file" id="import-file" accept="application/json,.json" hidden>
       <p class="faint small storage-note">
-        ${persisted ? `${icons.check} Persistent storage granted — the browser won't clear it automatically.` : 'Tip: install the app to your home screen so the browser keeps your data.'}
+        ${isNative ? `${icons.check} The Android app keeps its own copy of your library — move data between it and the browser version with a backup file.` : persisted ? `${icons.check} Persistent storage granted — the browser won't clear it automatically.` : 'Tip: install the app to your home screen so the browser keeps your data.'}
       </p>
     </section>
 

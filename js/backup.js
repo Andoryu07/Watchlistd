@@ -8,6 +8,7 @@
 //     Browsers only allow saving files silently on some platforms, so the
 //     user picks between downloading automatically or a one-tap reminder.
 
+import { isNative, shareFile, saveToDocuments } from './native.js';
 import * as db from './db.js';
 import { todayISO } from './utils.js';
 
@@ -19,7 +20,7 @@ const SNOOZE_KEY = 'backupSnoozedUntil';
 
 export const FILE_MODES = {
   remind: 'Remind me daily (one tap to save)',
-  download: 'Download automatically every day',
+  download: isNative ? 'Save to Documents/Movies & TV every day' : 'Download automatically every day',
   off: 'Off',
 };
 
@@ -106,6 +107,12 @@ export function backupFileName(date = todayISO()) {
  */
 export async function saveFile(data, name = backupFileName(), { interactive = true } = {}) {
   const json = JSON.stringify(data, null, 1);
+  if (isNative) {
+    // Android app: share sheet when tapped, Documents/Movies & TV for the silent daily file.
+    if (interactive) await shareFile(name, json, 'Movies & TV backup');
+    else await saveToDocuments(name, json);
+    return;
+  }
   const file = new File([json], name, { type: 'application/json' });
   const touch = matchMedia('(pointer: coarse)').matches;
   if (interactive && touch && navigator.canShare && navigator.canShare({ files: [file] })) {

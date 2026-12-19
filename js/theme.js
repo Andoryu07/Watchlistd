@@ -1,5 +1,6 @@
 // Appearance: colour theme and accent colour, stored per device.
 // index.html applies the saved values before first paint to avoid a flash.
+import { syncSystemBars } from './native.js';
 
 export const THEMES = { system: 'System', dark: 'Dark', black: 'Black', light: 'Light' };
 
@@ -46,6 +47,7 @@ export function applyTheme() {
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   root.style.setProperty('--accent-contrast', lum > 0.2 ? '#050505' : '#ffffff');
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR_COLORS[theme] || BAR_COLORS.dark);
+  syncSystemBars(theme !== 'light');
 }
 
 export function setTheme(theme) {

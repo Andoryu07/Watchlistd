@@ -27,6 +27,7 @@ const APP_FILES = [
   './js/motion.js',
   './js/ui.js',
   './js/theme.js',
+  './js/native.js',
   './js/utils.js',
   './js/components/activity.js',
   './js/components/badge.js',
@@ -66,12 +67,14 @@ const APP_FILES = [
 ];
 
 const IMAGE_HOSTS = ['image.tmdb.org', 'static.tvmaze.com'];
+// Registered with ?native=1 inside the Android app, whose files ship in the APK.
+const NATIVE = new URL(self.location.href).searchParams.has('native');
 
 self.addEventListener('install', (event) => {
   // cache: 'reload' bypasses the HTTP cache so a new version is fetched fresh.
   event.waitUntil(
-    caches.open(APP_CACHE)
-      .then((c) => c.addAll(APP_FILES.map((url) => new Request(url, { cache: 'reload' }))))
+    (NATIVE ? Promise.resolve() : caches.open(APP_CACHE)
+      .then((c) => c.addAll(APP_FILES.map((url) => new Request(url, { cache: 'reload' })))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -129,7 +132,7 @@ self.addEventListener('fetch', (event) => {
 
   if (IMAGE_HOSTS.includes(url.hostname)) {
     event.respondWith(cacheFirstImage(request));
-  } else if (url.origin === self.location.origin) {
+  } else if (url.origin === self.location.origin && !NATIVE) {
     event.respondWith(staleWhileRevalidate(event));
   }
   // Everything else (metadata APIs) goes straight to the network.
