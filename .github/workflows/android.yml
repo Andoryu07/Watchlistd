@@ -1,0 +1,107 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'manifest.webmanifest'
+      - 'sw.js'
+      - 'css/**'
+      - 'js/**'
+      - 'icons/**'
+      - 'fonts/**'
+      - 'android/**'
+      - 'scripts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Gather the web app
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v4
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Copy web app into the Android project
+        run: npx cap sync android
+
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MOVIESTV_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/moviestv.keystore"
+            echo "MOVIESTV_KEYSTORE_FILE=$RUNNER_TEMP/moviestv.keystore" >> "$GITHUB_ENV"
+            echo "Signing with the Movies & TV key from repository secrets."
+          else
+            echo "::warning::MOVIESTV_KEYSTORE_BASE64 secret not set - APK is signed with a throwaway debug key, so it cannot update a previously installed copy."
+          fi
+
+      - name: Work out version
+        id: version
+        run: |
+          BASE=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
+          echo "name=$BASE.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Build APK
+        working-directory: android
+        env:
+          MOVIESTV_KEYSTORE_PASSWORD: ${{ secrets.MOVIESTV_KEYSTORE_PASSWORD }}
+          MOVIESTV_KEY_ALIAS: ${{ secrets.MOVIESTV_KEY_ALIAS }}
+          MOVIESTV_VERSION_CODE: ${{ github.run_number }}
+          MOVIESTV_VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          mkdir -p ../out
+          cp app/build/outputs/apk/release/app-release.apk ../out/Movies-TV.apk
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Movies-TV-${{ steps.version.outputs.name }}
+          path: out/Movies-TV.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ steps.version.outputs.name }}
+          name: Movies & TV ${{ steps.version.outputs.name }}
+          make_latest: true
+          files: out/Movies-TV.apk
+          body: |
+            Download **Movies-TV.apk** below and open it on your Android phone to install.
+            If the phone asks, allow installing apps from your browser or file manager.
+
+            The app keeps its own library, separate from the browser version: move your data
+            over with Settings → Backup → Save backup (browser) and Import (app).
+
+            Built from ${{ github.sha }}.

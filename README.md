@@ -2,7 +2,8 @@
 
 A personal, offline-first tracker for movies and TV shows. It runs entirely in
 the browser, stores everything on the device and can be installed on a phone
-as a Progressive Web App (PWA). No account, no server, no social features.
+as a Progressive Web App (PWA) or as an Android app (APK). No account, no
+server, no social features.
 
 ## Features
 
@@ -131,6 +132,22 @@ There is no build step, the files in the repository are served as they are.
 
 ## Installing on your phone
 
+### Android app (APK)
+
+1. Open the [latest release](https://github.com/Andoryu07/Movies-TV/releases/latest) on your phone.
+2. Download **Movies-TV.apk** and open it.
+3. If Android asks, allow installing apps from your browser / file manager, then tap **Install**.
+
+Direct link: <https://github.com/Andoryu07/Movies-TV/releases/latest/download/Movies-TV.apk>
+
+The APK contains the whole app, so it starts without a connection. It keeps
+its own library, separate from the browser version. To move your data, use
+Settings → Backup → **Save backup** in the browser, then **Import** in the app.
+Inside the app, backups go through the share sheet (Files, Google Drive, …),
+and the automatic daily file is saved to *Documents/Movies & TV*.
+
+### From the browser (PWA)
+
 - **iPhone (Safari):** open the site → Share button → **Add to Home Screen**
 - **Android (Chrome):** open the site → ⋮ menu → **Install app** / **Add to Home screen**
 
@@ -139,6 +156,51 @@ visited for a while, but apps added to the Home Screen keep their storage.
 
 Updates: after new code is pushed, the app picks it up in the background and
 uses it on the next launch.
+
+## Building the Android app
+
+Every push to `main` that touches the app builds a new APK with GitHub Actions
+(`.github/workflows/android.yml`) and publishes it as a release. The app is
+wrapped with [Capacitor](https://capacitorjs.com/): `npm run build` copies the
+web files into `www/`, and Capacitor puts them into the Android project in
+`android/`.
+
+Locally (needs Node 24, JDK 21 and the Android SDK):
+
+```bash
+npm install
+npm run android:sync   # copy the web app into android/
+npm run android:open   # open the project in Android Studio
+```
+
+`npm run icons` regenerates the launcher icons and splash screens from
+`icons/icon.svg`.
+
+### APK signing
+
+Android only installs an update over an existing app when both are signed with
+the same key. The build uses a key from these repository secrets
+(*Settings → Secrets and variables → Actions*):
+
+| Secret | Value |
+| --- | --- |
+| `MOVIESTV_KEYSTORE_BASE64` | the keystore file, base64 encoded |
+| `MOVIESTV_KEYSTORE_PASSWORD` | keystore / key password |
+| `MOVIESTV_KEY_ALIAS` | key alias |
+
+To create a key once (keep the file and the password safe, and never commit them):
+
+```bash
+keytool -genkeypair -v -keystore moviestv.keystore -alias moviestv -keyalg RSA -keysize 2048 -validity 10000
+```
+
+```bash
+base64 -w0 moviestv.keystore
+```
+
+Without these secrets the APK is still built, but it's signed with a throwaway
+debug key, so a new version has to replace the old one by uninstalling first
+(save a backup before that).
 
 ## Running locally
 
@@ -156,11 +218,16 @@ and open <http://localhost:8000>.
 index.html              app shell
 manifest.webmanifest    PWA manifest
 sw.js                   service worker (offline cache)
+android/                Android project (Capacitor)
+capacitor.config.json   Android app id, name and settings
+scripts/                build-web.mjs (copy into www/), make-icons.mjs
+assets/                 icon and splash sources for the Android app
 css/style.css           base styles and themes
 css/motion.css          transitions and animations
 css/responsive.css      tablet / desktop layout
 css/hq.css              the HQ design layer (paper, ink outlines, hard shadows, dock)
 js/app.js               hash router
+js/native.js            Android-only bits: back button, system bars, sharing files
 js/motion.js            page transitions and animation helpers
 js/theme.js             theme and accent colour
 js/db.js                IndexedDB storage + import/export
