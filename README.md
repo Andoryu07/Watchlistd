@@ -136,6 +136,7 @@ sw.js                   service worker (offline cache)
 css/style.css           base styles and themes
 css/motion.css          transitions and animations
 css/responsive.css      tablet / desktop layout
+css/hq.css              the HQ design layer (paper, ink outlines, hard shadows, dock)
 js/app.js               hash router
 js/motion.js            page transitions and animation helpers
 js/theme.js             theme and accent colour
@@ -147,5 +148,5 @@ js/api.js               TMDB / TVmaze lookups
 js/media.js             creating and updating movie/show records
 js/components/          rating input, episode graph, diary logging, shared detail UI
 js/views/               library, search, movie, show, diary, watchlist, settings
-fonts/                  Barlow Condensed (self-hosted, SIL Open Font License)
+fonts/                  Bricolage Grotesque + JetBrains Mono (self-hosted, SIL Open Font License)
 ```

@@ -2,7 +2,7 @@
 // App files are served stale-while-revalidate (updates show on next launch),
 // posters are cached on first view, API requests always go to the network.
 
-const VERSION = 'v16';
+const VERSION = 'v17';
 const APP_CACHE = `app-${VERSION}`;
 const IMG_CACHE = 'images';
 const IMG_CACHE_LIMIT = 600;
@@ -14,6 +14,7 @@ const APP_FILES = [
   './css/style.css',
   './css/motion.css',
   './css/responsive.css',
+  './css/hq.css',
   './js/achievements.js',
   './js/app.js',
   './js/backup.js',
@@ -50,11 +51,13 @@ const APP_FILES = [
   './js/views/stats.js',
   './js/views/watchlist.js',
   './icons/icon.svg',
+  './fonts/bricolage-grotesque-latin-standard-normal.woff2',
+  './fonts/bricolage-grotesque-latin-ext-standard-normal.woff2',
+  './fonts/jetbrains-mono-latin-500-normal.woff2',
+  './fonts/jetbrains-mono-latin-700-normal.woff2',
+  './fonts/jetbrains-mono-latin-ext-500-normal.woff2',
+  './fonts/jetbrains-mono-latin-ext-700-normal.woff2',
   './icons/maskable.svg',
-  './fonts/barlow-condensed-600-latin.woff2',
-  './fonts/barlow-condensed-600-latin-ext.woff2',
-  './fonts/barlow-condensed-800-latin.woff2',
-  './fonts/barlow-condensed-800-latin-ext.woff2',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
