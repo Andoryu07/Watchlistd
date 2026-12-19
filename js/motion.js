@@ -31,12 +31,16 @@ export async function withTransition(update, direction = 'tab') {
   }
   document.documentElement.dataset.nav = direction;
   const vt = document.startViewTransition(update);
+  // A transition the browser skips (e.g. the layout changed mid-animation) rejects
+  // these. Handle them straight away, before awaiting anything, so it isn't
+  // reported as an uncaught error.
+  vt.ready.catch(() => {});
+  vt.finished.catch(() => {}).finally(() => {
+    document.querySelectorAll('[style*="view-transition-name"]').forEach((el) => { el.style.viewTransitionName = ''; });
+  });
   try {
     await vt.updateCallbackDone;
   } catch { /* the update itself threw: let the caller's error handling run */ }
-  vt.finished.finally(() => {
-    document.querySelectorAll('[style*="view-transition-name"]').forEach((el) => { el.style.viewTransitionName = ''; });
-  });
 }
 
 /**
