@@ -1,0 +1,52 @@
+name: IMDb ratings
+
+# Once a day: download IMDb's official ratings dataset, split it into small
+# per-title lookup files and publish them on the `imdb-ratings` branch, where
+# the app reads them through raw.githubusercontent.com. The branch is
+# replaced on every run, so it never grows a history.
+
+on:
+  schedule:
+    - cron: '23 7 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/imdb-shards.mjs'
+      - '.github/workflows/imdb-ratings.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: imdb-ratings
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Download IMDb ratings
+        run: curl -sSfL --retry 3 -o "$RUNNER_TEMP/title.ratings.tsv.gz" https://datasets.imdbws.com/title.ratings.tsv.gz
+
+      - name: Split into lookup files
+        run: node scripts/imdb-shards.mjs "$RUNNER_TEMP/title.ratings.tsv.gz" "$RUNNER_TEMP/imdb"
+
+      - name: Publish to the imdb-ratings branch
+        working-directory: ${{ runner.temp }}/imdb
+        env:
+          REPO: ${{ github.repository }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q -b imdb-ratings
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "IMDb ratings $(date -u +%Y-%m-%d)"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPO}.git" imdb-ratings
