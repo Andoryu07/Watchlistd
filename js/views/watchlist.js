@@ -1,5 +1,5 @@
 import { setTopbar, icons, emptyState, openSheet, renderInChunks } from '../ui.js';
-import { esc } from '../utils.js';
+import { esc, placeholderPosterHTML } from '../utils.js';
 import * as db from '../db.js';
 import { posterCard } from './library.js';
 import { bindQuickActions } from '../components/quick.js';
@@ -122,7 +122,7 @@ export async function render(root) {
           <div class="sheet-handle"></div>
           <h2>Tonight's pick</h2>
           <div class="pick">
-            <div class="poster">${pick.poster ? `<img src="${esc(pick.poster)}" alt="">` : icons[pick.type === 'movie' ? 'film' : 'tv']}</div>
+            <div class="poster">${pick.poster ? `<img src="${esc(pick.poster)}" alt="">` : placeholderPosterHTML(pick.title, pick.year)}</div>
             <div>
               <div class="pick-title">${esc(pick.title)}</div>
               <div class="faint">${pick.year || ''} · ${pick.type === 'movie' ? 'Movie' : 'TV show'}</div>

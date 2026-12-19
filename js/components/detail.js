@@ -1,6 +1,6 @@
 // Building blocks shared by the movie and TV show detail pages.
 
-import { esc, debounce, formatRating } from '../utils.js';
+import { esc, debounce, formatRating, placeholderPosterHTML } from '../utils.js';
 import { icons, openSheet, confirmSheet, toast } from '../ui.js';
 import { scoreRingHTML } from './rating.js';
 import { refreshIfStale, hasPreview, loadTitle, titleHref } from '../media.js';
@@ -16,7 +16,7 @@ export function heroHTML(item, metaLine) {
     <header class="hero">
       <div class="hero-backdrop">${bg}</div>
       <div class="hero-main">
-        <div class="poster hero-poster" data-vt="poster">${item.poster ? `<img src="${esc(item.poster)}" alt="">` : icons[item.type === 'movie' ? 'film' : 'tv']}</div>
+        <div class="poster hero-poster" data-vt="poster">${item.poster ? `<img src="${esc(item.poster)}" alt="">` : placeholderPosterHTML(item.title, item.year)}</div>
         <div class="hero-text">
           <div class="hero-kicker">${item.type === 'movie' ? 'Movie' : 'TV show'}</div>
           <h1 class="hero-title">${esc(item.title)}</h1>
@@ -402,7 +402,7 @@ export function shelfHTML(list, library, title, { layout = 'row', subtitle = '' 
           <div class="rec" data-rec="${i}" data-qa-tile>
             <button class="tile rec-open" type="button" data-id="${own ? own.id : ''}">
               <div class="poster">
-                ${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy">` : `${icons[r.type === 'movie' ? 'film' : 'tv']}<span class="poster-title">${esc(r.title)}</span>`}
+                ${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy">` : placeholderPosterHTML(r.title, r.year)}
                 ${r.publicScore ? `<span class="rec-score">${icons.star}${formatRating(r.publicScore)}</span>` : ''}
                 ${statusBadgeHTML(own)}
               </div>

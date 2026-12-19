@@ -75,3 +75,16 @@ export function debounce(fn, ms = 300) {
 export function pluralize(n, word, plural = word + 's') {
   return `${n} ${n === 1 ? word : plural}`;
 }
+
+// Colours for typographic placeholder posters (titles without artwork).
+const PLACEHOLDER_COLORS = ['#c6f432', '#ff6a45', '#7b8cff', '#ffcb2e', '#ff8ad8', '#45e0b0', '#b18cff', '#6fd0ff'];
+
+/** A stand-in poster: the title set big on a colour picked from the title. */
+export function placeholderPosterHTML(title = '', year = null) {
+  let h = 0;
+  for (const ch of title) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  const words = title.trim().split(/\s+/).length;
+  const size = title.length > 28 ? 'xs' : title.length > 16 || words > 3 ? 'sm' : '';
+  return `<span class="poster-ph ${size}" style="--ph:${PLACEHOLDER_COLORS[h % PLACEHOLDER_COLORS.length]}">`
+    + `<span class="poster-title">${esc(title)}</span>${year ? `<span class="poster-year">${esc(String(year))}</span>` : ''}</span>`;
+}

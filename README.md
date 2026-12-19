@@ -226,6 +226,7 @@ css/style.css           base styles and themes
 css/motion.css          transitions and animations
 css/responsive.css      tablet / desktop layout
 css/hq.css              the HQ design layer (paper, ink outlines, hard shadows, dock)
+css/watchlistd.css      Watchlistd identity: ticket notches, marker titles, typographic posters, grain
 js/app.js               hash router
 js/native.js            Android-only bits: back button, system bars, sharing files
 js/motion.js            page transitions and animation helpers

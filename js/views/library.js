@@ -1,5 +1,5 @@
 import { setTopbar, icons, emptyState, renderInChunks } from '../ui.js';
-import { esc, todayISO, formatDate, pluralize } from '../utils.js';
+import { esc, todayISO, formatDate, pluralize, placeholderPosterHTML } from '../utils.js';
 import * as db from '../db.js';
 import { scoreHTML, starsHTML } from '../components/rating.js';
 import { mountContinueWatching } from '../components/continue.js';
@@ -50,7 +50,7 @@ export function posterCard(item, hint = '') {
   return `
     <a class="tile" href="#/${item.type}/${item.id}" data-id="${item.id}" data-qa-tile>
       <div class="poster">
-        ${item.poster ? `<img src="${esc(item.poster)}" alt="" loading="lazy">` : `${icons[item.type === 'movie' ? 'film' : 'tv']}<span class="poster-title">${esc(item.title)}</span>`}
+        ${item.poster ? `<img src="${esc(item.poster)}" alt="" loading="lazy">` : placeholderPosterHTML(item.title, item.year)}
         ${item.rating !== null ? scoreHTML(item.rating, 'tile-score') : ''}
         ${item.favorite ? `<span class="tile-fav">${icons.heart}</span>` : ''}
         ${progress}

@@ -1,0 +1,188 @@
+/* =========================================================================
+   Watchlistd layer: loaded after hq.css. Keeps the HQ language (paper,
+   ink outlines, hard shadows) and gives it a cinema identity: ticket stubs
+   with punched notches, marker-highlighted titles, typographic posters
+   and a touch of film grain.
+   ========================================================================= */
+
+:root {
+  --notch: 9px;
+  /* Highlighter swipe behind titles */
+  --marker: color-mix(in srgb, var(--accent) 38%, transparent);
+  /* Film grain over the paper */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+:root[data-theme="light"] { --marker: color-mix(in srgb, var(--accent) 62%, transparent); }
+
+body {
+  background-image: var(--grain), radial-gradient(var(--dot) 1.1px, transparent 1.4px);
+  background-size: 180px 180px, 18px 18px;
+}
+/* Let the grain show through the top bar until the page scrolls under it */
+body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
+
+/* The old hover glare sat outside posters once they stopped clipping (for
+   the score stickers), showing up as grey streaks beside the grid. */
+.tile .poster::before { display: none; }
+
+/* ---------- Marker-highlighted titles ---------- */
+.section-title,
+.back-btn[hidden] + .topbar-title,
+.card-title {
+  text-decoration-line: underline;
+  text-decoration-color: var(--marker);
+  text-decoration-thickness: 0.36em;
+  text-underline-offset: -0.24em;
+  text-decoration-skip-ink: none;
+}
+.card-title { text-decoration-thickness: 0.32em; text-underline-offset: -0.2em; }
+/* Dark themes: a crisp accent underline instead (a highlight behind light text goes muddy) */
+:root:not([data-theme="light"]) :is(.section-title, .back-btn[hidden] + .topbar-title, .card-title) {
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 0.12em;
+  text-underline-offset: 0.12em;
+}
+.back-btn[hidden] + .topbar-title { letter-spacing: 0.01em; }
+.card-title svg { text-decoration: none; }
+
+/* ---------- Ticket notches ---------- */
+/* Half-circles punched into the left and right edges, outlined in ink. */
+.ticket-notch,
+.diary-stats > div,
+.cat-stats > div,
+.stat-row > div { position: relative; }
+.diary-stats > div::before, .diary-stats > div::after,
+.stat-row > div::before, .stat-row > div::after,
+.cw-body::before, .cw-body::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: var(--notch);
+  height: calc(var(--notch) * 2);
+  margin-top: calc(var(--notch) * -1);
+  background: var(--paper);
+  border: var(--bw) solid var(--line);
+  pointer-events: none;
+  box-sizing: content-box;
+}
+.diary-stats > div::before, .stat-row > div::before, .cw-body::before {
+  left: calc(var(--bw) * -1);
+  border-left: 0;
+  border-radius: 0 999px 999px 0;
+}
+.diary-stats > div::after, .stat-row > div::after, .cw-body::after {
+  right: calc(var(--bw) * -1);
+  border-right: 0;
+  border-radius: 999px 0 0 999px;
+}
+
+/* Continue watching: the picture is the stub, torn along a perforation */
+.cw-card { overflow: visible; }
+.cw-img { overflow: hidden; border-radius: calc(var(--r) - var(--bw)) calc(var(--r) - var(--bw)) 0 0; border-bottom-style: dashed; }
+.cw-body { position: relative; }
+.cw-body::before, .cw-body::after { top: 0; }
+
+/* Diary stats read like admission stubs */
+.diary-stats > div { overflow: visible; }
+.diary-stats .label { letter-spacing: 0.12em; }
+
+/* ---------- Diary: tear-off date stubs ---------- */
+.diary-day {
+  width: 46px;
+  padding: 5px 0 6px;
+  border: var(--bw) solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 2px 2px 0 var(--shadow);
+  transform: rotate(-3deg);
+}
+.diary-row:nth-child(even) .diary-day { transform: rotate(2deg); }
+.diary-day .day-num { font-size: 1.45rem; line-height: 1; }
+.diary-day .day-name {
+  margin-top: 3px;
+  padding-top: 3px;
+  width: 100%;
+  border-top: 2px dashed var(--border-strong);
+  text-align: center;
+}
+.diary-row:hover .diary-day { transform: rotate(0deg) scale(1.05); }
+.diary-day { transition: transform 0.25s var(--ease-spring, ease-out); }
+
+/* ---------- Typographic placeholder posters ---------- */
+.poster-ph {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 12px 10px;
+  background:
+    repeating-linear-gradient(-45deg, transparent 0 9px, rgba(20, 18, 16, 0.1) 9px 12px),
+    var(--ph);
+  color: #141210;
+  text-align: left;
+}
+.poster-ph .poster-title {
+  position: static;
+  display: block;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--font-display, inherit);
+  font-size: clamp(1rem, 17cqi, 2.6rem);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 0.92;
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+  overflow-wrap: anywhere;
+  text-align: left;
+  text-shadow: none;
+}
+.poster-ph.sm .poster-title { font-size: clamp(0.9rem, 13cqi, 2rem); }
+.poster-ph.xs .poster-title { font-size: clamp(0.8rem, 10cqi, 1.5rem); }
+.poster-ph .poster-year {
+  align-self: flex-start;
+  padding: 1px 6px;
+  border: 2px solid #141210;
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.poster:has(.poster-ph) { container-type: inline-size; }
+/* Big hero version gets a stamp-sized year and more room */
+.hero-poster .poster-ph { padding: 16px 14px; }
+.hero-poster .poster-ph .poster-title { font-size: clamp(1.4rem, 17cqi, 3.2rem); }
+
+/* Small thumbnails without artwork: tinted instead of grey */
+.poster-xs:not(:has(img)), .poster-sm:not(:has(img)) {
+  background: repeating-linear-gradient(-45deg, transparent 0 6px, var(--hatch) 6px 8px), var(--paper-2, var(--bg-elev-2));
+}
+
+/* ---------- Dock: the add button is a ticket too ---------- */
+.tabbar a.tab-add { position: relative; overflow: visible; }
+.tabbar a.tab-add::before, .tabbar a.tab-add::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 10px;
+  margin-top: -5px;
+  background: var(--card);
+  border: 2.5px solid var(--hard);
+  pointer-events: none;
+  box-sizing: content-box;
+}
+.tabbar a.tab-add::before { left: -2.5px; border-left: 0; border-radius: 0 99px 99px 0; }
+.tabbar a.tab-add::after { right: -2.5px; border-right: 0; border-radius: 99px 0 0 99px; }
+
+/* ---------- Desktop ---------- */
+@media (min-width: 900px) {
+  /* Line the page title up with the content again (hq.css reset the padding). */
+  .topbar { padding-left: calc(32px + max(0px, (100vw - var(--rail-w) - var(--content-w)) / 2)); }
+  .rail-brand img { border-radius: 14px; }
+  .tabbar a.tab-add::before, .tabbar a.tab-add::after { background: var(--card); }
+}

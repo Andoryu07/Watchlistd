@@ -2,7 +2,7 @@
 // watched (like Letterboxd). Needs an internet connection; cached per session.
 
 import { setTopbar, icons, emptyState, openSheet } from '../ui.js';
-import { esc, formatDate, pluralize } from '../utils.js';
+import { esc, formatDate, pluralize, placeholderPosterHTML } from '../utils.js';
 import * as db from '../db.js';
 import { getPerson, getCreditEpisodes, MissingKeyError } from '../api.js';
 import { titleHref } from '../media.js';
@@ -181,7 +181,7 @@ export async function render(root, pid) {
         <div class="rec credit" data-i="${i}" data-qa-tile>
           <button class="tile rec-open" type="button" data-id="${c.own ? c.own.id : ''}">
             <div class="poster">
-              ${c.poster ? `<img src="${esc(c.poster)}" alt="" loading="lazy">` : `${icons[c.type === 'movie' ? 'film' : 'tv']}<span class="poster-title">${esc(c.title)}</span>`}
+              ${c.poster ? `<img src="${esc(c.poster)}" alt="" loading="lazy">` : placeholderPosterHTML(c.title, c.year)}
               ${c.own?.rating != null ? scoreHTML(c.own.rating, 'tile-score') : ''}
               ${statusBadgeHTML(c.own)}
               ${upcoming ? '<span class="upcoming-badge">Upcoming</span>' : ''}

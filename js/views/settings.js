@@ -1,5 +1,5 @@
 import { setTopbar, toast, icons, openSheet, confirmSheet, hideBanner } from '../ui.js';
-import { esc, average, formatRating, formatDate } from '../utils.js';
+import { esc, average, formatRating, formatDate, placeholderPosterHTML } from '../utils.js';
 import { getTmdbKey, setTmdbKey, testTmdbKey } from '../api.js';
 import * as db from '../db.js';
 import { scoreHTML } from '../components/rating.js';
@@ -70,7 +70,7 @@ export async function render(root) {
         <div class="fav-strip">
           ${favorites.map((f) => `
             <a href="#/${f.type}/${f.id}" class="fav-item" title="${esc(f.title)}">
-              <div class="poster">${f.poster ? `<img src="${esc(f.poster)}" alt="" loading="lazy">` : icons[f.type === 'movie' ? 'film' : 'tv']}</div>
+              <div class="poster">${f.poster ? `<img src="${esc(f.poster)}" alt="" loading="lazy">` : placeholderPosterHTML(f.title, f.year)}</div>
               <span>${f.rating !== null ? formatRating(f.rating) : ''}</span>
             </a>`).join('')}
         </div>` : ''}
