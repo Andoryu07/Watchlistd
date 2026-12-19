@@ -4,6 +4,7 @@ import { searchMovies, searchShows, hasTmdb, MissingKeyError, trending } from '.
 import { shelfHTML, bindShelf } from '../components/detail.js';
 import { qaButtonsHTML, bindQuickActions } from '../components/quick.js';
 import { addFromSearch, newMovie, newShow, seasonsFromCounts, titleHref, inLibrary } from '../media.js';
+import { scoreHTML } from '../components/rating.js';
 import * as db from '../db.js';
 import * as catalog from '../catalog.js';
 
@@ -17,7 +18,7 @@ function saveState(state) {
 }
 
 export async function render(root) {
-  setTopbar({ title: 'Add' });
+  setTopbar({ title: 'Search' });
   const state = { type: 'movie', query: '', ...loadState() };
   let results = [];
   let searchId = 0;
@@ -31,11 +32,13 @@ export async function render(root) {
       ${icons.search}
       <input id="q" type="search" placeholder="Search…" autocomplete="off" enterkeyhint="search">
     </div>
+    <div id="lib-results"></div>
     <div id="results"></div>
     <button class="btn btn-ghost btn-block" id="manual">${icons.plus} Add manually</button>`;
 
   const input = root.querySelector('#q');
   const out = root.querySelector('#results');
+  const libOut = root.querySelector('#lib-results');
   input.value = state.query;
 
   const libraryIds = async () => {
@@ -45,15 +48,46 @@ export async function render(root) {
 
   function syncToggle() {
     root.querySelectorAll('#type-toggle button').forEach((b) => b.classList.toggle('active', b.dataset.type === state.type));
-    input.placeholder = state.type === 'movie' ? 'Search movies…' : 'Search TV shows…';
+    input.placeholder = state.type === 'movie' ? 'Search movies & your library…' : 'Search TV shows & your library…';
   }
 
   let lastLib = new Map();
+  /** Titles already in your library (movies and shows) matching the query, shown first. */
+  async function showLibraryMatches(q) {
+    const n = catalog.normalize(q);
+    if (!n) { libOut.innerHTML = ''; return; }
+    const [movies, shows] = await Promise.all([db.getAll('movies'), db.getAll('shows')]);
+    const hits = [...movies, ...shows].filter(inLibrary)
+      .map((x) => {
+        const t = catalog.normalize(`${x.title} ${x.originalTitle || ''}`);
+        const score = t.startsWith(n) ? 3 : ` ${t}`.includes(` ${n}`) ? 2 : t.includes(n) ? 1 : 0;
+        return [score, x];
+      })
+      .filter(([score]) => score)
+      .sort((a, b) => b[0] - a[0] || (b[1].updatedAt || '').localeCompare(a[1].updatedAt || ''))
+      .slice(0, 6)
+      .map(([, x]) => x);
+    if (catalog.normalize(input.value) !== n) return; // typed on meanwhile
+    libOut.innerHTML = hits.length ? `
+      <h2 class="mini-title">In your library</h2>
+      <ul class="lib-hits">${hits.map((x) => `
+        <li><a href="#/${x.type}/${x.id}">
+          <div class="poster poster-xs">${x.poster ? `<img src="${esc(x.poster)}" alt="" loading="lazy">` : icons[x.type === 'movie' ? 'film' : 'tv']}</div>
+          <div class="lib-hit-body">
+            <div class="result-title">${esc(x.title)} ${x.year ? `<span class="faint">${x.year}</span>` : ''}</div>
+            <div class="faint small">${x.type === 'movie' ? 'Movie' : 'TV show'}${x.watchlist && !x.watched ? ' · On watchlist' : ''}</div>
+          </div>
+          ${scoreHTML(x.rating)}
+        </a></li>`).join('')}</ul>
+      <h2 class="mini-title">${state.type === 'movie' ? 'Movies' : 'TV shows'} to add</h2>` : '';
+  }
+
   async function runSearch() {
     const q = input.value.trim();
     state.query = q;
     saveState(state);
     const id = ++searchId;
+    showLibraryMatches(q);
     const hasCatalog = await catalog.isAvailable();
     if (id !== searchId) return;
     if (!q) {

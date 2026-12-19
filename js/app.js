@@ -133,6 +133,18 @@ window.addEventListener('scroll', onScroll, { passive: true });
 
 window.addEventListener('hashchange', router);
 
+// "/" jumps to search from anywhere (when not typing in a field).
+document.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable="true"]') || document.querySelector('.sheet-backdrop')) return;
+  e.preventDefault();
+  if (location.hash === '#/search') document.getElementById('q')?.focus();
+  else {
+    location.hash = '#/search';
+    setTimeout(() => document.getElementById('q')?.focus(), 350);
+  }
+});
+
 document.getElementById('back-btn').addEventListener('click', () => {
   if (stack.length >= 2) history.back();
   else location.replace(DEFAULT_ROUTE);
