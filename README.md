@@ -134,11 +134,11 @@ There is no build step, the files in the repository are served as they are.
 
 ### Android app (APK)
 
-1. Open the [latest release](https://github.com/Andoryu07/Movies-TV/releases/latest) on your phone.
+1. Open the [latest release](https://github.com/Andoryu07/Watchlistd/releases/latest) on your phone.
 2. Download **Movies-TV.apk** and open it.
 3. If Android asks, allow installing apps from your browser / file manager, then tap **Install**.
 
-Direct link: <https://github.com/Andoryu07/Movies-TV/releases/latest/download/Movies-TV.apk>
+Direct link: <https://github.com/Andoryu07/Watchlistd/releases/latest/download/Movies-TV.apk>
 
 The APK contains the whole app, so it starts without a connection. It keeps
 its own library, separate from the browser version. To move your data, use
