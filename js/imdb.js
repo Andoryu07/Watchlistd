@@ -7,13 +7,16 @@
 import * as db from './db.js';
 import { getImdbId, MissingKeyError } from './api.js';
 
-const BASE = 'https://raw.githubusercontent.com/Andoryu07/Watchlistd/imdb-ratings/r/';
+const BASE = 'https://raw.githubusercontent.com/Andoryu07/Watchlistd/imdb-ratings/';
 const RECHECK_MS = 7 * 24 * 3600 * 1000;
-const SYNC_KEY = 'imdb-sync-at';
+const SYNC_KEY = 'imdb-sync-v2-at'; // v2: episode ratings added
 
-const shards = new Map(); // "692" -> Promise<{ "816692": [rating, votes] }>
+// "r/692" -> Promise<{ "816692": [rating, votes] }>
+// "e/747" -> Promise<{ "903747": { season: [[episode, rating, votes]] } }>
+const shards = new Map();
 
-const shardOf = (imdbId) => String(Number(imdbId.slice(2)) % 1000).padStart(3, '0');
+const shardOf = (imdbId, kind = 'r') => `${kind}/${String(Number(imdbId.slice(2)) % 1000).padStart(3, '0')}`;
+const keyOf = (imdbId) => String(Number(imdbId.slice(2)));
 
 function loadShard(shard) {
   if (!shards.has(shard)) {
@@ -30,8 +33,26 @@ function loadShard(shard) {
 /** { value, votes } for an IMDb id like "tt0816692"; null if IMDb has no rating. Throws when offline. */
 export async function lookup(imdbId) {
   if (!/^tt\d+$/.test(imdbId || '')) return null;
-  const row = (await loadShard(shardOf(imdbId)))[String(Number(imdbId.slice(2)))];
+  const row = (await loadShard(shardOf(imdbId)))[keyOf(imdbId)];
   return row ? { value: row[0], votes: row[1] } : null;
+}
+
+/** A show's rated episodes: { season: [[episode, rating, votes]] } (empty if none). */
+export async function lookupEpisodes(imdbId) {
+  if (!/^tt\d+$/.test(imdbId || '')) return {};
+  return (await loadShard(shardOf(imdbId, 'e')))[keyOf(imdbId)] || {};
+}
+
+/** Copy IMDb episode ratings onto a show's seasons (`imdb`, `imdbVotes` on each episode). */
+export function applyEpisodeRatings(seasons, data) {
+  for (const s of seasons || []) {
+    const byEp = new Map((data[s.number] || []).map((row) => [row[0], row]));
+    for (const e of s.episodes) {
+      const row = byEp.get(e.number);
+      e.imdb = row ? row[1] : null;
+      e.imdbVotes = row ? row[2] : null;
+    }
+  }
 }
 
 export const imdbUrl = (imdbId) => `https://www.imdb.com/title/${imdbId}/`;
@@ -39,9 +60,14 @@ export const imdbUrl = (imdbId) => `https://www.imdb.com/title/${imdbId}/`;
 /** Add `imdbRating` to freshly fetched details. Never throws or waits long. */
 export async function withImdb(details) {
   if (!details?.imdbId) return details;
+  const timeout = new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 5000));
   try {
-    const rating = await Promise.race([lookup(details.imdbId), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 5000))]);
+    const [rating, episodes] = await Promise.race([Promise.all([
+      lookup(details.imdbId),
+      details.seasons ? lookupEpisodes(details.imdbId) : null,
+    ]), timeout]);
     details.imdbRating = rating;
+    if (episodes) applyEpisodeRatings(details.seasons, episodes);
     details.imdbCheckedAt = new Date().toISOString();
   } catch { /* keep whatever the item had */ }
   return details;
@@ -86,24 +112,39 @@ export function syncImdb({ force = false } = {}) {
     });
 
     // 2. Ratings, one download per file
-    const due = items.filter((x) => x.imdbId && (!x.imdbCheckedAt || Date.now() - Date.parse(x.imdbCheckedAt) > RECHECK_MS));
+    const noEpisodes = (x) => x.type === 'show' && x.seasons?.[0]?.episodes?.[0] && x.seasons[0].episodes[0].imdb === undefined;
+    const due = items.filter((x) => x.imdbId && (!x.imdbCheckedAt || noEpisodes(x) || Date.now() - Date.parse(x.imdbCheckedAt) > RECHECK_MS));
     const byShard = new Map();
+    const add = (shard, x) => {
+      if (!byShard.has(shard)) byShard.set(shard, []);
+      byShard.get(shard).push(x);
+    };
     for (const x of due) {
-      const s = shardOf(x.imdbId);
-      if (!byShard.has(s)) byShard.set(s, []);
-      byShard.get(s).push(x);
+      add(shardOf(x.imdbId), x);
+      if (x.type === 'show') add(shardOf(x.imdbId, 'e'), x);
     }
+    const ok = new Set(); // items whose files all loaded
+    const failed = new Set();
     await pool([...byShard.keys()], 4, async (s) => {
       try {
         const data = await loadShard(s);
         for (const x of byShard.get(s)) {
-          const row = data[String(Number(x.imdbId.slice(2)))];
-          x.imdbRating = row ? { value: row[0], votes: row[1] } : null;
-          x.imdbCheckedAt = new Date().toISOString();
-          changed.add(x);
+          if (s.startsWith('e/')) applyEpisodeRatings(x.seasons, data[keyOf(x.imdbId)] || {});
+          else {
+            const row = data[keyOf(x.imdbId)];
+            x.imdbRating = row ? { value: row[0], votes: row[1] } : null;
+          }
+          ok.add(x);
         }
-      } catch { /* try again on the next sync */ }
+      } catch {
+        for (const x of byShard.get(s)) failed.add(x); // try again on the next sync
+      }
     });
+    for (const x of ok) {
+      if (failed.has(x)) continue;
+      x.imdbCheckedAt = new Date().toISOString();
+      changed.add(x);
+    }
 
     for (const x of changed) await db.putRaw(x.type === 'movie' ? 'movies' : 'shows', x);
     try { localStorage.setItem(SYNC_KEY, String(Date.now())); } catch { /* ignore */ }

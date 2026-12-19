@@ -103,9 +103,11 @@ export async function render(root, id) {
     const seen = all.filter(isSeen).length;
     const avg = average(rated.map((e) => e.rating));
     const pubAvg = average(all.map((e) => e.public ?? null));
+    const imdbAvg = average(all.map((e) => e.imdb ?? null));
     root.querySelector('#ep-summary').innerHTML = all.length ? `
       <div><span class="label">Your avg</span><div class="big">${scoreHTML(avg)}</div></div>
       ${pubAvg !== null ? `<div><span class="label">${esc(source)} avg</span><div class="big">${scoreHTML(pubAvg)}</div></div>` : ''}
+      ${imdbAvg !== null ? `<div><span class="label">IMDb avg</span><div class="big">${scoreHTML(imdbAvg)}</div></div>` : ''}
       <div><span class="label">Rated</span><div class="big">${rated.length}<span class="faint">/${all.length}</span></div></div>
       <div><span class="label">Watched</span><div class="big">${seen}<span class="faint">/${all.length}</span></div></div>` : '';
     const bar = root.querySelector('#ep-progress');
@@ -147,7 +149,10 @@ export async function render(root, id) {
           <div class="ep-title">${esc(e.title || `Episode ${e.number}`)}</div>
           <div class="ep-date faint small">${[e.airdate ? (future ? 'Airs ' : '') + formatDate(e.airdate) : '', e.runtime ? `${e.runtime} min` : ''].filter(Boolean).join(' · ')}${e.note ? ` · ${icons.text}` : ''}</div>
         </div>
-        ${e.public !== null && e.public !== undefined ? `<span class="ep-public" title="${esc(source)} rating">${icons.star}${e.public.toFixed(1)}</span>` : ''}
+        <span class="ep-publics">
+          ${e.public !== null && e.public !== undefined ? `<span class="ep-public" title="${esc(source)} rating">${icons.star}${e.public.toFixed(1)}</span>` : ''}
+          ${e.imdb !== null && e.imdb !== undefined ? `<span class="ep-imdb" title="IMDb rating"><b>IMDb</b>${e.imdb.toFixed(1)}</span>` : ''}
+        </span>
         ${scoreHTML(e.rating)}
         <button class="ep-check" data-check aria-label="Toggle watched">${icons.check}</button>
       </li>`;
@@ -283,7 +288,10 @@ export async function render(root, id) {
         dateField.hidden = !watched.checked;
         watched.onchange = () => { dateField.hidden = !watched.checked; };
 
-        const drawCompare = () => { $('.ep-compare').innerHTML = compareHTML(ep.public, rating, source, ep.publicVotes); };
+        const drawCompare = () => {
+          $('.ep-compare').innerHTML = compareHTML(ep.public, rating, source, ep.publicVotes)
+            + (ep.imdb !== null && ep.imdb !== undefined ? compareHTML(ep.imdb, rating, 'IMDb', ep.imdbVotes) : '');
+        };
         $('.ep-rating').appendChild(createRatingInput({
           value: rating,
           label: 'Episode rating',

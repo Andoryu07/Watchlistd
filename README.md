@@ -64,13 +64,16 @@ GitHub outage can't affect it, and the installed app keeps working offline.
 ### IMDb ratings
 
 Title pages show the IMDb rating (linking to the title on imdb.com) next to
-the TMDB score, and the library can be sorted by it. IMDb has no API a
-browser can use, so `.github/workflows/imdb-ratings.yml` downloads IMDb's
-official [ratings dataset](https://developer.imdb.com/non-commercial-datasets/)
-once a day and splits it into 1000 small files on the `imdb-ratings` branch
-(`scripts/imdb-shards.mjs`). The app looks a title up by its IMDb id (from
+the TMDB score, and the library can be sorted by it. Shows also get IMDb
+ratings for every episode: in the episode list, the episode sheet, the season
+averages and as a source in the episode graph (Yours / TMDB / IMDb).
+
+IMDb has no API a browser can use, so `.github/workflows/imdb-ratings.yml`
+downloads IMDb's official [ratings and episode datasets](https://developer.imdb.com/non-commercial-datasets/)
+once a day and splits them into small files on the `imdb-ratings` branch
+(`scripts/imdb-shards.mjs`): `r/` for titles, `e/` for each show's episodes. The app looks a title up by its IMDb id (from
 TMDB or TVmaze), downloading only the ~12 KB file that id falls into, and
-stores the rating with the title so it also works offline. Ratings in the
+stores the ratings with the title so they also work offline. Ratings in the
 library are refreshed weekly.
 
 Information courtesy of IMDb (https://www.imdb.com). Used with permission.

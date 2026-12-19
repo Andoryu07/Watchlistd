@@ -1,7 +1,7 @@
 name: IMDb ratings
 
-# Once a day: download IMDb's official ratings dataset, split it into small
-# per-title lookup files and publish them on the `imdb-ratings` branch, where
+# Once a day: download IMDb's official ratings and episode datasets, split them
+# into small per-title and per-show lookup files and publish them on the `imdb-ratings` branch, where
 # the app reads them through raw.githubusercontent.com. The branch is
 # replaced on every run, so it never grows a history.
 
@@ -32,11 +32,13 @@ jobs:
         with:
           node-version: 24
 
-      - name: Download IMDb ratings
-        run: curl -sSfL --retry 3 -o "$RUNNER_TEMP/title.ratings.tsv.gz" https://datasets.imdbws.com/title.ratings.tsv.gz
+      - name: Download IMDb ratings and episode lists
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/title.ratings.tsv.gz" https://datasets.imdbws.com/title.ratings.tsv.gz
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/title.episode.tsv.gz" https://datasets.imdbws.com/title.episode.tsv.gz
 
       - name: Split into lookup files
-        run: node scripts/imdb-shards.mjs "$RUNNER_TEMP/title.ratings.tsv.gz" "$RUNNER_TEMP/imdb"
+        run: node scripts/imdb-shards.mjs "$RUNNER_TEMP/title.ratings.tsv.gz" "$RUNNER_TEMP/imdb" "$RUNNER_TEMP/title.episode.tsv.gz"
 
       - name: Publish to the imdb-ratings branch
         working-directory: ${{ runner.temp }}/imdb

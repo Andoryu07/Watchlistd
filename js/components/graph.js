@@ -104,12 +104,13 @@ function lineChartHTML(show, width) {
 
 /** Copy of the show whose episode `rating` is the chosen source's score. */
 function project(show, source) {
-  if (source !== 'public') return show;
+  if (source === 'mine') return show;
+  const field = source === 'imdb' ? 'imdb' : 'public';
   return {
     ...show,
     seasons: show.seasons.map((s) => ({
       ...s,
-      episodes: s.episodes.map((e) => ({ ...e, rating: e.public ?? null, watched: false })),
+      episodes: s.episodes.map((e) => ({ ...e, rating: e[field] ?? null, watched: false })),
     })),
   };
 }
@@ -122,18 +123,23 @@ function project(show, source) {
 export function renderGraph(container, show, { onPick = () => {}, publicLabel = 'Public' } = {}) {
   if (!show.seasons.length) { container.innerHTML = ''; return; }
   let view = localStorage.getItem(VIEW_KEY) || 'grid';
-  const hasPublic = show.seasons.some((s) => s.episodes.some((e) => e.public !== null && e.public !== undefined));
-  let source = hasPublic ? localStorage.getItem(SOURCE_KEY) || 'mine' : 'mine';
+  const has = (field) => show.seasons.some((s) => s.episodes.some((e) => e[field] !== null && e[field] !== undefined));
+  const hasPublic = has('public');
+  const hasImdb = has('imdb');
+  const sources = ['mine', ...(hasPublic ? ['public'] : []), ...(hasImdb ? ['imdb'] : [])];
+  let source = localStorage.getItem(SOURCE_KEY) || 'mine';
+  if (!sources.includes(source)) source = 'mine';
 
   container.innerHTML = `
     <section class="card graph-card">
       <div class="card-head">
         <h2 class="card-title">Episode ratings</h2>
         <div class="graph-controls">
-          ${hasPublic ? `
+          ${sources.length > 1 ? `
           <div class="segmented segmented-sm" data-group="source">
             <button data-source="mine">Yours</button>
-            <button data-source="public">${esc(publicLabel)}</button>
+            ${hasPublic ? `<button data-source="public">${esc(publicLabel)}</button>` : ''}
+            ${hasImdb ? '<button data-source="imdb">IMDb</button>' : ''}
           </div>` : ''}
           <div class="segmented segmented-sm" data-group="view">
             <button data-view="grid">Grid</button>

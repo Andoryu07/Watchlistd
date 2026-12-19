@@ -227,3 +227,29 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
 }
 .imdb-chip:hover { transform: rotate(0deg) translate(-1px, -1px); box-shadow: 4px 4px 0 var(--shadow); }
 .imdb-chip:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--shadow); }
+
+/* Episode rows: TMDB star and IMDb score stacked beside your score */
+.ep-publics { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; }
+.ep-publics:empty { display: none; }
+.ep-imdb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+.ep-imdb b {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: #f5c518;
+  color: #141210;
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.5;
+}
+/* Four summary figures fit on a phone when the labels can wrap */
+.ep-summary { flex-wrap: wrap; }
+.ep-summary > div { min-width: 62px; }

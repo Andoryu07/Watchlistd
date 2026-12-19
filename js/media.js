@@ -23,7 +23,7 @@ async function fetchDetails(type, sourceId) {
 }
 
 // Episode fields that come from the metadata source (refreshed on update).
-const EPISODE_META = ['overview', 'still', 'runtime', 'public', 'publicVotes'];
+const EPISODE_META = ['overview', 'still', 'runtime', 'public', 'publicVotes', 'imdb', 'imdbVotes'];
 const metaOf = (e) => Object.fromEntries(EPISODE_META.map((k) => [k, e[k] ?? null]));
 
 const blankEpisode = (e) => ({
@@ -97,7 +97,11 @@ export function mergeEpisodes(show, freshSeasons) {
       old.delete(`${s.number}x${e.number}`);
       if (!prev) added++;
       return prev
-        ? { ...prev, title: e.title || prev.title, airdate: e.airdate || prev.airdate, ...metaOf(e) }
+        ? {
+          ...prev, title: e.title || prev.title, airdate: e.airdate || prev.airdate, ...metaOf(e),
+          // An IMDb lookup that failed this time leaves the stored ratings alone.
+          ...(e.imdb === undefined ? { imdb: prev.imdb ?? null, imdbVotes: prev.imdbVotes ?? null } : {}),
+        }
         : blankEpisode(e);
     }),
   }));
@@ -150,6 +154,7 @@ export function isStale(item) {
   if (!item.sourceId) return false;
   if (item.pendingSync) return true; // added offline from the catalog
   if (item.imdbId === undefined && !item.manual) return true; // saved before IMDb ratings
+  if (item.type === 'show' && item.imdbId && item.seasons?.[0]?.episodes?.[0] && item.seasons[0].episodes[0].imdb === undefined) return true; // before IMDb episode ratings
   if (item.cast === undefined) return true; // added before cast & recommendations existed
   if (item.cast?.length && item.cast[0].pid === undefined) return true; // cast saved before person links
   return !item.detailsFetchedAt || Date.now() - new Date(item.detailsFetchedAt).getTime() > STALE_MS;
