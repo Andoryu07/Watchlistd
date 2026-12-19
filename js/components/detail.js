@@ -104,7 +104,10 @@ export async function previewGate(root, type, ref, rerender) {
 
 /** Note shown on preview pages, removed as soon as the title is saved. */
 export function previewNoteHTML(item) {
-  return item.preview ? `<p class="preview-note" id="preview-note">${icons.plus}<span>Not in your library yet — rate it, log it or add it to your watchlist to save it.</span></p>` : '';
+  const offline = item.pendingSync
+    ? `<p class="preview-note offline-note" id="offline-note"><span class="stamp-mini">Offline</span><span>From the offline catalog — cast, runtime${item.type === 'show' ? ', episodes' : ''} and more load once you're back online.</span></p>`
+    : '';
+  return offline + (item.preview ? `<p class="preview-note" id="preview-note">${icons.plus}<span>Not in your library yet — rate it, log it or add it to your watchlist to save it.</span></p>` : '');
 }
 
 export function watchPreviewSave(root, item, onSaved = () => {}) {

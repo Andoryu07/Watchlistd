@@ -5,6 +5,7 @@ import * as db from '../db.js';
 import { scoreHTML } from '../components/rating.js';
 import { countUp, pop } from '../motion.js';
 import { reviewCount } from '../letterboxd.js';
+import { offlineCardHTML, bindOfflineCard } from '../components/offline.js';
 import { THEMES, ACCENTS, getTheme, getAccent, setTheme, setAccent } from '../theme.js';
 import {
   FILE_MODES, getFileMode, setFileMode, lastFileBackup, exportToFile, listSnapshots,
@@ -147,6 +148,8 @@ export async function render(root) {
         </li>`).join('')}</ul>` : '<p class="faint small">No snapshots yet — the first one is made automatically once you have something in your library.</p>'}
     </section>
 
+    ${offlineCardHTML()}
+
     <section class="card">
       <h2 class="card-title">Movie database (TMDB)</h2>
       <p class="muted small">
@@ -174,6 +177,7 @@ export async function render(root) {
     <p class="faint small center app-footer">Movies & TV · all data stays on this device</p>`;
 
   countUp(root);
+  bindOfflineCard(root);
 
   // ---------- Appearance ----------
   root.querySelector('#theme').addEventListener('click', (e) => {

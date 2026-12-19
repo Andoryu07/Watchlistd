@@ -42,7 +42,8 @@ as a Progressive Web App (PWA). No account, no server, no social features.
 - **Animations** – page transitions with posters morphing into the title page,
   swipe-to-close sheets and small touches throughout (turned off automatically
   if the device asks for reduced motion)
-- Works offline once loaded; posters are cached as you browse
+- **Offline mode** – your library always works offline; download the catalog
+  (Settings → Offline mode) to search and open titles without a connection too
 
 ## Where the data lives
 
@@ -58,6 +59,28 @@ Movie/show details are looked up online only when you search and add a title:
 
 GitHub only hosts the app's code. Your library never leaves the device, so a
 GitHub outage can't affect it, and the installed app keeps working offline.
+
+### Offline mode
+
+Settings → Offline mode downloads a catalog of TMDB's best-known titles
+(needs the TMDB key) into a separate IndexedDB database, so search and title
+pages work with no connection:
+
+| Size    | Movies with at least | Shows with at least |
+|---------|----------------------|---------------------|
+| Popular | 1000 votes           | 300 votes           |
+| Broad   | 150 votes            | 60 votes            |
+| Huge    | 30 votes             | 15 votes            |
+
+Settings shows how many titles each size holds before you download (roughly
+0.6 KB per title). While you're offline, search uses the catalog. Titles
+you add are saved from the catalog's data and marked for syncing, and their
+cast, runtime and episode lists are fetched as soon as you're back online.
+While online, the catalog picks up new releases once a week and keeps every
+title you search for. It isn't part of backups and can be removed at any time.
+
+"Save library images" stores every poster and backdrop of your library for
+offline viewing. Other images are cached as you browse.
 
 ### Automatic backups
 
@@ -145,6 +168,7 @@ js/backup.js            automatic daily snapshots and backup files
 js/stats.js             watch-time statistics
 js/achievements.js      achievement badges and unlock tracking
 js/api.js               TMDB / TVmaze lookups
+js/catalog.js           offline catalog: download, search index, weekly top-up
 js/media.js             creating and updating movie/show records
 js/components/          rating input, episode graph, diary logging, shared detail UI
 js/views/               library, search, movie, show, diary, watchlist, settings

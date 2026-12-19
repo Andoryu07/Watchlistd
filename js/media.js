@@ -3,6 +3,23 @@
 import * as db from './db.js';
 import { uid } from './utils.js';
 import { getMovieDetails, getShowDetails, MissingKeyError } from './api.js';
+import * as catalog from './catalog.js';
+
+/**
+ * Full details from the database, or, when that can't be reached, the offline
+ * catalog's copy (flagged `pendingSync`; the rest is fetched once online).
+ */
+async function fetchDetails(type, sourceId) {
+  try {
+    return type === 'movie' ? await getMovieDetails(sourceId) : await getShowDetails(sourceId);
+  } catch (err) {
+    if (err.offline || !navigator.onLine) {
+      const offline = await catalog.details(type, sourceId);
+      if (offline) return offline;
+    }
+    throw err;
+  }
+}
 
 // Episode fields that come from the metadata source (refreshed on update).
 const EPISODE_META = ['overview', 'still', 'runtime', 'public', 'publicVotes'];
@@ -112,6 +129,7 @@ export async function refreshShow(show) {
   const details = await getShowDetails(show.sourceId);
   const { seasons, ...meta } = details;
   applyMeta(show, meta);
+  delete show.pendingSync;
   const added = mergeEpisodes(show, seasons);
   await db.putRaw('shows', show);
   return added;
@@ -120,6 +138,7 @@ export async function refreshShow(show) {
 /** Re-download details (public rating, runtime, ...) for a stored movie. */
 export async function refreshMovie(movie) {
   applyMeta(movie, await getMovieDetails(movie.sourceId));
+  delete movie.pendingSync;
   await db.putRaw('movies', movie);
 }
 
@@ -128,6 +147,7 @@ const STALE_MS = 3 * 24 * 60 * 60 * 1000;
 /** True when an item from a database hasn't had its details refreshed lately. */
 export function isStale(item) {
   if (!item.sourceId) return false;
+  if (item.pendingSync) return true; // added offline from the catalog
   if (item.cast === undefined) return true; // added before cast & recommendations existed
   if (item.cast?.length && item.cast[0].pid === undefined) return true; // cast saved before person links
   return !item.detailsFetchedAt || Date.now() - new Date(item.detailsFetchedAt).getTime() > STALE_MS;
@@ -138,7 +158,7 @@ export function isStale(item) {
  * Resolves true when the item was updated. Never throws.
  */
 export async function refreshIfStale(item) {
-  if (!isStale(item) || !navigator.onLine) return false;
+  if (!isStale(item) || !navigator.onLine || item.preview) return false;
   try {
     if (item.type === 'movie') await refreshMovie(item);
     else await refreshShow(item);
@@ -164,15 +184,17 @@ export async function loadTitle(type, ref) {
   if (!ref.includes(':')) return db.get(store, ref);
   const own = await db.findBySource(store, ref);
   if (own) return own;
-  if (previews.has(ref)) return previews.get(ref);
-  const record = type === 'movie' ? newMovie(await getMovieDetails(ref)) : newShow(await getShowDetails(ref));
+  if (hasPreview(ref)) return previews.get(ref);
+  const details = await fetchDetails(type, ref);
+  const record = type === 'movie' ? newMovie(details) : newShow(details);
   record.preview = true;
   previews.set(ref, record);
   return record;
 }
 
 /** Link to a title's page: the library copy if there is one, else a preview. */
-export const hasPreview = (ref) => previews.has(ref);
+// Offline previews (from the catalog) are replaced by the full version once online.
+export const hasPreview = (ref) => previews.has(ref) && !(previews.get(ref).pendingSync && navigator.onLine);
 
 export function titleHref(result, own) {
   return `#/${result.type}/${own ? own.id : result.sourceId}`;
@@ -200,11 +222,36 @@ export async function addFromSearch(result, extra = {}) {
     }
     return existing;
   }
-  const record = result.type === 'movie'
-    ? newMovie(await getMovieDetails(result.sourceId))
-    : newShow(await getShowDetails(result.sourceId));
+  const details = await fetchDetails(result.type, result.sourceId);
+  const record = result.type === 'movie' ? newMovie(details) : newShow(details);
   Object.assign(record, extra);
   return db.put(store, record);
+}
+
+/**
+ * Fetch the full details of titles added while offline. Runs at start-up and
+ * whenever the connection comes back. Resolves the number of titles updated.
+ */
+let syncing = null;
+export function syncPending() {
+  if (syncing || !navigator.onLine) return syncing || Promise.resolve(0);
+  syncing = (async () => {
+    const [movies, shows] = await Promise.all([db.getAll('movies'), db.getAll('shows')]);
+    let updated = 0;
+    for (const item of [...movies, ...shows].filter((x) => x.pendingSync && x.sourceId)) {
+      try {
+        if (item.type === 'movie') await refreshMovie(item);
+        else await refreshShow(item);
+        updated++;
+      } catch (err) {
+        if (err instanceof MissingKeyError || err.offline) break;
+        console.warn('Sync failed for', item.title, err);
+      }
+    }
+    if (updated) window.dispatchEvent(new CustomEvent('library-synced', { detail: { updated } }));
+    return updated;
+  })().finally(() => { syncing = null; });
+  return syncing;
 }
 
 /** Generate an empty episode list from counts like [10, 8, 12]. */

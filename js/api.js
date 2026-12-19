@@ -33,12 +33,15 @@ async function getJSON(url, options) {
   try {
     res = await fetch(url, options);
   } catch {
-    throw new Error('Network error. Are you offline?');
+    const err = new Error('Network error. Are you offline?');
+    err.offline = true;
+    throw err;
   }
   if (!res.ok) {
-    if (res.status === 401) throw new Error('TMDB rejected the API key. Check it in Settings.');
-    if (res.status === 404) throw new Error('Not found.');
-    throw new Error(`Request failed (${res.status}).`);
+    const err = new Error(res.status === 401 ? 'TMDB rejected the API key. Check it in Settings.'
+      : res.status === 404 ? 'Not found.' : `Request failed (${res.status}).`);
+    err.status = res.status;
+    throw err;
   }
   return res.json();
 }
@@ -111,6 +114,7 @@ export async function searchMovies(query) {
     year: yearOf(m.release_date),
     poster: tmdbImg(m.poster_path),
     overview: m.overview || '',
+    raw: m,
   }));
 }
 
@@ -124,6 +128,7 @@ export async function searchShows(query) {
       year: yearOf(s.first_air_date),
       poster: tmdbImg(s.poster_path),
       overview: s.overview || '',
+      raw: s,
     }));
   }
   const data = await getJSON(`${TVMAZE_API}/search/shows?q=${encodeURIComponent(query)}`);
@@ -482,6 +487,22 @@ export async function discover(type, genreId, sort = 'popular', page = 1) {
   const data = await tmdb(`/discover/${type === 'movie' ? 'movie' : 'tv'}`, params);
   return { results: recsOf(data, type, 20), totalPages: Math.min(data.total_pages || 1, 500) };
 }
+
+/**
+ * One raw page of TMDB discover results, used to download the offline
+ * catalog: titles with at least `minVotes` votes, most voted first,
+ * optionally limited to a release date range ('YYYY-MM-DD').
+ */
+export function discoverRaw(type, { minVotes, from, to, page = 1 }) {
+  const field = type === 'movie' ? 'primary_release_date' : 'first_air_date';
+  const params = { sort_by: 'vote_count.desc', 'vote_count.gte': minVotes, include_adult: 'false', page };
+  if (from) params[`${field}.gte`] = from;
+  if (to) params[`${field}.lte`] = to;
+  return tmdb(`/discover/${type === 'movie' ? 'movie' : 'tv'}`, params);
+}
+
+/** TMDB image URL for a stored path (the catalog keeps bare paths to save space). */
+export { tmdbImg };
 
 // ---------- Matching titles from other apps ----------
 

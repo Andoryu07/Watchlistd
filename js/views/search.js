@@ -5,6 +5,7 @@ import { shelfHTML, bindShelf } from '../components/detail.js';
 import { qaButtonsHTML, bindQuickActions } from '../components/quick.js';
 import { addFromSearch, newMovie, newShow, seasonsFromCounts, titleHref, inLibrary } from '../media.js';
 import * as db from '../db.js';
+import * as catalog from '../catalog.js';
 
 const STATE_KEY = 'search-state';
 
@@ -53,8 +54,12 @@ export async function render(root) {
     state.query = q;
     saveState(state);
     const id = ++searchId;
+    const hasCatalog = await catalog.isAvailable();
+    if (id !== searchId) return;
     if (!q) {
-      if (hasTmdb()) {
+      if (!navigator.onLine && hasCatalog) {
+        showPopularOffline(id);
+      } else if (hasTmdb()) {
         showTrending(id);
       } else {
         out.innerHTML = state.type === 'movie'
@@ -63,23 +68,55 @@ export async function render(root) {
       }
       return;
     }
-    out.innerHTML = `<ul class="result-list">${'<li class="result skeleton"><div class="poster poster-sm"></div><div class="result-body"><div class="sk-line"></div><div class="sk-line short"></div></div></li>'.repeat(5)}</ul>`;
+    // The offline catalog answers instantly; online results replace it when they arrive.
+    const local = hasCatalog ? await catalog.search(state.type, q) : [];
+    if (id !== searchId) return;
+    const offline = !navigator.onLine;
+    if (local.length || offline) await showList(id, local, offline ? offlineHint(hasCatalog, local.length) : '');
+    else out.innerHTML = `<ul class="result-list">${'<li class="result skeleton"><div class="poster poster-sm"></div><div class="result-body"><div class="sk-line"></div><div class="sk-line short"></div></div></li>'.repeat(5)}</ul>`;
+    if (offline) return;
     try {
       const list = state.type === 'movie' ? await searchMovies(q) : await searchShows(q);
       if (id !== searchId) return;
-      results = list;
-      const inLib = await libraryIds();
-      if (id !== searchId) return;
-      lastLib = inLib;
-      out.innerHTML = list.length
-        ? `<ul class="result-list">${list.map((r, i) => resultRow(r, i, inLib.get(r.sourceId))).join('')}</ul>`
-        : emptyState({ icon: icons.search, title: 'No results', text: 'Try a different spelling, or add it manually.' });
+      catalog.remember(state.type, list).catch(() => {});
+      await showList(id, list.map(({ raw, ...r }) => r));
     } catch (err) {
       if (id !== searchId) return;
-      out.innerHTML = err instanceof MissingKeyError
-        ? `<p class="hint">${esc(err.message)} <a class="link" href="#/settings">Open Settings</a></p>`
-        : `<p class="hint error">${esc(err.message)}</p>`;
+      if (err.offline) {
+        await showList(id, local, offlineHint(hasCatalog, local.length));
+      } else if (local.length && err instanceof MissingKeyError) {
+        // Keep the catalog results.
+      } else {
+        out.innerHTML = err instanceof MissingKeyError
+          ? `<p class="hint">${esc(err.message)} <a class="link" href="#/settings">Open Settings</a></p>`
+          : `<p class="hint error">${esc(err.message)}</p>`;
+      }
     }
+  }
+
+  function offlineHint(hasCatalog, count) {
+    if (!hasCatalog) return `<p class="hint offline-hint">You're offline. Download the offline catalog in <a class="link" href="#/settings">Settings</a> to search without a connection.</p>`;
+    return `<p class="hint offline-hint"><span class="stamp-mini">Offline</span> ${count ? 'Results from your downloaded catalog.' : 'Nothing in your downloaded catalog matches.'} Titles you add now get their full details once you're back online.</p>`;
+  }
+
+  async function showList(id, list, hint = '') {
+    const inLib = await libraryIds();
+    if (id !== searchId) return;
+    results = list;
+    lastLib = inLib;
+    out.innerHTML = hint + (list.length
+      ? `<ul class="result-list">${list.map((r, i) => resultRow(r, i, inLib.get(r.sourceId))).join('')}</ul>`
+      : hint ? '' : emptyState({ icon: icons.search, title: 'No results', text: 'Try a different spelling, or add it manually.' }));
+  }
+
+  /** Offline stand-in for trending: the best-known titles in the catalog. */
+  async function showPopularOffline(id) {
+    const list = await catalog.popular(state.type);
+    if (id !== searchId) return;
+    const lib = await libraryIds();
+    if (id !== searchId) return;
+    out.innerHTML = offlineHint(true, list.length) + shelfHTML(list, lib, `Popular ${state.type === 'movie' ? 'movies' : 'shows'}`, { layout: 'grid' });
+    bindShelf(out.querySelector('.recs'), list, lib);
   }
 
   /** Trending titles shown while the search box is empty (cached for an hour). */
@@ -96,7 +133,9 @@ export async function render(root) {
         list = await trending(state.type);
         sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), list }));
       } catch {
-        if (id === searchId) out.innerHTML = '';
+        if (id !== searchId) return;
+        if (await catalog.isAvailable()) showPopularOffline(id);
+        else out.innerHTML = '';
         return;
       }
     }

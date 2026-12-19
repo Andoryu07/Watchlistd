@@ -655,3 +655,63 @@ body.overlay-top .topbar { background: transparent; }
   .tabbar a span { font-size: 0.8rem; }
   .tabbar a.tab-add { width: 52px; height: 52px; }
 }
+
+/* ---------- Offline ---------- */
+/* A red rubber stamp in the top bar while there's no connection */
+.offline-stamp {
+  display: none;
+  flex: none;
+  align-self: center;
+  padding: 3px 8px;
+  border: 2px solid var(--stamp);
+  border-radius: 6px;
+  color: var(--stamp);
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-6deg);
+}
+body.is-offline .offline-stamp { display: inline-block; }
+.stamp-mini {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border: 2px solid var(--stamp);
+  border-radius: 5px;
+  color: var(--stamp);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-4deg);
+  vertical-align: 1px;
+}
+.offline-hint { margin: 4px 0 12px; }
+.offline-note { align-items: center; }
+
+.cat-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 6px; }
+.cat-stats > div {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 10px 12px;
+  border: var(--bw) solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.cat-stats b { font-size: 1.35rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cat-stats span, .mono-label {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.cat-tiers { margin-top: 12px; }
+.cat-progress { margin: 4px 0 12px; }
+.cat-progress .progress { height: 14px; margin-top: 10px; }
+.cat-progress p { margin: 8px 0 0; }
+.cat-images { margin-top: 18px; padding-top: 14px; border-top: 2px dashed var(--line); }
+.cat-images h3 { margin: 0 0 4px; }

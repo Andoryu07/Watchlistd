@@ -2,7 +2,7 @@
 // App files are served stale-while-revalidate (updates show on next launch),
 // posters are cached on first view, API requests always go to the network.
 
-const VERSION = 'v17';
+const VERSION = 'v18';
 const APP_CACHE = `app-${VERSION}`;
 const IMG_CACHE = 'images';
 const IMG_CACHE_LIMIT = 600;
@@ -20,6 +20,7 @@ const APP_FILES = [
   './js/backup.js',
   './js/stats.js',
   './js/api.js',
+  './js/catalog.js',
   './js/db.js',
   './js/letterboxd.js',
   './js/media.js',
@@ -31,6 +32,7 @@ const APP_FILES = [
   './js/components/badge.js',
   './js/components/barchart.js',
   './js/components/continue.js',
+  './js/components/offline.js',
   './js/components/detail.js',
   './js/components/graph.js',
   './js/components/libfilters.js',
@@ -89,9 +91,10 @@ async function trimCache(name, limit) {
 }
 
 async function cacheFirstImage(request) {
-  const cache = await caches.open(IMG_CACHE);
-  const hit = await cache.match(request);
+  // Also finds images saved for offline use from Settings ('images-saved').
+  const hit = await caches.match(request.url);
   if (hit) return hit;
+  const cache = await caches.open(IMG_CACHE);
   const res = await fetch(request);
   if (res.ok || res.type === 'opaque') {
     cache.put(request, res.clone()).then(() => trimCache(IMG_CACHE, IMG_CACHE_LIMIT));

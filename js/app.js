@@ -3,6 +3,8 @@
 import { setTopbar, emptyState, icons, showBanner, toast } from './ui.js';
 import { runDailyBackup, exportToFile, snoozeReminder } from './backup.js';
 import { requestPersistence } from './db.js';
+import { syncPending } from './media.js';
+import { refreshIfDue as refreshCatalog } from './catalog.js';
 import { applyTheme } from './theme.js';
 import { withTransition, tagPoster, moveTabIndicator, markLoadedImages } from './motion.js';
 
@@ -139,6 +141,20 @@ applyTheme();
 if (!location.hash) location.replace(DEFAULT_ROUTE);
 router();
 requestPersistence();
+
+// ---------- Offline / back online ----------
+function onConnectivity() {
+  const offline = !navigator.onLine;
+  document.body.classList.toggle('is-offline', offline);
+  if (offline) return;
+  // Titles added offline get their full details; the catalog gets new releases.
+  syncPending().then((n) => { if (n) toast(`Updated ${n} title${n === 1 ? '' : 's'} added offline`); }).catch(() => {});
+  refreshCatalog().catch(() => {});
+}
+window.addEventListener('online', () => setTimeout(onConnectivity, 1500));
+window.addEventListener('offline', onConnectivity);
+document.body.classList.toggle('is-offline', !navigator.onLine);
+setTimeout(onConnectivity, 4000);
 
 // ---------- Achievement unlocks ----------
 let achTimer = null;
