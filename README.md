@@ -71,7 +71,9 @@ averages and as a source in the episode graph (Yours / TMDB / IMDb).
 IMDb has no API a browser can use, so `.github/workflows/imdb-ratings.yml`
 downloads IMDb's official [ratings and episode datasets](https://developer.imdb.com/non-commercial-datasets/)
 once a day and splits them into small files on the `imdb-ratings` branch
-(`scripts/imdb-shards.mjs`): `r/` for titles, `e/` for each show's episodes. The app looks a title up by its IMDb id (from
+(`scripts/imdb-shards.mjs`): `r/` for titles, `e/` for each show's episodes,
+and `t/movie.json` / `t/show.json` with the ratings keyed by TMDB id (using
+[Wikidata](https://www.wikidata.org)'s TMDB–IMDb links) for the offline catalog. The app looks a title up by its IMDb id (from
 TMDB or TVmaze), downloading only the ~12 KB file that id falls into, and
 stores the ratings with the title so they also work offline. Ratings in the
 library are refreshed weekly.
@@ -91,7 +93,8 @@ pages work with no connection:
 | Huge    | 30 votes             | 15 votes            |
 
 Settings shows how many titles each size holds before you download (roughly
-0.6 KB per title). While you're offline, search uses the catalog. Titles
+0.6 KB per title). The download also tags every title with its IMDb rating
+(two files, about 2 MB, refreshed weekly). While you're offline, search uses the catalog. Titles
 you add are saved from the catalog's data and marked for syncing, and their
 cast, runtime and episode lists are fetched as soon as you're back online.
 While online, the catalog picks up new releases once a week and keeps every

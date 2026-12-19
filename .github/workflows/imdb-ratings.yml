@@ -37,8 +37,34 @@ jobs:
           curl -sSfL --retry 3 -o "$RUNNER_TEMP/title.ratings.tsv.gz" https://datasets.imdbws.com/title.ratings.tsv.gz
           curl -sSfL --retry 3 -o "$RUNNER_TEMP/title.episode.tsv.gz" https://datasets.imdbws.com/title.episode.tsv.gz
 
+      # TMDB <-> IMDb id links (for the offline catalog, which only knows TMDB ids)
+      - name: Download TMDB-IMDb links from Wikidata
+        continue-on-error: true
+        env:
+          UA: "Watchlistd-ratings/1.0 (https://github.com/${{ github.repository }})"
+        run: |
+          links() {
+            curl -sSfL --retry 3 --retry-delay 30 -m 240 -G https://query.wikidata.org/sparql \
+              --data-urlencode "query=SELECT ?tmdb ?imdb WHERE { ?item wdt:$1 ?tmdb; wdt:P345 ?imdb . }" \
+              -H "Accept: text/tab-separated-values" -H "User-Agent: $UA" -o "$2"
+          }
+          links P4947 "$RUNNER_TEMP/wd-movie.tsv"
+          links P4983 "$RUNNER_TEMP/wd-show.tsv"
+
       - name: Split into lookup files
-        run: node scripts/imdb-shards.mjs "$RUNNER_TEMP/title.ratings.tsv.gz" "$RUNNER_TEMP/imdb" "$RUNNER_TEMP/title.episode.tsv.gz"
+        run: |
+          ARGS=(--episodes "$RUNNER_TEMP/title.episode.tsv.gz")
+          for t in movie show; do
+            f="$RUNNER_TEMP/wd-$t.tsv"
+            if [ -f "$f" ] && [ "$(wc -l < "$f")" -gt 1000 ]; then ARGS+=(--tmdb-$t "$f"); fi
+          done
+          node scripts/imdb-shards.mjs "$RUNNER_TEMP/title.ratings.tsv.gz" "$RUNNER_TEMP/imdb" "${ARGS[@]}"
+          # Wikidata down today? Keep yesterday's TMDB-keyed files.
+          mkdir -p "$RUNNER_TEMP/imdb/t"
+          for t in movie show; do
+            [ -f "$RUNNER_TEMP/imdb/t/$t.json" ] || curl -sSfL -o "$RUNNER_TEMP/imdb/t/$t.json" \
+              "https://raw.githubusercontent.com/${{ github.repository }}/imdb-ratings/t/$t.json" || true
+          done
 
       - name: Publish to the imdb-ratings branch
         working-directory: ${{ runner.temp }}/imdb

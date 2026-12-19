@@ -43,10 +43,13 @@ function publicRingHTML(item) {
 /** Yellow IMDb badge linking to the title on imdb.com. */
 export function imdbChipHTML(item) {
   const r = item.imdbRating;
-  if (!item.imdbId || !r) return '';
+  if (!r) return '';
   const short = r.votes >= 1e6 ? `${(r.votes / 1e6).toFixed(1).replace(/\.0$/, '')}M` : r.votes >= 1e3 ? `${Math.round(r.votes / 1e3)}k` : String(r.votes);
-  return `<a class="imdb-chip" href="${imdbUrl(item.imdbId)}" target="_blank" rel="noopener" title="IMDb rating · ${formatVotes(r.votes)}">`
-    + `<b>IMDb</b><span>${formatRating(r.value)}</span><small>${short}</small></a>`;
+  const inner = `<b>IMDb</b><span>${formatRating(r.value)}</span><small>${short}</small>`;
+  // Titles opened from the offline catalog know the rating but not the IMDb id yet.
+  return item.imdbId
+    ? `<a class="imdb-chip" href="${imdbUrl(item.imdbId)}" target="_blank" rel="noopener" title="IMDb rating · ${formatVotes(r.votes)}">${inner}</a>`
+    : `<span class="imdb-chip" title="IMDb rating · ${formatVotes(r.votes)}">${inner}</span>`;
 }
 
 /** TMDB / TVmaze and IMDb comparison lines under the rating input. */

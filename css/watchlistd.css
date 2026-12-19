@@ -282,3 +282,4 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
 @media (hover: hover) { .lib-hits a:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--shadow); } }
 .lib-hit-body { flex: 1; min-width: 0; }
 .lib-hit-body .result-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.result-imdb { margin-left: 4px; vertical-align: 1px; }

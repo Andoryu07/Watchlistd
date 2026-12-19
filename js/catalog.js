@@ -15,6 +15,9 @@ const CHUNK = 2000; // index rows per stored chunk
 const CONCURRENCY = 6;
 const REFRESH_DAYS = 7;
 const MAX_PAGES = 500; // TMDB serves at most 500 pages per query
+// IMDb ratings keyed by TMDB id, published daily by .github/workflows/imdb-ratings.yml
+const IMDB_URL = 'https://raw.githubusercontent.com/Andoryu07/Watchlistd/imdb-ratings/t/';
+const IMDB_REFRESH_DAYS = 7;
 
 /** Sizes on offer: the minimum number of votes a title needs. */
 export const TIERS = {
@@ -119,6 +122,7 @@ function asResult(rec) {
     poster: tmdbImg(rec.p),
     overview: rec.ov || '',
     publicScore: rec.c > 0 ? Math.round(rec.v * 10) / 10 : null,
+    imdbScore: rec.i ? rec.i[0] : null,
     fromCatalog: true,
   };
 }
@@ -143,7 +147,8 @@ async function asDetails(rec) {
     backdrop: tmdbImg(rec.b, 'w1280'),
     overview: rec.ov || '',
     genres,
-    public: rec.c > 0 ? { value: Math.round(rec.v * 10) / 10, votes: rec.c, source: 'TMDB' } : null,
+    publicRating: rec.c > 0 ? { value: Math.round(rec.v * 10) / 10, votes: rec.c, source: 'TMDB' } : null,
+    imdbRating: rec.i ? { value: rec.i[0], votes: rec.i[1] } : null,
     pendingSync: true,
   };
 }
@@ -286,6 +291,12 @@ export async function remember(type, results) {
   if (!(await isAvailable())) return;
   const recs = results.filter((r) => r.raw && r.sourceId?.startsWith('tmdb:')).map((r) => compact(type, r.raw));
   if (!recs.length) return;
+  // Keep the IMDb rating of titles that are already in the catalog.
+  const s = await store('titles');
+  await Promise.all(recs.map(async (r) => {
+    const old = await done(s.get(r.k)).catch(() => null);
+    if (old?.i) r.i = old.i;
+  }));
   await putRecords(recs);
   scheduleIndexSave();
 }
@@ -413,6 +424,11 @@ export function download(tierKey = 'broad', { since = null, quiet = false } = {}
       }
       await ctx.flush();
       await saveIndex();
+      if (!current.cancelled) {
+        current.progress.phase = 'IMDb ratings';
+        emit();
+        await refreshImdb().catch((err) => console.warn('IMDb ratings for the catalog failed', err));
+      }
       const now = new Date().toISOString();
       await setMeta({
         ...(await getMeta()),
@@ -442,9 +458,14 @@ export function download(tierKey = 'broad', { since = null, quiet = false } = {}
  * half (that's where new entries come from and where vote counts move).
  */
 export async function refreshIfDue() {
-  if (job || !navigator.onLine || !hasTmdb()) return false;
+  if (job || !navigator.onLine) return false;
   const meta = await getMeta();
   if (!meta?.complete) return false;
+  // IMDb ratings: weekly, no TMDB key needed
+  if (!meta.imdbAt || Date.now() - Date.parse(meta.imdbAt) > IMDB_REFRESH_DAYS * 86400000) {
+    await refreshImdb().catch((err) => console.warn('Catalog IMDb refresh failed', err));
+  }
+  if (!hasTmdb()) return false;
   const last = Date.parse(meta.refreshedAt || meta.fetchedAt || 0);
   if (Date.now() - last < REFRESH_DAYS * 86400000) return false;
   try {
@@ -454,6 +475,52 @@ export async function refreshIfDue() {
     console.warn('Catalog refresh failed', err);
     return false;
   }
+}
+
+/** IMDb scores for catalog titles: Map(sourceId -> rating). Used to tag online search results. */
+export async function imdbScores(type, sourceIds) {
+  const out = new Map();
+  try {
+    const s = await store('titles');
+    await Promise.all(sourceIds.map(async (sid) => {
+      const rec = await done(s.get(`${type}:${sid}`));
+      if (rec?.i) out.set(sid, rec.i[0]);
+    }));
+  } catch { /* no catalog */ }
+  return out;
+}
+
+/**
+ * Tag every catalog title with its IMDb rating. Downloads two files (~2 MB
+ * gzipped) with IMDb ratings keyed by TMDB id; needs no TMDB key.
+ */
+export async function refreshImdb() {
+  const [movie, show] = await Promise.all(TYPES.map(async (t) => {
+    const res = await fetch(`${IMDB_URL}${t}.json`);
+    if (!res.ok) throw new Error(`IMDb ratings unavailable (${res.status})`);
+    return res.json();
+  }));
+  const maps = { movie, show };
+  const db = await open();
+  const tx = db.transaction('titles', 'readwrite');
+  let count = 0;
+  tx.objectStore('titles').openCursor().onsuccess = (e) => {
+    const cursor = e.target.result;
+    if (!cursor) return;
+    const rec = cursor.value;
+    const r = maps[rec.t]?.[rec.k.slice(rec.t.length + 6)]; // "movie:tmdb:603" -> "603"
+    if (r) count++;
+    const before = rec.i ? rec.i.join() : '';
+    if ((r ? r.join() : '') !== before) {
+      if (r) rec.i = r;
+      else delete rec.i;
+      cursor.update(rec);
+    }
+    cursor.continue();
+  };
+  await txDone(tx);
+  await setMeta({ ...(await getMeta()), imdbAt: new Date().toISOString(), imdbCount: count });
+  return count;
 }
 
 /** Delete the downloaded catalog. */

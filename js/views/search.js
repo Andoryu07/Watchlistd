@@ -113,7 +113,14 @@ export async function render(root) {
       const list = state.type === 'movie' ? await searchMovies(q) : await searchShows(q);
       if (id !== searchId) return;
       catalog.remember(state.type, list).catch(() => {});
-      await showList(id, list.map(({ raw, ...r }) => r));
+      const clean = list.map(({ raw, ...r }) => r);
+      // IMDb scores for results the offline catalog knows
+      if (hasCatalog) {
+        const scores = await catalog.imdbScores(state.type, clean.map((r) => r.sourceId));
+        if (id !== searchId) return;
+        for (const r of clean) if (scores.has(r.sourceId)) r.imdbScore = scores.get(r.sourceId);
+      }
+      await showList(id, clean);
     } catch (err) {
       if (id !== searchId) return;
       if (err.offline) {
@@ -185,7 +192,7 @@ export async function render(root) {
       <li class="result" data-i="${i}" data-qa-tile>
         <div class="poster poster-sm">${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy">` : icons[r.type === 'movie' ? 'film' : 'tv']}</div>
         <div class="result-body">
-          <div class="result-title">${esc(r.title)} ${r.year ? `<span class="faint">${r.year}</span>` : ''}</div>
+          <div class="result-title">${esc(r.title)} ${r.year ? `<span class="faint">${r.year}</span>` : ''}${r.imdbScore ? ` <span class="ep-imdb result-imdb"><b>IMDb</b>${r.imdbScore.toFixed(1)}</span>` : ''}</div>
           <div class="result-overview">${esc(r.overview)}</div>
           ${existing && inLibrary(existing) ? `<span class="badge">${existing.watched || existing.rating !== null ? 'Watched' : existing.watchlist ? 'On watchlist' : 'In library'}</span>` : ''}
         </div>

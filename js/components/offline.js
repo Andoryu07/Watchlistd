@@ -23,7 +23,7 @@ export function offlineCardHTML() {
       <h2 class="card-title">${icons.download} Offline mode</h2>
       <p class="muted small">
         Your library always works offline. Download the catalog too and you can search
-        and open titles without a connection — anything you add offline gets its full details
+        and open titles without a connection, with their TMDB and IMDb ratings. Anything you add offline gets its full details
         (cast, episodes, runtime) as soon as you're back online, and new releases are added
         every week while you're connected.
       </p>
@@ -77,7 +77,8 @@ export function bindOfflineCard(root) {
           <div><b>${fmt(info.shows)}</b><span>shows</span></div>
           <div><b>${sizeOf(info.movies + info.shows)}</b><span>on device</span></div>
         </div>
-        <p class="faint small">${info.complete ? `${esc(catalog.TIERS[info.tier]?.label || '')} catalog${when ? ` · updated ${new Date(when).toLocaleDateString()}` : ''}` : 'Download not finished — tap Download to continue.'}</p>`;
+        <p class="faint small">${info.complete ? `${esc(catalog.TIERS[info.tier]?.label || '')} catalog${when ? ` · updated ${new Date(when).toLocaleDateString()}` : ''}` : 'Download not finished — tap Download to continue.'}</p>
+        ${info.imdbCount ? `<p class="faint small">IMDb ratings for ${fmt(info.imdbCount)} titles${info.imdbAt ? ` · updated ${new Date(info.imdbAt).toLocaleDateString()}` : ''}</p>` : ''}`;
     } else {
       el.innerHTML = '<p class="faint small">No catalog on this device yet.</p>';
     }
