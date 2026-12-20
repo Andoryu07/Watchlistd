@@ -2,7 +2,8 @@ import { setTopbar, toast, icons, openSheet, emptyState } from '../ui.js';
 import { esc, debounce, todayISO } from '../utils.js';
 import { searchMovies, searchShows, hasTmdb, MissingKeyError, trending } from '../api.js';
 import { shelfHTML, bindShelf } from '../components/detail.js';
-import { qaButtonsHTML, bindQuickActions } from '../components/quick.js';
+import { qaButtonsHTML, bindQuickActions, statusOf, statusPillHTML, loadWatchCounts } from '../components/quick.js';
+import { addImdbScores } from '../imdb.js';
 import { addFromSearch, newMovie, newShow, seasonsFromCounts, titleHref, inLibrary } from '../media.js';
 import { scoreHTML } from '../components/rating.js';
 import * as db from '../db.js';
@@ -140,7 +141,8 @@ export async function render(root) {
     return `<p class="hint offline-hint"><span class="stamp-mini">Offline</span> ${count ? 'Results from your downloaded catalog.' : 'Nothing in your downloaded catalog matches.'} Titles you add now get their full details once you're back online.</p>`;
   }
 
-  async function showList(id, list, hint = '') {
+  async function showList(id, list, hint = '', { enrich = true } = {}) {
+    await loadWatchCounts().catch(() => {});
     const inLib = await libraryIds();
     if (id !== searchId) return;
     results = list;
@@ -148,6 +150,10 @@ export async function render(root) {
     out.innerHTML = hint + (list.length
       ? `<ul class="result-list">${list.map((r, i) => resultRow(r, i, inLib.get(r.sourceId))).join('')}</ul>`
       : hint ? '' : emptyState({ icon: icons.search, title: 'No results', text: 'Try a different spelling, or add it manually.' }));
+    // IMDb scores arrive a moment later (one tiny file per few titles).
+    if (enrich && list.some((r) => r.imdbScore == null) && navigator.onLine) {
+      addImdbScores(list).then(() => { if (id === searchId) showList(id, list, hint, { enrich: false }); }).catch(() => {});
+    }
   }
 
   /** Offline stand-in for trending: the best-known titles in the catalog. */
@@ -188,15 +194,24 @@ export async function render(root) {
   }
 
   function resultRow(r, i, existing) {
+    const own = existing && inLibrary(existing) ? existing : null;
+    const st = statusOf(own);
+    const imdb = own?.imdbRating?.value ?? r.imdbScore ?? null;
+    const tmdb = own?.publicRating?.value ?? r.publicScore ?? null;
+    const source = own?.publicRating?.source || (r.sourceId?.startsWith('tvmaze:') ? 'TVmaze' : 'TMDB');
     return `
-      <li class="result" data-i="${i}" data-qa-tile>
+      <li class="result ${st ? `has-status s-${st.kind}` : ''}" data-i="${i}" data-qa-tile>
         <div class="poster poster-sm">${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy">` : icons[r.type === 'movie' ? 'film' : 'tv']}</div>
         <div class="result-body">
-          <div class="result-title">${esc(r.title)} ${r.year ? `<span class="faint">${r.year}</span>` : ''}${r.imdbScore ? ` <span class="ep-imdb result-imdb"><b>IMDb</b>${r.imdbScore.toFixed(1)}</span>` : ''}</div>
+          <div class="result-title">${esc(r.title)} ${r.year ? `<span class="faint">${r.year}</span>` : ''}</div>
+          ${imdb != null || tmdb != null ? `<div class="result-scores">
+            ${imdb != null ? `<span class="ep-imdb"><b>IMDb</b>${imdb.toFixed(1)}</span>` : ''}
+            ${tmdb != null ? `<span class="ep-imdb result-tmdb ${source === 'TVmaze' ? 'tvmaze' : ''}"><b>${source}</b>${tmdb.toFixed(1)}</span>` : ''}
+          </div>` : ''}
           <div class="result-overview">${esc(r.overview)}</div>
-          ${existing && inLibrary(existing) ? `<span class="badge">${existing.watched || existing.rating !== null ? 'Watched' : existing.watchlist ? 'On watchlist' : 'In library'}</span>` : ''}
+          ${statusPillHTML(own)}
         </div>
-        ${qaButtonsHTML(existing && inLibrary(existing) ? existing : null).replace('qa-btns', 'qa-btns qa-inline')}
+        ${qaButtonsHTML(own).replace('qa-btns', 'qa-btns qa-inline')}
       </li>`;
   }
 

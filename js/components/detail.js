@@ -6,7 +6,9 @@ import { scoreRingHTML } from './rating.js';
 import { refreshIfStale, hasPreview, loadTitle, titleHref } from '../media.js';
 import { imdbUrl } from '../imdb.js';
 import { pop, haptic } from '../motion.js';
-import { qaButtonsHTML, statusBadgeHTML, bindQuickActions, refreshTile } from './quick.js';
+import { qaButtonsHTML, statusBarHTML, bindQuickActions, refreshTile, loadWatchCounts } from './quick.js';
+import { stickersHTML } from './stickers.js';
+import { addImdbScores } from '../imdb.js';
 import * as db from '../db.js';
 
 export function heroHTML(item, metaLine) {
@@ -444,8 +446,8 @@ export function shelfHTML(list, library, title, { layout = 'row', subtitle = '' 
             <button class="tile rec-open" type="button" data-id="${own ? own.id : ''}">
               <div class="poster">
                 ${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy">` : placeholderPosterHTML(r.title, r.year)}
-                ${r.publicScore ? `<span class="rec-score">${icons.star}${formatRating(r.publicScore)}</span>` : ''}
-                ${statusBadgeHTML(own)}
+                ${statusBarHTML(own)}
+                ${shelfStickersHTML(r, own)}
               </div>
               <div class="tile-title">${esc(r.title)}</div>
               <div class="tile-sub">${[r.year, r.type === 'show' ? 'TV' : ''].filter(Boolean).join(' · ')}</div>
@@ -455,6 +457,15 @@ export function shelfHTML(list, library, title, { layout = 'row', subtitle = '' 
         }).join('')}
       </div>
     </section>`;
+}
+
+/** IMDb + TMDB stickers for a shelf result (your library copy's ratings win). */
+function shelfStickersHTML(r, own) {
+  return stickersHTML({
+    imdb: own?.imdbRating?.value ?? r.imdbScore ?? null,
+    tmdb: own?.publicRating?.value ?? r.publicScore ?? null,
+    source: own?.publicRating?.source || (r.sourceId?.startsWith('tvmaze:') ? 'TVmaze' : 'TMDB'),
+  });
 }
 
 /** Taps on a shelf open the title (as a preview if it isn't saved); quick actions do the rest. */
@@ -475,6 +486,25 @@ export function bindShelf(el, list, library) {
     owns[entry.i] = entry.own;
     refreshTile(tile, entry.own);
   });
+  // Filled in after the first paint: rewatch counts and IMDb scores.
+  loadWatchCounts().then(() => {
+    row.querySelectorAll('[data-rec]').forEach((box) => {
+      const own = owns[Number(box.dataset.rec)];
+      if (!own) return;
+      const poster = box.querySelector('.poster');
+      poster.querySelector('.status-bar')?.remove();
+      poster.insertAdjacentHTML('afterbegin', statusBarHTML(own));
+    });
+  }).catch(() => {});
+  addImdbScores(list).then(() => {
+    if (!row.isConnected) return;
+    row.querySelectorAll('[data-rec]').forEach((box) => {
+      const i = Number(box.dataset.rec);
+      const poster = box.querySelector('.poster');
+      poster.querySelector('.tile-stickers')?.remove();
+      poster.insertAdjacentHTML('beforeend', shelfStickersHTML(list[i], owns[i]));
+    });
+  }).catch(() => {});
 }
 
 /** "More like this" row on a title page. */

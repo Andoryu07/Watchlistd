@@ -22,12 +22,59 @@ export function qaButtonsHTML(own) {
   </div>`;
 }
 
-/** Small status badge shown on posters (watched / on watchlist). */
-export function statusBadgeHTML(own) {
-  if (isWatched(own)) return `<span class="rec-own seen-badge" title="Watched">${icons.check}</span>`;
-  if (own?.watchlist) return `<span class="rec-own" title="On your watchlist">${icons.bookmark}</span>`;
-  return '';
+// ---------- Status (watched / in progress / watchlist / rewatched) ----------
+
+// Diary entries per library item, for "Rewatched ×N". Loaded on demand and
+// dropped whenever something is saved.
+let watchCounts = null;
+let countsLoading = null;
+export function loadWatchCounts() {
+  if (watchCounts) return Promise.resolve(watchCounts);
+  if (!countsLoading) {
+    countsLoading = db.getAll('diary').then((entries) => {
+      const m = new Map();
+      for (const e of entries) m.set(e.mediaId, (m.get(e.mediaId) || 0) + 1);
+      watchCounts = m;
+      return m;
+    }).finally(() => { countsLoading = null; });
+  }
+  return countsLoading;
 }
+if (typeof window !== 'undefined') window.addEventListener('db-saved', () => { watchCounts = null; });
+
+/** { kind, label } describing where a title stands for you, or null. */
+export function statusOf(own) {
+  if (!own) return null;
+  if (own.type === 'show' && own.seasons?.length) {
+    const eps = own.seasons.flatMap((s) => s.episodes);
+    const seen = eps.filter((e) => e.watched || e.rating !== null).length;
+    if (own.watched || (eps.length && seen === eps.length)) return { kind: 'watched', label: 'Watched' };
+    if (seen) return { kind: 'progress', label: `Watching · ${seen}/${eps.length}`, pct: (seen / eps.length) * 100 };
+  } else if (isWatched(own)) {
+    const n = watchCounts?.get(own.id) || 0;
+    return n >= 2 ? { kind: 'rewatched', label: `Rewatched ×${n}` } : { kind: 'watched', label: 'Watched' };
+  }
+  if (own.watchlist) return { kind: 'watchlist', label: 'On watchlist' };
+  return null;
+}
+
+const STATUS_ICONS = { watched: icons.check, rewatched: icons.repeat, progress: icons.tv, watchlist: icons.bookmark };
+
+/** Coloured bar with text across the top of a poster. */
+export function statusBarHTML(own) {
+  const st = statusOf(own);
+  if (!st) return '';
+  return `<span class="status-bar s-${st.kind}"${st.pct ? ` style="--pct:${st.pct.toFixed(1)}%"` : ''}>${STATUS_ICONS[st.kind]}<span>${esc(st.label)}</span></span>`;
+}
+
+/** Same status as a pill for list rows (search results). */
+export function statusPillHTML(own) {
+  const st = statusOf(own);
+  return st ? `<span class="status-pill s-${st.kind}">${STATUS_ICONS[st.kind]}${esc(st.label)}</span>` : '';
+}
+
+/** Back-compat name: posters elsewhere use the bar now. */
+export const statusBadgeHTML = statusBarHTML;
 
 /** The library record for a title, or a freshly loaded (unsaved) preview. */
 async function recordFor(entry) {
@@ -200,8 +247,12 @@ export function bindQuickActions(container, getEntry, onChange = () => {}) {
 /** Refresh the badge + hover buttons of a tile after an action. */
 export function refreshTile(tile, own) {
   const poster = tile.querySelector('.poster');
-  poster?.querySelector('.rec-own')?.remove();
-  poster?.insertAdjacentHTML('beforeend', statusBadgeHTML(own));
+  const paintStatus = () => {
+    poster?.querySelector('.status-bar')?.remove();
+    poster?.insertAdjacentHTML('afterbegin', statusBarHTML(own));
+  };
+  paintStatus();
+  loadWatchCounts().then(paintStatus); // "Rewatched ×N" needs fresh diary counts
   const btns = tile.querySelector('.qa-btns');
   if (btns) btns.outerHTML = qaButtonsHTML(own);
 }

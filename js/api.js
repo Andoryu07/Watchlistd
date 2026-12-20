@@ -114,6 +114,7 @@ export async function searchMovies(query) {
     year: yearOf(m.release_date),
     poster: tmdbImg(m.poster_path),
     overview: m.overview || '',
+    publicScore: m.vote_count > 0 ? round1(m.vote_average) : null,
     raw: m,
   }));
 }
@@ -128,6 +129,7 @@ export async function searchShows(query) {
       year: yearOf(s.first_air_date),
       poster: tmdbImg(s.poster_path),
       overview: s.overview || '',
+      publicScore: s.vote_count > 0 ? round1(s.vote_average) : null,
       raw: s,
     }));
   }
@@ -139,6 +141,7 @@ export async function searchShows(query) {
     year: yearOf(show.premiered),
     poster: show.image ? show.image.medium : null,
     overview: stripHtml(show.summary),
+    publicScore: show.rating?.average ? round1(show.rating.average) : null,
   }));
 }
 

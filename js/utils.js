@@ -83,8 +83,10 @@ const PLACEHOLDER_COLORS = ['#c6f432', '#ff6a45', '#7b8cff', '#ffcb2e', '#ff8ad8
 export function placeholderPosterHTML(title = '', year = null) {
   let h = 0;
   for (const ch of title) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-  const words = title.trim().split(/\s+/).length;
-  const size = title.length > 28 ? 'xs' : title.length > 16 || words > 3 ? 'sm' : '';
+  const words = title.trim().split(/\s+/);
+  const longest = Math.max(...words.map((w) => w.length));
+  // Smaller type for long titles, and for long single words so they don't break mid-word
+  const size = title.length > 28 || longest > 11 ? 'xs' : title.length > 16 || words.length > 3 || longest > 8 ? 'sm' : '';
   return `<span class="poster-ph ${size}" style="--ph:${PLACEHOLDER_COLORS[h % PLACEHOLDER_COLORS.length]}">`
     + `<span class="poster-title">${esc(title)}</span>${year ? `<span class="poster-year">${esc(String(year))}</span>` : ''}</span>`;
 }
