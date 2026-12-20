@@ -627,3 +627,13 @@ body.overlay-top:not(.scrolled-far) .topbar { background: transparent; border-bo
 }
 .qr-scan.failed .qr-scan-frame { display: none; }
 @media (prefers-reduced-motion: reduce) { .qr-scan-frame span { animation: none; top: 50%; } }
+
+/* Favourite heart: tucked into the corner, never under the rating stickers */
+.tile-fav { left: 3px; bottom: 3px; padding: 3px; z-index: 3; }
+.tile-fav svg { width: 12px; height: 12px; }
+.poster:has(.tile-progress) .tile-fav { bottom: 17px; }
+@media (max-width: 400px) {
+  .tile-stickers { right: 4px; bottom: 4px; gap: 3px; }
+  .tile-imdb { font-size: 0.7rem; padding-right: 4px; }
+  .tile-imdb b { padding: 2px 3px; margin-right: 3px; font-size: 0.54rem; }
+}
