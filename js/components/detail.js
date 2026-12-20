@@ -432,7 +432,7 @@ export function castHTML(item) {
  * `library` maps sourceId → stored item so owned titles open directly.
  * layout: 'row' scrolls sideways on phones, 'grid' always wraps.
  */
-export function shelfHTML(list, library, title, { layout = 'row', subtitle = '' } = {}) {
+export function shelfHTML(list, library, title, { layout = 'row', subtitle = '', numbers = null } = {}) {
   if (!list?.length) return '';
   return `
     <section class="recs shelf-${layout}">
@@ -450,7 +450,7 @@ export function shelfHTML(list, library, title, { layout = 'row', subtitle = '' 
                 ${shelfStickersHTML(r, own)}
               </div>
               <div class="tile-title">${esc(r.title)}</div>
-              <div class="tile-sub">${[r.year, r.type === 'show' ? 'TV' : ''].filter(Boolean).join(' · ')}</div>
+              <div class="tile-sub">${numbers ? `<b class="list-num">#${numbers[i]}</b> ` : ''}${[r.year, r.type === 'show' ? 'TV' : ''].filter(Boolean).join(' · ')}</div>
             </button>
             ${qaButtonsHTML(own)}
           </div>`;
@@ -465,6 +465,7 @@ function shelfStickersHTML(r, own) {
     imdb: own?.imdbRating?.value ?? r.imdbScore ?? null,
     tmdb: own?.publicRating?.value ?? r.publicScore ?? null,
     source: own?.publicRating?.source || (r.sourceId?.startsWith('tvmaze:') ? 'TVmaze' : 'TMDB'),
+    date: r.date || '',
   });
 }
 

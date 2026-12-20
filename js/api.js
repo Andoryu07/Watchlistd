@@ -517,6 +517,67 @@ export function discoverRaw(type, { minVotes, from, to, page = 1 }) {
 /** TMDB image URL for a stored path (the catalog keeps bare paths to save space). */
 export { tmdbImg };
 
+// ---------- Lists: collections, studios, keywords, people ----------
+
+/** A TMDB movie/tv object as a compact list item. */
+const listItemOf = (type) => (r) => ({
+  type,
+  sourceId: `tmdb:${r.id}`,
+  title: r.title || r.name || '',
+  year: yearOf(r.release_date || r.first_air_date),
+  date: r.release_date || r.first_air_date || '',
+  poster: tmdbImg(r.poster_path),
+  publicScore: r.vote_count > 0 && r.vote_average > 0 ? round1(r.vote_average) : null,
+  votes: r.vote_count || 0,
+});
+
+export async function searchCollections(query) {
+  const d = await tmdb('/search/collection', { query });
+  return (d.results || []).map((c) => ({ id: c.id, name: c.name, poster: tmdbImg(c.poster_path, 'w185') }));
+}
+
+/** A TMDB collection ("Despicable Me Collection") as list items. */
+export async function getCollection(id) {
+  const c = await tmdb(`/collection/${id}`);
+  return { name: c.name, overview: c.overview || '', items: (c.parts || []).map(listItemOf('movie')) };
+}
+
+export async function searchCompanies(query) {
+  const d = await tmdb('/search/company', { query });
+  return (d.results || []).map((c) => ({ id: c.id, name: c.name, logo: tmdbImg(c.logo_path, 'w185'), country: c.origin_country || '' }));
+}
+
+export async function searchKeywords(query) {
+  const d = await tmdb('/search/keyword', { query });
+  return (d.results || []).map((k) => ({ id: k.id, name: k.name }));
+}
+
+/** People, for lists of everything someone acted in or directed. */
+export async function searchPeople(query) {
+  const d = await tmdb('/search/person', { query, include_adult: 'false' });
+  return (d.results || []).map((p) => ({
+    pid: `tmdb:${p.id}`,
+    name: p.name,
+    photo: tmdbImg(p.profile_path, 'w185'),
+    dept: p.known_for_department || '',
+    knownFor: (p.known_for || []).map((k) => k.title || k.name).filter(Boolean).slice(0, 3),
+  }));
+}
+
+/**
+ * Every title matching a discover filter ({ with_keywords } or
+ * { with_companies }), oldest first. Stops after `maxPages` pages of 20.
+ */
+export async function discoverAllOf(type, filter, { maxPages = 8, minVotes = 0 } = {}) {
+  const path = `/discover/${type === 'movie' ? 'movie' : 'tv'}`;
+  const sort = type === 'movie' ? 'primary_release_date.asc' : 'first_air_date.asc';
+  const params = { ...filter, sort_by: sort, include_adult: 'false', ...(minVotes ? { 'vote_count.gte': minVotes } : {}) };
+  const first = await tmdb(path, { ...params, page: 1 });
+  const pages = Math.min(first.total_pages || 1, maxPages);
+  const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => tmdb(path, { ...params, page: i + 2 })));
+  return [first, ...rest].flatMap((d) => d.results || []).map(listItemOf(type));
+}
+
 // ---------- Matching titles from other apps ----------
 
 /**

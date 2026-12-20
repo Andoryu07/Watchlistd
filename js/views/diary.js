@@ -10,8 +10,15 @@ import { scoreHTML } from '../components/rating.js';
 
 const STATE_KEY = 'diary-state';
 
+const LISTS_BUTTON = `
+    <a class="lists-button" href="#/lists">
+      <span class="lists-button-icon">${icons.list}</span>
+      <span class="lists-button-text"><b>Lists</b><span>Franchises, studios, actors &amp; directors in release order</span></span>
+      <span class="lists-button-go">›</span>
+    </a>`;
+
 export async function render(root) {
-  setTopbar({ title: 'Diary', actions: `<a class="icon-btn" href="#/stats" aria-label="Stats">${icons.chart}</a>` });
+  setTopbar({ title: 'Diary', actions: `<a class="icon-btn" href="#/lists" aria-label="Lists">${icons.list}</a><a class="icon-btn" href="#/stats" aria-label="Stats">${icons.chart}</a>` });
   let state = { type: 'all', year: 'all' };
   try { state = { ...state, ...JSON.parse(localStorage.getItem(STATE_KEY)) }; } catch { /* ignore */ }
   const saveState = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch { /* ignore */ } };
@@ -21,7 +28,7 @@ export async function render(root) {
   const valid = entries.filter((e) => media.has(e.mediaId));
 
   if (!valid.length) {
-    root.innerHTML = emptyState({
+    root.innerHTML = LISTS_BUTTON + emptyState({
       icon: icons.calendar,
       title: 'Your diary is empty',
       text: 'Open a movie or show and tap “Log” to record when you watched it.',
@@ -44,6 +51,7 @@ export async function render(root) {
       <div><span class="big" data-count>${valid.filter((e) => e.date.startsWith(thisYear)).length}</span><span class="label">In ${thisYear}</span></div>
       <div><span class="big" data-count>${valid.filter((e) => e.mediaType === 'movie').length}</span><span class="label">Movies</span></div>
     </div>
+    ${LISTS_BUTTON}
     <section class="card activity" id="d-activity"></section>
     <div class="toolbar diary-toolbar">
       <div class="chips" id="d-type">

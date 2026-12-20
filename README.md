@@ -46,6 +46,24 @@ server, no social features.
 - **Offline mode** – your library always works offline; download the catalog
   (Settings → Offline mode) to search and open titles without a connection too
 
+## Lists
+
+Diary → **Lists** collects franchises, studios and people as lists in
+release order, each numbered, with your progress, a "next up" title and the
+same watched / in progress / watchlist bars as search.
+
+- **Premade:** Marvel Cinematic Universe (movies and series), Despicable Me &
+  Minions, Star Wars, Wizarding World, Middle-earth, James Bond, DCEU,
+  MonsterVerse, Pixar, Studio Ghibli, Jurassic Park, Fast & Furious,
+  Mission: Impossible, John Wick, Toy Story, Alien, Christopher Nolan and
+  Pirates of the Caribbean. They're defined by name and looked up on TMDB
+  the first time you open them (`js/lists.js`).
+- **Your own:** everything an actor appeared in or a director made, a TMDB
+  collection, a studio, or a keyword, for movies, shows or both.
+
+Lists need the TMDB key to load, are cached on the device (so they open
+offline) and refresh weekly or with the refresh button.
+
 ## Where the data lives
 
 Everything (ratings, reviews, diary, the episode lists) is stored in the
@@ -258,6 +276,7 @@ js/achievements.js      achievement badges and unlock tracking
 js/api.js               TMDB / TVmaze lookups
 js/catalog.js           offline catalog: download, search index, weekly top-up
 js/imdb.js              IMDb rating lookups and the daily library sync
+js/lists.js             premade and custom lists: definitions, TMDB lookups, cache
 js/media.js             creating and updating movie/show records
 js/components/          rating input, episode graph, diary logging, shared detail UI
 js/views/               library, search, movie, show, diary, watchlist, settings

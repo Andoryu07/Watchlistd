@@ -25,6 +25,8 @@ const routes = [
   { pattern: /^\/person\/([\w:-]+)$/, tab: null, load: () => import('./views/person.js') },
   { pattern: /^\/genre\/(movie|show)\/([^/]+)$/, tab: null, load: () => import('./views/genre.js') },
   { pattern: /^\/achievements$/, tab: null, load: () => import('./views/achievements.js') },
+  { pattern: /^\/lists$/, tab: 'diary', load: () => import('./views/lists.js') },
+  { pattern: /^\/list\/([\w:%-]+)$/, tab: 'diary', load: () => import('./views/list.js') },
   { pattern: /^\/import\/letterboxd$/, tab: 'settings', load: () => import('./views/import.js') },
 ];
 
