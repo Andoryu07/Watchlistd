@@ -5,6 +5,7 @@
 
 import * as db from './db.js';
 import { matchTitle, getMovieDetails, getShowDetails } from './api.js';
+import { withImdb } from './imdb.js';
 import { newMovie, newShow } from './media.js';
 
 // ---------- ZIP ----------
@@ -251,7 +252,9 @@ async function applyFilmNow(f, match, { likesAsFavorites = true, overwrite = fal
   const store = match.type === 'show' ? 'shows' : 'movies';
   let movie = await db.findBySource(store, sourceId);
   if (!movie) {
-    movie = match.type === 'show' ? newShow(await getShowDetails(sourceId)) : newMovie(await getMovieDetails(sourceId));
+    movie = match.type === 'show'
+      ? newShow(await withImdb(await getShowDetails(sourceId)))
+      : newMovie(await withImdb(await getMovieDetails(sourceId)));
     movie.createdByImport = true;
   }
   const latestDate = [...f.entries].map((e) => e.date).sort().at(-1) || null;

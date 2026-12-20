@@ -61,14 +61,56 @@ export async function imdbForTmdb(type, sourceIds) {
   return out;
 }
 
+// TMDB -> IMDb ids asked of TMDB directly (for titles Wikidata doesn't link
+// yet, mostly brand-new ones), remembered on the device. Misses are retried
+// after a few days, as new titles get their IMDb pages linked.
+const IDMAP_KEY = 'imdb-idmap';
+const IDMAP_RETRY_MS = 3 * 24 * 3600 * 1000;
+function idMap() {
+  try { return JSON.parse(localStorage.getItem(IDMAP_KEY)) || {}; } catch { return {}; }
+}
+function saveIdMap(map) {
+  const entries = Object.entries(map);
+  // Keep it small: the newest 3000 entries are plenty.
+  const trimmed = entries.length > 3000 ? Object.fromEntries(entries.sort((a, b) => b[1].at - a[1].at).slice(0, 3000)) : map;
+  try { localStorage.setItem(IDMAP_KEY, JSON.stringify(trimmed)); } catch { /* full */ }
+}
+
 /** Fill in `imdbScore` on result-like objects ({ type, sourceId }) that don't have one. */
 export async function addImdbScores(results) {
   const missing = results.filter((r) => r && r.imdbScore == null && r.sourceId?.startsWith('tmdb:'));
+  const stillMissing = [];
   for (const type of ['movie', 'show']) {
     const list = missing.filter((r) => r.type === type);
     if (!list.length) continue;
     const found = await imdbForTmdb(type, list.map((r) => r.sourceId));
-    for (const r of list) if (found.has(r.sourceId)) r.imdbScore = found.get(r.sourceId).value;
+    for (const r of list) {
+      if (found.has(r.sourceId)) r.imdbScore = found.get(r.sourceId).value;
+      else stillMissing.push(r);
+    }
+  }
+  // Fallback: ask TMDB for the IMDb id of what Wikidata didn't cover.
+  if (stillMissing.length && navigator.onLine) {
+    const map = idMap();
+    const now = Date.now();
+    const toAsk = stillMissing.filter((r) => {
+      const e = map[`${r.type}:${r.sourceId}`];
+      return !e || (!e.id && now - e.at > IDMAP_RETRY_MS);
+    }).slice(0, 20);
+    await Promise.all(toAsk.map(async (r) => {
+      try {
+        map[`${r.type}:${r.sourceId}`] = { id: await getImdbId(r.type, r.sourceId), at: now };
+      } catch { /* no key or offline: try another time */ }
+    }));
+    if (toAsk.length) saveIdMap(map);
+    await Promise.all(stillMissing.map(async (r) => {
+      const id = map[`${r.type}:${r.sourceId}`]?.id;
+      if (!id) return;
+      try {
+        const rating = await lookup(id);
+        if (rating) r.imdbScore = rating.value;
+      } catch { /* offline */ }
+    }));
   }
   return results;
 }
@@ -126,13 +168,14 @@ let running = null;
 export function syncImdb({ force = false } = {}) {
   if (running) return running;
   if (!navigator.onLine) return Promise.resolve(0);
-  if (!force) {
-    const last = Number(localStorage.getItem(SYNC_KEY) || 0);
-    if (Date.now() - last < 24 * 3600 * 1000) return Promise.resolve(0);
-  }
+  const recentlyDone = () => Date.now() - Number(localStorage.getItem(SYNC_KEY) || 0) < 24 * 3600 * 1000;
   running = (async () => {
     const [movies, shows] = await Promise.all([db.getAll('movies'), db.getAll('shows')]);
     const items = [...movies, ...shows].filter((x) => x.sourceId && !x.manual);
+    // Titles that were never looked up are always handled; the once-a-day
+    // limit only holds back the weekly re-checks.
+    const neverChecked = items.some((x) => x.imdbId === undefined || (x.imdbId && !x.imdbCheckedAt));
+    if (!force && !neverChecked && recentlyDone()) return 0;
     const changed = new Set();
 
     // 1. IMDb ids for items saved before ratings existed

@@ -154,6 +154,7 @@ export function isStale(item) {
   if (!item.sourceId) return false;
   if (item.pendingSync) return true; // added offline from the catalog
   if (item.imdbId === undefined && !item.manual) return true; // saved before IMDb ratings
+  if (item.imdbId && !item.imdbCheckedAt) return true; // IMDb rating never looked up
   if (item.type === 'show' && item.imdbId && item.seasons?.[0]?.episodes?.[0] && item.seasons[0].episodes[0].imdb === undefined) return true; // before IMDb episode ratings
   if (item.cast === undefined) return true; // added before cast & recommendations existed
   if (item.cast?.length && item.cast[0].pid === undefined) return true; // cast saved before person links
