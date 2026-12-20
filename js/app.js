@@ -7,6 +7,7 @@ import { syncPending } from './media.js';
 import { refreshIfDue as refreshCatalog } from './catalog.js';
 import { applyTheme } from './theme.js';
 import { isNative, setupBackButton } from './native.js';
+import { setupTabSwipes } from './swipe.js';
 import { withTransition, tagPoster, moveTabIndicator, markLoadedImages } from './motion.js';
 
 /**
@@ -45,9 +46,17 @@ function placeholder(rootEl, tab) {
 
 const depthOf = (h) => (/^#\/(movie\/|show\/|person\/|genre\/|import\/|stats|achievements)/.test(h) ? 1 : 0);
 
+let swipeDirection = null; // set by a swipe between tabs, used for the next navigation
+
 /** Work out how we got here: 'forward', 'back', 'tab' or 'none' (first load). */
 function navDirection(hash) {
   const prev = stack.at(-1);
+  if (swipeDirection) {
+    const direction = swipeDirection;
+    swipeDirection = null;
+    stack.push(hash);
+    return { direction, restore: false };
+  }
   const returning = stack.length >= 2 && stack[stack.length - 2] === hash;
   if (returning) stack.pop();
   else stack.push(hash);
@@ -169,6 +178,10 @@ document.getElementById('back-btn').addEventListener('click', () => {
 
 applyTheme();
 setupBackButton({ home: DEFAULT_ROUTE });
+setupTabSwipes(root, (hash, direction) => {
+  swipeDirection = direction;
+  location.hash = hash;
+});
 if (!location.hash) location.replace(DEFAULT_ROUTE);
 router();
 requestPersistence();
