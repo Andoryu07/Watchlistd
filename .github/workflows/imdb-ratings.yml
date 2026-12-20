@@ -60,11 +60,16 @@ jobs:
           done
           node scripts/imdb-shards.mjs "$RUNNER_TEMP/title.ratings.tsv.gz" "$RUNNER_TEMP/imdb" "${ARGS[@]}"
           # Wikidata down today? Keep yesterday's TMDB-keyed files.
-          mkdir -p "$RUNNER_TEMP/imdb/t"
-          for t in movie show; do
-            [ -f "$RUNNER_TEMP/imdb/t/$t.json" ] || curl -sSfL -o "$RUNNER_TEMP/imdb/t/$t.json" \
-              "https://raw.githubusercontent.com/${{ github.repository }}/imdb-ratings/t/$t.json" || true
-          done
+          if [ ! -f "$RUNNER_TEMP/imdb/t/movie.json" ] || [ ! -f "$RUNNER_TEMP/imdb/t/show.json" ]; then
+            git clone -q --depth 1 --branch imdb-ratings "https://github.com/${{ github.repository }}.git" "$RUNNER_TEMP/prev" || true
+            for t in movie show; do
+              if [ ! -f "$RUNNER_TEMP/imdb/t/$t.json" ] && [ -d "$RUNNER_TEMP/prev/t" ]; then
+                mkdir -p "$RUNNER_TEMP/imdb/t" "$RUNNER_TEMP/imdb/x"
+                cp "$RUNNER_TEMP/prev/t/$t.json" "$RUNNER_TEMP/imdb/t/" || true
+                cp -r "$RUNNER_TEMP/prev/x/$t" "$RUNNER_TEMP/imdb/x/" || true
+              fi
+            done
+          fi
 
       - name: Publish to the imdb-ratings branch
         working-directory: ${{ runner.temp }}/imdb

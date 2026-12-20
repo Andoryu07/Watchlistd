@@ -14,6 +14,8 @@
 // With TMDB -> IMDb id maps (Wikidata SPARQL results as TSV), the ratings are
 // also written keyed by TMDB id, one file per type, for the offline catalog:
 //   t/movie.json  { "157336": [8.7, 2412345], ... }
+// and split by TMDB id mod 1000, for looking up a few titles at a time:
+//   x/movie/336.json  { "157336": [8.7, 2412345], ... }
 // Run daily by .github/workflows/imdb-ratings.yml, which publishes the
 // files on the `imdb-ratings` branch.
 import { createReadStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -88,6 +90,11 @@ for (const [type, file] of Object.entries(tmdbMaps)) {
   }
   mkdirSync(`${outDir}/t`, { recursive: true });
   writeFileSync(`${outDir}/t/${type}.json`, `{${[...out].map(([k, r]) => `"${k}":[${r[0]},${r[1]}]`).join(',')}}`);
+  // The same, split by TMDB id mod 1000, for looking up a handful of titles (~2 KB a file)
+  const parts = Array.from({ length: 1000 }, () => []);
+  for (const [k, r] of out) parts[Number(k) % 1000].push(`"${k}":[${r[0]},${r[1]}]`);
+  mkdirSync(`${outDir}/x/${type}`, { recursive: true });
+  parts.forEach((rows, i) => writeFileSync(`${outDir}/x/${type}/${String(i).padStart(3, '0')}.json`, `{${rows.join(',')}}`));
   tmdbCounts[type] = out.size;
 }
 
@@ -112,6 +119,7 @@ is NNN, as \`{ "903747": { "season": [[episode, rating, votes], ...] } }\`
 
 \`t/movie.json\` and \`t/show.json\` hold the same ratings keyed by TMDB id, as
 \`{ "157336": [rating, votes] }\`, using Wikidata's TMDB/IMDb links (CC0).
+\`x/movie/NNN.json\` and \`x/show/NNN.json\` split them by TMDB id mod 1000.
 
 Information courtesy of IMDb (https://www.imdb.com). Used with permission.
 `);

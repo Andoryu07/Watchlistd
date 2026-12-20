@@ -37,6 +37,42 @@ export async function lookup(imdbId) {
   return row ? { value: row[0], votes: row[1] } : null;
 }
 
+/**
+ * IMDb ratings for TMDB titles (search results, trending, lists): resolves a
+ * Map of sourceId ("tmdb:603") -> { value, votes }. Downloads one ~2 KB file
+ * per TMDB id mod 1000, cached for the session. Never throws.
+ */
+export async function imdbForTmdb(type, sourceIds) {
+  const out = new Map();
+  const byShard = new Map();
+  for (const sid of sourceIds) {
+    const m = /^tmdb:(\d+)$/.exec(sid || '');
+    if (!m) continue;
+    const shard = `x/${type === 'movie' ? 'movie' : 'show'}/${String(Number(m[1]) % 1000).padStart(3, '0')}`;
+    if (!byShard.has(shard)) byShard.set(shard, []);
+    byShard.get(shard).push([sid, m[1]]);
+  }
+  await Promise.all([...byShard].map(async ([shard, ids]) => {
+    try {
+      const data = await loadShard(shard);
+      for (const [sid, id] of ids) if (data[id]) out.set(sid, { value: data[id][0], votes: data[id][1] });
+    } catch { /* offline or not published yet */ }
+  }));
+  return out;
+}
+
+/** Fill in `imdbScore` on result-like objects ({ type, sourceId }) that don't have one. */
+export async function addImdbScores(results) {
+  const missing = results.filter((r) => r && r.imdbScore == null && r.sourceId?.startsWith('tmdb:'));
+  for (const type of ['movie', 'show']) {
+    const list = missing.filter((r) => r.type === type);
+    if (!list.length) continue;
+    const found = await imdbForTmdb(type, list.map((r) => r.sourceId));
+    for (const r of list) if (found.has(r.sourceId)) r.imdbScore = found.get(r.sourceId).value;
+  }
+  return results;
+}
+
 /** A show's rated episodes: { season: [[episode, rating, votes]] } (empty if none). */
 export async function lookupEpisodes(imdbId) {
   if (!/^tt\d+$/.test(imdbId || '')) return {};
