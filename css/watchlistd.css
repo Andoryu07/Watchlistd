@@ -323,3 +323,18 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
 /* Keep the typographic poster's title and year clear of the sticker */
 .poster:has(.tile-imdb) .poster-ph { padding-bottom: 36px; }
 .poster:has(.tile-imdb):has(.tile-progress) .poster-ph { padding-bottom: 50px; }
+
+/* ---------- Title header: IMDb and TMDB chips side by side ---------- */
+.score-chips { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.score-chips .imdb-chip { margin-top: 10px; }
+.score-chips .public-chip { transform: rotate(1.5deg); }
+.public-chip.tmdb b { background: linear-gradient(90deg, #90cea1, #01b4e4); color: #0d253f; }
+.public-chip.tvmaze b { background: #3c948b; color: #fff; }
+.public-chip:hover { transform: rotate(0deg) translate(-1px, -1px); }
+/* Phones: the title column is too narrow for both chips, so they get their own row */
+.score-chips:empty, .score-chips-narrow { display: none; }
+@media (max-width: 560px) {
+  .score-chips-wide { display: none; }
+  .score-chips-narrow:not(:empty) { display: flex; margin: 4px 0 2px; }
+  .score-chips-narrow .imdb-chip { margin-top: 6px; }
+}

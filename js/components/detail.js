@@ -23,28 +23,54 @@ export function heroHTML(item, metaLine) {
           <h1 class="hero-title">${esc(item.title)}</h1>
           ${item.originalTitle ? `<div class="faint small">${esc(item.originalTitle)}</div>` : ''}
           <div class="hero-meta">${metaLine}</div>
-          <div id="imdb-slot">${imdbChipHTML(item)}</div>
+          <div id="imdb-slot" class="score-chips score-chips-wide">${scoreChipsHTML(item)}</div>
           ${item.tagline ? `<div class="hero-tagline">${esc(item.tagline)}</div>` : ''}
         </div>
         <div class="hero-rings">
-          <div class="hero-ring public" id="public-ring" ${item.publicRating ? '' : 'hidden'}>${publicRingHTML(item)}</div>
           <div class="hero-ring" id="hero-ring">${scoreRingHTML(item.rating)}</div>
         </div>
       </div>
+      <div class="score-chips score-chips-narrow">${scoreChipsHTML(item)}</div>
       ${item.genres?.length ? `<div class="hero-genres">${item.genres.map((g) => `<a href="#/genre/${item.type}/${encodeURIComponent(g)}">${esc(g)}</a>`).join('')}</div>` : ''}
     </header>`;
 }
 
-function publicRingHTML(item) {
+/** Where a title's public (TMDB / TVmaze) rating comes from, as a link. */
+function publicUrl(item) {
+  const [src, id] = (item.sourceId || '').split(':');
+  if (src === 'tmdb') return `https://www.themoviedb.org/${item.type === 'movie' ? 'movie' : 'tv'}/${id}`;
+  if (src === 'tvmaze') return `https://www.tvmaze.com/shows/${id}`;
+  return null;
+}
+
+/** TMDB (or TVmaze) badge in the same style as the IMDb one. */
+export function publicChipHTML(item) {
   const pr = item.publicRating;
-  return scoreRingHTML(pr ? pr.value : null, pr ? pr.source : 'Public', `${pr ? pr.source : 'Public'} rating`);
+  if (!pr) return '';
+  const source = pr.source || 'TMDB';
+  const inner = `<b>${esc(source)}</b><span>${formatRating(pr.value)}</span>${pr.votes ? `<small>${shortVotes(pr.votes)}</small>` : ''}`;
+  const cls = `imdb-chip public-chip ${source === 'TVmaze' ? 'tvmaze' : 'tmdb'}`;
+  const url = publicUrl(item);
+  const title = `${source} rating${pr.votes ? ` · ${formatVotes(pr.votes)}` : ''}`;
+  return url
+    ? `<a class="${cls}" href="${url}" target="_blank" rel="noopener" title="${esc(title)}">${inner}</a>`
+    : `<span class="${cls}" title="${esc(title)}">${inner}</span>`;
+}
+
+/** IMDb and TMDB chips side by side in the title header. */
+export const scoreChipsHTML = (item) => imdbChipHTML(item) + publicChipHTML(item);
+
+function shortVotes(n) {
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
+  if (n >= 1e3) return `${Math.round(n / 1e3)}k`;
+  return String(n);
 }
 
 /** Yellow IMDb badge linking to the title on imdb.com. */
 export function imdbChipHTML(item) {
   const r = item.imdbRating;
   if (!r) return '';
-  const short = r.votes >= 1e6 ? `${(r.votes / 1e6).toFixed(1).replace(/\.0$/, '')}M` : r.votes >= 1e3 ? `${Math.round(r.votes / 1e3)}k` : String(r.votes);
+  const short = shortVotes(r.votes);
   const inner = `<b>IMDb</b><span>${formatRating(r.value)}</span><small>${short}</small>`;
   // Titles opened from the offline catalog know the rating but not the IMDb id yet.
   return item.imdbId
@@ -82,17 +108,11 @@ export function compareHTML(pub, mine, source = 'TMDB', votes = 0) {
     </div>`;
 }
 
-/** Update the public ring + comparison after a background refresh. */
+/** Update the IMDb / TMDB chips + comparison after a background refresh. */
 export function updatePublic(root, item) {
-  const ring = root.querySelector('#public-ring');
-  if (ring) {
-    ring.hidden = !item.publicRating;
-    ring.innerHTML = publicRingHTML(item);
-  }
   const cmp = root.querySelector('#compare');
   if (cmp) cmp.innerHTML = publicCompareHTML(item);
-  const slot = root.querySelector('#imdb-slot');
-  if (slot) slot.innerHTML = imdbChipHTML(item);
+  root.querySelectorAll('.score-chips').forEach((slot) => { slot.innerHTML = scoreChipsHTML(item); });
 }
 
 /**
