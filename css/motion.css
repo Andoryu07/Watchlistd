@@ -217,9 +217,9 @@ img.broken { display: none; }
   .tile:hover .tile-score { transform: scale(1.1); }
   .tile-score { transition: transform 0.3s var(--ease-spring); }
   .fav-item .poster { transition: transform 0.3s var(--ease-out), box-shadow 0.3s; }
-  .fav-item:hover .poster { transform: translateY(-4px) rotate(-1.5deg); box-shadow: var(--shadow-lg); }
+  .fav-item:hover .poster { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
   .hero-poster { transition: transform 0.4s var(--ease-out); }
-  .hero-poster:hover { transform: scale(1.03) rotate(-0.5deg); }
+  .hero-poster:hover { transform: scale(1.03); }
 
   /* List rows */
   .result:hover { background: var(--bg-elev); }
@@ -258,7 +258,7 @@ img.broken { display: none; }
   .tabbar a:hover:not(.active) { color: var(--text); background: color-mix(in srgb, var(--bg-elev-3) 50%, transparent); }
   .tabbar a:hover svg { transform: translateY(-2px) scale(1.08); }
   .rail-brand img { transition: transform 0.4s var(--ease-spring); }
-  .rail-brand:hover img { transform: rotate(-8deg) scale(1.08); }
+  .rail-brand:hover img { transform: scale(1.08); }
 
   /* Links */
   .link { text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); transition: text-decoration-color 0.2s; }
@@ -397,7 +397,7 @@ img.broken { display: none; }
 @media (hover: hover) and (pointer: fine) {
   .ach-card { transition: transform 0.25s var(--ease-out), background-color 0.25s; }
   .ach-card:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--bg-elev-2) 60%, var(--bg-elev)); }
-  .ach-card:hover .ach-badge { transform: rotate(-4deg) scale(1.05); }
+  .ach-card:hover .ach-badge { transform: scale(1.05); }
   .ach-badge { transition: transform 0.35s var(--ease-spring); }
   .ach-tier:hover .badge-svg { transform: scale(1.15); }
   .ach-tier .badge-svg { transition: transform 0.25s var(--ease-spring); }

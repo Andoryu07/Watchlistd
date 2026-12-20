@@ -94,9 +94,9 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
   border-radius: 10px;
   background: var(--card);
   box-shadow: 2px 2px 0 var(--shadow);
-  transform: rotate(-3deg);
+  transform: none;
 }
-.diary-row:nth-child(even) .diary-day { transform: rotate(2deg); }
+.diary-row:nth-child(even) .diary-day { transform: none; }
 .diary-day .day-num { font-size: 1.45rem; line-height: 1; }
 .diary-day .day-name {
   margin-top: 3px;
@@ -105,7 +105,7 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
   border-top: 2px dashed var(--border-strong);
   text-align: center;
 }
-.diary-row:hover .diary-day { transform: rotate(0deg) scale(1.05); }
+.diary-row:hover .diary-day { transform: scale(1.05); }
 .diary-day { transition: transform 0.25s var(--ease-spring, ease-out); }
 
 /* ---------- Typographic placeholder posters ---------- */
@@ -201,7 +201,7 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
   box-shadow: 3px 3px 0 var(--shadow);
   font-variant-numeric: tabular-nums;
   text-decoration: none;
-  transform: rotate(-2deg);
+  transform: none;
   transition: transform 0.2s var(--ease-spring, ease-out), box-shadow 0.2s;
 }
 .imdb-chip b {
@@ -225,7 +225,7 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
   font-size: 0.66rem;
   font-weight: 700;
 }
-.imdb-chip:hover { transform: rotate(0deg) translate(-1px, -1px); box-shadow: 4px 4px 0 var(--shadow); }
+.imdb-chip:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--shadow); }
 .imdb-chip:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--shadow); }
 
 /* Episode rows: TMDB star and IMDb score stacked beside your score */
@@ -310,7 +310,7 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  transform: rotate(-3deg);
+  transform: none;
   pointer-events: none;
 }
 .tile-imdb b {
@@ -328,7 +328,7 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
 .tile-imdb { padding-right: 5px; }
 /* Shows with a progress bar: sit just above it */
 .poster:has(.tile-progress) .tile-stickers { bottom: 20px; }
-.tile-tmdb { transform: rotate(2deg); }
+.tile-tmdb { transform: none; }
 .tile-tmdb b { background: linear-gradient(90deg, #90cea1, #01b4e4); color: #0d253f; }
 .tile-tmdb.tvmaze b { background: #3c948b; color: #fff; }
 .tile-soon b { background: var(--stamp); color: #fff; }
@@ -341,10 +341,10 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
 /* ---------- Title header: IMDb and TMDB chips side by side ---------- */
 .score-chips { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .score-chips .imdb-chip { margin-top: 10px; }
-.score-chips .public-chip { transform: rotate(1.5deg); }
+.score-chips .public-chip { transform: none; }
 .public-chip.tmdb b { background: linear-gradient(90deg, #90cea1, #01b4e4); color: #0d253f; }
 .public-chip.tvmaze b { background: #3c948b; color: #fff; }
-.public-chip:hover { transform: rotate(0deg) translate(-1px, -1px); }
+.public-chip:hover { transform: translate(-1px, -1px); }
 /* Phones: the title column is too narrow for both chips, so they get their own row */
 .score-chips:empty, .score-chips-narrow { display: none; }
 @media (max-width: 560px) {
@@ -431,7 +431,7 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
   width: 42px; height: 42px;
   border: 2.5px solid #141210; border-radius: 12px;
   background: #fff8;
-  transform: rotate(-6deg);
+  transform: none;
 }
 .lists-button-icon svg { width: 22px; height: 22px; stroke-width: 2.6; }
 .lists-button-icon svg circle { fill: currentColor; }
@@ -486,7 +486,7 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
   border: 2px solid var(--hard);
   border-radius: 6px;
   box-shadow: 3px 3px 0 var(--hard);
-  transform: translateX(calc(-50% + (var(--i) - 1) * 44px)) rotate(calc((var(--i) - 1) * 9deg));
+  transform: translateX(calc(-50% + (var(--i) - 1) * 40px));
   transform-origin: 50% 120%;
 }
 .list-cover.fan img:nth-child(2) { z-index: 2; top: 8px; }
