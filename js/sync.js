@@ -20,6 +20,48 @@ const STATE_KEY = 'sync-state';
 const FILE = 'watchlistd-sync.json.gz';
 const API = 'https://api.github.com';
 const PUSH_DELAY = 15000; // after a change, wait for more before pushing
+const PUBLIC_URL = 'https://andoryu07.github.io/Watchlistd/';
+
+// ---------- Tokens and setup links ----------
+
+/**
+ * A token as typed or pasted, cleaned of what copying tends to add: spaces,
+ * line breaks (long tokens wrap in chat apps), invisible characters, quotes.
+ */
+export function cleanToken(raw) {
+  return (raw || '').replace(/[\s\u200B-\u200D\u2060\uFEFF"'`<>]/g, '');
+}
+
+/** A readable reason why this can't be a whole GitHub token, or null if it looks fine. */
+export function tokenProblem(token) {
+  if (!token) return 'Paste the token.';
+  if (/^github_pat_[A-Za-z0-9_]{70,}$/.test(token) || /^gh[pousr]_[A-Za-z0-9]{30,}$/.test(token)) return null;
+  if (/^github_pat_/.test(token)) return `That token looks cut off: it has ${token.length} characters, a whole one has about 93. Copy it again, or use a setup link from a device that's already connected.`;
+  return `That doesn't look like a GitHub token (they start with github_pat_). It has ${token.length} characters.`;
+}
+
+/** Masked description of a token for error messages: "github_pat_11AB…, 93 characters". */
+const describe = (t) => `${t.slice(0, 15)}…, ${t.length} characters`;
+
+/** A link that sets up sync on another device (repo + token, in the part of the URL that never leaves the device). */
+export function setupLink(conf = getConfig()) {
+  if (!conf) return '';
+  const code = btoa(JSON.stringify({ r: conf.repo, t: conf.token })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `${PUBLIC_URL}#/sync/${code}`;
+}
+
+/** { repo, token } from a setup link (or just its code), or null if it isn't one. */
+export function parseSetup(text) {
+  const t = (text || '').trim();
+  const m = /#\/sync\/([A-Za-z0-9_-]+)/.exec(t) || /^([A-Za-z0-9_-]{60,})$/.exec(t);
+  if (!m) return null;
+  try {
+    const json = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return json && json.r && json.t ? { repo: json.r, token: json.t } : null;
+  } catch {
+    return null;
+  }
+}
 
 // ---------- Settings ----------
 
@@ -82,13 +124,21 @@ const filePath = (conf) => `/repos/${conf.repo}/contents/${FILE}`;
  * a readable error.
  */
 export async function testConnection(repo, token) {
-  const conf = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/+$/, ''), token: token.trim() };
+  const conf = {
+    repo: (repo || '').trim().replace(/^https?:\/\/(www\.)?github\.com\//, '').replace(/(\.git)?\/*$/, ''),
+    token: cleanToken(token),
+  };
   if (!/^[\w.-]+\/[\w.-]+$/.test(conf.repo)) throw new SyncError('Repository should look like your-name/watchlistd-sync.');
+  const problem = tokenProblem(conf.token);
+  if (problem) throw new SyncError(problem);
   let info;
   try {
     info = await (await gh(conf, `/repos/${conf.repo}`)).json();
   } catch (err) {
-    if (err.status === 404) throw new SyncError('Repository not found, or the token can\'t see it.');
+    if (err.status === 404) throw new SyncError('Repository not found, or the token can\'t see it. Check the name, and that the token was given access to this repository.');
+    if (err.status === 401) {
+      throw new SyncError(`GitHub didn't accept the token (${describe(conf.token)}). If the same token works on another device, it changed while copying it here: on that device use "Connect another device" for a QR code / setup link instead.`, 401);
+    }
     throw err;
   }
   if (info.permissions && !info.permissions.push) throw new SyncError('The token can read but not write that repository. Give it "Contents: Read and write".');

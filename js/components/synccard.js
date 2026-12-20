@@ -1,6 +1,6 @@
 // Settings card: sync between devices through a private GitHub repository.
 
-import { icons, toast, confirmSheet } from '../ui.js';
+import { icons, toast, confirmSheet, openSheet } from '../ui.js';
 import { esc } from '../utils.js';
 import * as sync from '../sync.js';
 
@@ -16,6 +16,47 @@ function ago(iso) {
 export function syncCardHTML() {
   return `<section class="card sync-card" id="sync-card"></section>`;
 }
+
+/** Sheet with a QR code / link that sets up sync on another device. */
+async function openPairing() {
+  const link = sync.setupLink();
+  if (!link) return;
+  let svg = '';
+  try {
+    const { default: qrcode } = await import('../vendor/qrcode.js');
+    const qr = qrcode(0, 'L');
+    qr.addData(link);
+    qr.make();
+    svg = qr.createSvgTag({ cellSize: 4, margin: 3, scalable: true });
+  } catch (err) {
+    console.warn('QR code failed', err);
+  }
+  openSheet((sheet) => {
+    sheet.insertAdjacentHTML('beforeend', `
+      <h2>Connect another device</h2>
+      <p class="sheet-sub">Scan this with the other device's camera to set up sync in its browser, or copy the link and paste it into the token field there (in the Android app too).</p>
+      ${svg ? `<div class="pair-qr">${svg}</div>` : ''}
+      <div class="btn-row">
+        <button class="btn btn-primary" id="pair-copy">${icons.upload} Copy setup link</button>
+        <button class="btn" id="pair-share">Share…</button>
+      </div>
+      <p class="small warn pair-warn">The code holds your sync token: anyone who scans it can read and change your synced library. Don't share screenshots of it.</p>`);
+    sheet.querySelector('#pair-copy').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(link);
+        toast('Setup link copied');
+      } catch {
+        prompt('Copy this setup link:', link);
+      }
+    };
+    const share = sheet.querySelector('#pair-share');
+    if (!navigator.share) share.hidden = true;
+    share.onclick = () => navigator.share({ title: 'Watchlistd sync setup', text: link }).catch(() => {});
+  });
+}
+
+// What's typed in the setup form survives redraws (e.g. after a failed attempt).
+const draft = { repo: '', token: '' };
 
 export function bindSyncCard(root) {
   const card = root.querySelector('#sync-card');
@@ -39,8 +80,10 @@ export function bindSyncCard(root) {
         <p class="faint small">Changes sync on their own: when the app opens, when you come back to it and shortly after you change something. Your library also stays on this device, so it works offline.</p>
         <div class="btn-row">
           <button class="btn btn-primary" id="sync-now">${icons.refresh} Sync now</button>
-          <button class="btn" id="sync-off">Disconnect</button>
-        </div>`;
+          <button class="btn" id="sync-pair">${icons.plus} Connect another device</button>
+        </div>
+        <button class="btn btn-ghost btn-sm sync-off" id="sync-off">Disconnect this device</button>`;
+      card.querySelector('#sync-pair').onclick = () => openPairing();
       card.querySelector('#sync-now').onclick = async (e) => {
         e.currentTarget.disabled = true;
         try {
@@ -79,16 +122,46 @@ export function bindSyncCard(root) {
           <i>Permissions → Repository → Contents → Read and write</i>.</li>
         <li>Paste both below. Do the same on each device (the same token works everywhere).</li>
       </ol>
+      <p class="small sync-tip">${icons.check} Already connected on another device? There, tap <b>Connect another device</b> and scan the QR code, or paste its setup link into the token field below.</p>
       <div class="field"><label for="sync-repo">Repository</label>
-        <input id="sync-repo" type="text" autocomplete="off" spellcheck="false" placeholder="your-name/watchlistd-sync"></div>
-      <div class="field"><label for="sync-token">Token</label>
-        <input id="sync-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></div>
+        <input id="sync-repo" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="your-name/watchlistd-sync"></div>
+      <div class="field"><label for="sync-token">Token or setup link</label>
+        <div class="token-row">
+          <input id="sync-token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="github_pat_…">
+          <button class="btn btn-sm" type="button" id="sync-show">Show</button>
+        </div>
+        <span class="faint small" id="sync-token-info"></span></div>
       <button class="btn btn-primary btn-block" id="sync-connect">${icons.refresh} Connect &amp; sync</button>
       <p class="faint small sync-note">The token is stored only on this device. If both devices already have a library, they're merged: nothing is lost, and the same title saved on both becomes one.</p>`;
+    const tokenInput = card.querySelector('#sync-token');
+    const repoInput = card.querySelector('#sync-repo');
+    repoInput.value = draft.repo;
+    tokenInput.value = draft.token;
+    repoInput.addEventListener('input', () => { draft.repo = repoInput.value; });
+    card.querySelector('#sync-show').onclick = (ev) => {
+      const show = tokenInput.type === 'password';
+      tokenInput.type = show ? 'text' : 'password';
+      ev.currentTarget.textContent = show ? 'Hide' : 'Show';
+    };
+    // Live check of what was pasted: a setup link fills in both fields.
+    const info = card.querySelector('#sync-token-info');
+    tokenInput.addEventListener('input', () => {
+      draft.token = tokenInput.value;
+      const setup = sync.parseSetup(tokenInput.value) || sync.parseSetup(repoInput.value);
+      if (setup) {
+        repoInput.value = draft.repo = setup.repo;
+        tokenInput.value = draft.token = setup.token;
+        info.textContent = `Setup link recognised: ${setup.repo}.`;
+        return;
+      }
+      const t = sync.cleanToken(tokenInput.value);
+      info.textContent = t ? (sync.tokenProblem(t) || `Looks like a whole token (${t.length} characters).`) : '';
+    });
     card.querySelector('#sync-connect').onclick = async (e) => {
       const btn = e.currentTarget;
-      const repo = card.querySelector('#sync-repo').value;
-      const token = card.querySelector('#sync-token').value;
+      const setup = sync.parseSetup(tokenInput.value) || sync.parseSetup(repoInput.value);
+      const repo = setup ? setup.repo : repoInput.value;
+      const token = setup ? setup.token : tokenInput.value;
       if (!repo.trim() || !token.trim()) { toast('Fill in the repository and the token'); return; }
       btn.disabled = true;
       btn.textContent = 'Connecting…';
@@ -97,12 +170,16 @@ export function bindSyncCard(root) {
         toast(r.pulled ? `Connected · ${r.pulled} change${r.pulled === 1 ? '' : 's'} from your other devices` : 'Connected · library uploaded');
         if (!r.private) toast('Heads up: that repository is public, so anyone can read your library. Make it private on GitHub.');
       } catch (err) {
-        sync.disconnect();
+        draft.repo = repoInput.value;
+        draft.token = tokenInput.value;
+        if (sync.getConfig()) sync.disconnect(); // it failed after saving: undo
         toast(err.message);
         btn.disabled = false;
         btn.innerHTML = `${icons.refresh} Connect &amp; sync`;
         return;
       }
+      draft.repo = '';
+      draft.token = '';
       draw();
     };
   };

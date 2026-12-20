@@ -578,3 +578,11 @@ body.overlay-top:not(.scrolled-far) .topbar { background: transparent; border-bo
 .sync-steps i { font-style: normal; font-weight: 700; color: var(--text); }
 .sync-steps code { font-family: var(--mono); font-size: 0.85em; }
 .sync-note { margin-top: 10px; }
+.sync-tip { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; padding: 10px 12px; border: 2px dashed var(--line); border-radius: 12px; }
+.sync-tip svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.token-row { display: flex; gap: 8px; }
+.token-row input { flex: 1; min-width: 0; }
+.sync-off { margin-top: 10px; }
+.pair-qr { display: grid; place-items: center; margin: 14px auto; padding: 12px; width: min(280px, 80vw); border: var(--bw) solid var(--hard); border-radius: 14px; background: #fff; box-shadow: 4px 4px 0 var(--shadow); }
+.pair-qr svg { width: 100%; height: auto; display: block; }
+.pair-warn { margin-top: 12px; }
