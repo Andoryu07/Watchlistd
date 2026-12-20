@@ -3,6 +3,7 @@
 import { icons, toast, confirmSheet, openSheet } from '../ui.js';
 import { esc } from '../utils.js';
 import * as sync from '../sync.js';
+import { canScan, scanQr } from './qrscan.js';
 
 function ago(iso) {
   if (!iso) return 'never';
@@ -111,6 +112,10 @@ export function bindSyncCard(root) {
 
     card.innerHTML = `
       <h2 class="card-title">${icons.refresh} Sync between devices</h2>
+      <div class="sync-tip">
+        <p class="small"><b>Already connected on another device?</b> There, open Settings → Sync → <b>Connect another device</b>, then ${canScan() ? 'scan its QR code here' : 'paste its setup link into the token field below'}.</p>
+        ${canScan() ? `<button class="btn btn-primary btn-block" type="button" id="sync-scan">${icons.search} Scan QR code</button>` : ''}
+      </div>
       <p class="muted small">
         Keep your phone, the Android app and your PC in step. Your library is stored in a
         <b>private GitHub repository of yours</b> — no account anywhere else, and only you can read it.
@@ -122,7 +127,7 @@ export function bindSyncCard(root) {
           <i>Permissions → Repository → Contents → Read and write</i>.</li>
         <li>Paste both below. Do the same on each device (the same token works everywhere).</li>
       </ol>
-      <p class="small sync-tip">${icons.check} Already connected on another device? There, tap <b>Connect another device</b> and scan the QR code, or paste its setup link into the token field below.</p>
+      <p class="mono-label sync-or">First device? Set it up with a token</p>
       <div class="field"><label for="sync-repo">Repository</label>
         <input id="sync-repo" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="your-name/watchlistd-sync"></div>
       <div class="field"><label for="sync-token">Token or setup link</label>
@@ -157,6 +162,22 @@ export function bindSyncCard(root) {
       const t = sync.cleanToken(tokenInput.value);
       info.textContent = t ? (sync.tokenProblem(t) || `Looks like a whole token (${t.length} characters).`) : '';
     });
+    const scanBtn = card.querySelector('#sync-scan');
+    if (scanBtn) {
+      scanBtn.onclick = async () => {
+        const text = await scanQr({
+          title: 'Scan the sync QR code',
+          hint: 'Point the camera at the code from Settings → Sync → Connect another device.',
+          accept: (t) => Boolean(sync.parseSetup(t)),
+          rejectHint: 'That QR code isn\'t a Watchlistd sync code.',
+        });
+        const setup = text && sync.parseSetup(text);
+        if (!setup) return;
+        repoInput.value = draft.repo = setup.repo;
+        tokenInput.value = draft.token = setup.token;
+        card.querySelector('#sync-connect').click();
+      };
+    }
     card.querySelector('#sync-connect').onclick = async (e) => {
       const btn = e.currentTarget;
       const setup = sync.parseSetup(tokenInput.value) || sync.parseSetup(repoInput.value);
