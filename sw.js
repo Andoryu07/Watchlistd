@@ -23,6 +23,7 @@ const APP_FILES = [
   './js/api.js',
   './js/catalog.js',
   './js/imdb.js',
+  './js/components/stickers.js',
   './js/db.js',
   './js/letterboxd.js',
   './js/media.js',

@@ -95,7 +95,7 @@ export async function render(root) {
     grid.innerHTML = list.length
       ? '<div class="grid" style="margin-top:12px"></div>'
       : emptyState({ icon: icons.bookmark, title: 'Nothing here', text: 'No titles of this type on your watchlist.' });
-    if (list.length) renderInChunks(grid.querySelector('.grid'), list, posterCard, { size: 60 });
+    if (list.length) renderInChunks(grid.querySelector('.grid'), list, (x) => posterCard(x), { size: 60 });
   }
 
   root.querySelector('#w-type').addEventListener('click', (e) => {

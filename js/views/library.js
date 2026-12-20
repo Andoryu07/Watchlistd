@@ -1,3 +1,4 @@
+import { itemStickersHTML } from '../components/stickers.js';
 import { setTopbar, icons, emptyState, renderInChunks } from '../ui.js';
 import { esc, todayISO, formatDate, pluralize, placeholderPosterHTML } from '../utils.js';
 import * as db from '../db.js';
@@ -53,7 +54,7 @@ export function posterCard(item, hint = '') {
         ${item.poster ? `<img src="${esc(item.poster)}" alt="" loading="lazy">` : placeholderPosterHTML(item.title, item.year)}
         ${item.rating !== null ? scoreHTML(item.rating, 'tile-score') : ''}
         ${item.favorite ? `<span class="tile-fav">${icons.heart}</span>` : ''}
-        ${item.imdbRating ? `<span class="tile-imdb" title="IMDb ${item.imdbRating.value.toFixed(1)}"><b>IMDb</b>${item.imdbRating.value.toFixed(1)}</span>` : ''}
+        ${itemStickersHTML(item)}
         ${progress}
         ${qaButtonsHTML(item)}
       </div>

@@ -284,12 +284,20 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
 .lib-hit-body .result-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .result-imdb { margin-left: 4px; vertical-align: 1px; }
 
-/* ---------- Library tiles: IMDb sticker in the bottom-right corner ---------- */
-.tile-imdb {
+/* ---------- Tiles: IMDb / TMDB stickers stacked in the bottom-right corner ---------- */
+.tile-stickers {
   position: absolute;
   right: 6px;
   bottom: 6px;
   z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+}
+.tile-imdb {
+  position: relative;
   display: inline-flex;
   align-items: stretch;
   overflow: hidden;
@@ -319,10 +327,16 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
 }
 .tile-imdb { padding-right: 5px; }
 /* Shows with a progress bar: sit just above it */
-.poster:has(.tile-progress) .tile-imdb { bottom: 20px; }
-/* Keep the typographic poster's title and year clear of the sticker */
+.poster:has(.tile-progress) .tile-stickers { bottom: 20px; }
+.tile-tmdb { transform: rotate(2deg); }
+.tile-tmdb b { background: linear-gradient(90deg, #90cea1, #01b4e4); color: #0d253f; }
+.tile-tmdb.tvmaze b { background: #3c948b; color: #fff; }
+.tile-soon b { background: var(--stamp); color: #fff; }
+/* Keep the typographic poster's title and year clear of the stickers */
 .poster:has(.tile-imdb) .poster-ph { padding-bottom: 36px; }
+.poster:has(.tile-imdb + .tile-imdb) .poster-ph { padding-bottom: 60px; }
 .poster:has(.tile-imdb):has(.tile-progress) .poster-ph { padding-bottom: 50px; }
+.poster:has(.tile-imdb + .tile-imdb):has(.tile-progress) .poster-ph { padding-bottom: 74px; }
 
 /* ---------- Title header: IMDb and TMDB chips side by side ---------- */
 .score-chips { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
