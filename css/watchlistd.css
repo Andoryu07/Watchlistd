@@ -564,3 +564,6 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
 .list-toolbar { flex-wrap: nowrap; }
 .list-toolbar .chips { flex: 1; min-width: 0; }
 .list-toolbar .dir-btn { flex: none; }
+
+/* Title pages: no bar, line or background until the backdrop has scrolled away */
+body.overlay-top:not(.scrolled-far) .topbar { background: transparent; border-bottom-color: transparent; border-bottom-width: 0; }

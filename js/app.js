@@ -125,10 +125,25 @@ async function router() {
   await withTransition(update, direction === 'none' ? 'tab' : direction);
 }
 
+/**
+ * Title pages show a see-through top bar over the backdrop. It turns solid
+ * only once the backdrop has scrolled away under it, which depends on how
+ * tall the backdrop is (much taller on desktop than on a phone).
+ */
+function solidAt() {
+  const hero = document.querySelector('.hero');
+  if (!document.body.classList.contains('overlay-top') || !hero) return 170;
+  // offsetHeight ignores the parallax transform on the backdrop.
+  const backdrop = hero.querySelector('.hero-backdrop');
+  const top = hero.getBoundingClientRect().top + window.scrollY;
+  const bar = document.getElementById('topbar')?.offsetHeight || 56;
+  return Math.max(60, top + (backdrop?.offsetHeight || hero.offsetHeight) - bar);
+}
+
 function onScroll() {
   const y = window.scrollY;
   document.body.classList.toggle('scrolled', y > 4);
-  document.body.classList.toggle('scrolled-far', y > 170);
+  document.body.classList.toggle('scrolled-far', y > solidAt());
   document.documentElement.style.setProperty('--sy', String(Math.min(y, 600)));
 }
 window.addEventListener('scroll', onScroll, { passive: true });
