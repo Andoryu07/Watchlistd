@@ -46,6 +46,27 @@ server, no social features.
 - **Offline mode** – your library always works offline; download the catalog
   (Settings → Offline mode) to search and open titles without a connection too
 
+## Sync between devices
+
+Settings → **Sync between devices** keeps the phone, the Android app and a
+PC in step through a **private GitHub repository of yours** — no other
+account or server:
+
+1. [Create a private repository](https://github.com/new?name=watchlistd-sync&visibility=private),
+   e.g. `watchlistd-sync`, and leave it empty.
+2. [Create a fine-grained token](https://github.com/settings/personal-access-tokens/new):
+   *Repository access → Only select repositories* → that repository, then
+   *Permissions → Repository → Contents → Read and write*.
+3. Paste both into Settings on each device.
+
+Each device keeps its full library locally (so it works offline) and syncs
+one compressed file, `watchlistd-sync.json.gz`, when the app opens, when you
+come back to it and about 15 seconds after a change. The most recently
+edited copy of every title and diary entry wins, deletions carry over, and a
+title saved separately on two devices is combined into one. Your own lists
+sync too; the TMDB key and snapshots stay per device. The token is stored
+only on the device (`js/sync.js`).
+
 ## Lists
 
 Diary → **Lists** collects franchises, studios and people as lists in
@@ -277,6 +298,8 @@ js/api.js               TMDB / TVmaze lookups
 js/catalog.js           offline catalog: download, search index, weekly top-up
 js/imdb.js              IMDb rating lookups and the daily library sync
 js/lists.js             premade and custom lists: definitions, TMDB lookups, cache
+js/sync.js              sync through a private GitHub repo: merge, tombstones, auto-sync
+js/swipe.js             swipe between tabs on phones
 js/media.js             creating and updating movie/show records
 js/components/          rating input, episode graph, diary logging, shared detail UI
 js/views/               library, search, movie, show, diary, watchlist, settings

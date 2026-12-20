@@ -51,9 +51,39 @@ async function tx(store, mode, fn) {
   });
 }
 
+// ---------- Change tracking (for sync) ----------
+
+const TOMB_KEY = 'sync-tombstones';
+const TOMB_DAYS = 180;
+
+/** Deletions to pass on to other devices: [{ s: store, id, at }]. */
+export function tombstones() {
+  try { return JSON.parse(localStorage.getItem(TOMB_KEY)) || []; } catch { return []; }
+}
+export function saveTombstones(list) {
+  const cutoff = new Date(Date.now() - TOMB_DAYS * 864e5).toISOString();
+  try { localStorage.setItem(TOMB_KEY, JSON.stringify(list.filter((t) => t.at >= cutoff))); } catch { /* full */ }
+}
+function addTombstones(store, ids) {
+  if (!STORES.includes(store) || !ids.length) return;
+  const at = new Date().toISOString();
+  const keep = tombstones().filter((t) => !(t.s === store && ids.includes(t.id)));
+  saveTombstones([...keep, ...ids.map((id) => ({ s: store, id, at }))]);
+}
+/** Tell the sync that local data changed. */
+const changed = () => window.dispatchEvent(new Event('db-changed'));
+
 export const getAll = (store) => tx(store, 'readonly', (s) => promisify(s.getAll()));
 export const get = (store, id) => tx(store, 'readonly', (s) => promisify(s.get(id)));
-export const del = (store, id) => tx(store, 'readwrite', (s) => promisify(s.delete(id)));
+export const del = (store, id) => tx(store, 'readwrite', (s) => promisify(s.delete(id))).then((r) => {
+  if (STORES.includes(store)) {
+    addTombstones(store, [id]);
+    changed();
+  }
+  return r;
+});
+/** Delete without recording it (for deletions that came from another device). */
+export const delRaw = (store, id) => tx(store, 'readwrite', (s) => promisify(s.delete(id)));
 
 export function put(store, record) {
   record.updatedAt = new Date().toISOString();
@@ -62,6 +92,7 @@ export function put(store, record) {
   delete record.preview; // an unsaved preview becomes a real library item
   return tx(store, 'readwrite', (s) => promisify(s.put(record))).then(() => {
     window.dispatchEvent(new CustomEvent('db-saved', { detail: { store, record, wasPreview } }));
+    if (STORES.includes(store)) changed();
     return record;
   });
 }
@@ -79,6 +110,7 @@ export function getByIndex(store, index, value) {
 export async function deleteMedia(store, id) {
   const entries = await getByIndex('diary', 'mediaId', id);
   await tx('diary', 'readwrite', (s) => entries.forEach((e) => s.delete(e.id)));
+  addTombstones('diary', entries.map((e) => e.id));
   await del(store, id);
 }
 
@@ -119,11 +151,17 @@ export async function importAll(data, { replace = false } = {}) {
       counts[store] = n;
     });
   }
+  changed();
   return counts;
 }
 
+/** Delete everything. Synced devices delete it too (each record leaves a tombstone). */
 export async function clearAll() {
-  for (const store of STORES) await tx(store, 'readwrite', (s) => s.clear());
+  for (const store of STORES) {
+    addTombstones(store, (await getAll(store)).map((r) => r.id));
+    await tx(store, 'readwrite', (s) => s.clear());
+  }
+  changed();
 }
 
 /** Ask the browser not to evict our data under storage pressure. */

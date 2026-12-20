@@ -1,0 +1,391 @@
+// Sync between devices through a private GitHub repository.
+//
+// Each device keeps its full library locally (so everything works offline)
+// and, when connected, merges it with one compressed file in a private repo
+// of yours: watchlistd-sync.json.gz. A sync pulls that file, merges it with
+// local data, applies what's new here and pushes the merged result back.
+//
+// Merging: for each movie, show and diary entry the most recently edited copy
+// wins (updatedAt). Deletions are passed on as tombstones and win over older
+// copies. Your own lists move as a whole, newest wins.
+//
+// Access is a fine-grained GitHub token limited to that one repository
+// (Contents: read and write), stored only on this device.
+
+import * as db from './db.js';
+import { customLists, customListsAt, replaceCustomLists } from './lists.js';
+
+const CONF_KEY = 'sync-config';
+const STATE_KEY = 'sync-state';
+const FILE = 'watchlistd-sync.json.gz';
+const API = 'https://api.github.com';
+const PUSH_DELAY = 15000; // after a change, wait for more before pushing
+
+// ---------- Settings ----------
+
+export function getConfig() {
+  try { return JSON.parse(localStorage.getItem(CONF_KEY)) || null; } catch { return null; }
+}
+function setConfig(conf) {
+  try {
+    if (conf) localStorage.setItem(CONF_KEY, JSON.stringify(conf));
+    else localStorage.removeItem(CONF_KEY);
+  } catch { /* ignore */ }
+}
+export function getState() {
+  try { return JSON.parse(localStorage.getItem(STATE_KEY)) || {}; } catch { return {}; }
+}
+function setState(patch) {
+  const next = { ...getState(), ...patch };
+  try { localStorage.setItem(STATE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  window.dispatchEvent(new CustomEvent('sync-state', { detail: next }));
+  return next;
+}
+
+export const isConnected = () => Boolean(getConfig()?.repo && getConfig()?.token);
+
+// ---------- GitHub ----------
+
+class SyncError extends Error {
+  constructor(message, status) { super(message); this.status = status; }
+}
+
+async function gh(conf, path, { method = 'GET', body, accept = 'application/vnd.github+json' } = {}) {
+  let res;
+  try {
+    res = await fetch(`${API}${path}`, {
+      method,
+      headers: {
+        Accept: accept,
+        Authorization: `Bearer ${conf.token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      cache: 'no-store',
+    });
+  } catch {
+    throw new SyncError('Couldn\'t reach GitHub. Are you offline?', 0);
+  }
+  if (res.status === 401) throw new SyncError('GitHub didn\'t accept the token. It may have expired or been revoked.', 401);
+  if (res.status === 403) throw new SyncError('The token can\'t access that repository. Give it "Contents: Read and write" for it.', 403);
+  if (res.status === 404) throw new SyncError('Not found.', 404);
+  if (res.status === 409 || res.status === 422) throw new SyncError('Changed on another device meanwhile.', 409);
+  if (!res.ok) throw new SyncError(`GitHub error (${res.status}).`, res.status);
+  return res;
+}
+
+const filePath = (conf) => `/repos/${conf.repo}/contents/${FILE}`;
+
+/**
+ * Check a repo + token before saving them. Resolves { private } or throws
+ * a readable error.
+ */
+export async function testConnection(repo, token) {
+  const conf = { repo: repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/+$/, ''), token: token.trim() };
+  if (!/^[\w.-]+\/[\w.-]+$/.test(conf.repo)) throw new SyncError('Repository should look like your-name/watchlistd-sync.');
+  let info;
+  try {
+    info = await (await gh(conf, `/repos/${conf.repo}`)).json();
+  } catch (err) {
+    if (err.status === 404) throw new SyncError('Repository not found, or the token can\'t see it.');
+    throw err;
+  }
+  if (info.permissions && !info.permissions.push) throw new SyncError('The token can read but not write that repository. Give it "Contents: Read and write".');
+  return { conf, private: Boolean(info.private) };
+}
+
+export async function connect(repo, token) {
+  const { conf, private: isPrivate } = await testConnection(repo, token);
+  setConfig({ ...conf, device: deviceName() });
+  setState({ lastSync: null, lastError: null });
+  const result = await syncNow({ reason: 'connect' });
+  return { ...result, private: isPrivate };
+}
+
+export function disconnect() {
+  setConfig(null);
+  setState({ lastSync: null, lastError: null, sha: null });
+}
+
+function deviceName() {
+  const ua = navigator.userAgent;
+  if (window.Capacitor?.isNativePlatform?.()) return 'Android app';
+  if (/Android/i.test(ua)) return 'Android browser';
+  if (/iPhone|iPad/i.test(ua)) return 'iPhone';
+  if (/Windows/i.test(ua)) return 'Windows PC';
+  if (/Mac OS/i.test(ua)) return 'Mac';
+  return 'Browser';
+}
+
+// ---------- Encoding (gzip + base64) ----------
+
+async function gzip(text) {
+  if (!('CompressionStream' in window)) throw new SyncError('This browser is too old for sync (no CompressionStream).');
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function gunzip(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream).text();
+}
+function toBase64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function fromBase64(b64) {
+  const bin = atob(b64.replace(/\s/g, ''));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** The remote document and its sha, or { doc: null } if there's none yet. */
+async function pull(conf) {
+  let meta;
+  try {
+    meta = await (await gh(conf, filePath(conf))).json();
+  } catch (err) {
+    if (err.status === 404) return { doc: null, sha: null };
+    throw err;
+  }
+  let bytes;
+  if (meta.content && meta.encoding === 'base64') bytes = fromBase64(meta.content);
+  else bytes = new Uint8Array(await (await gh(conf, filePath(conf), { accept: 'application/vnd.github.raw+json' })).arrayBuffer());
+  const doc = JSON.parse(await gunzip(bytes));
+  if (doc.app !== 'watchlistd-sync') throw new SyncError('The sync file in that repository isn\'t one of ours.');
+  return { doc, sha: meta.sha };
+}
+
+async function push(conf, doc, sha) {
+  const content = toBase64(await gzip(JSON.stringify(doc)));
+  const res = await gh(conf, filePath(conf), {
+    method: 'PUT',
+    body: { message: `Sync from ${conf.device || 'a device'}`, content, ...(sha ? { sha } : {}) },
+  });
+  return (await res.json()).content?.sha || null;
+}
+
+// ---------- Merging ----------
+
+const STORES = db.STORES;
+const stamp = (r) => r?.updatedAt || r?.addedAt || '';
+
+async function localDoc() {
+  const stores = {};
+  for (const s of STORES) stores[s] = await db.getAll(s);
+  return {
+    stores,
+    tombstones: db.tombstones(),
+    lists: customLists(),
+    listsAt: customListsAt(),
+  };
+}
+
+/** Combine two copies of the same title (added separately on two devices). */
+function combine(win, other, now) {
+  const out = { ...win, updatedAt: now };
+  out.favorite = Boolean(win.favorite || other.favorite);
+  out.watched = Boolean(win.watched || other.watched);
+  if (out.rating == null) out.rating = other.rating ?? null;
+  if (!(out.review || '').trim()) out.review = other.review || '';
+  if (out.watched) out.watchlist = false;
+  else out.watchlist = Boolean(win.watchlist || other.watchlist);
+  if (win.seasons && other.seasons) {
+    const theirs = new Map(other.seasons.flatMap((s) => s.episodes.map((e) => [`${s.number}x${e.number}`, e])));
+    out.seasons = win.seasons.map((s) => ({
+      ...s,
+      episodes: s.episodes.map((e) => {
+        const o = theirs.get(`${s.number}x${e.number}`);
+        if (!o) return e;
+        return {
+          ...e,
+          watched: Boolean(e.watched || o.watched),
+          watchedAt: e.watchedAt || o.watchedAt || null,
+          rating: e.rating ?? o.rating ?? null,
+          note: e.note || o.note,
+        };
+      }),
+    }));
+  }
+  return out;
+}
+
+const sameRecord = (a, b) => a === b || (a && b && stamp(a) === stamp(b) && JSON.stringify(a) === JSON.stringify(b));
+
+/**
+ * Merge local and remote. Returns the merged document plus what has to
+ * change locally ({ puts, dels } per store) and whether remote is behind.
+ */
+export function merge(local, remote) {
+  const now = new Date().toISOString();
+  const tombs = new Map();
+  for (const t of [...(remote?.tombstones || []), ...local.tombstones]) {
+    const k = `${t.s}:${t.id}`;
+    if (!tombs.has(k) || tombs.get(k).at < t.at) tombs.set(k, t);
+  }
+  const out = {};
+  // 1. Newest copy of every record wins; tombstones win over older copies.
+  for (const s of STORES) {
+    const mine = new Map(local.stores[s].map((r) => [r.id, r]));
+    const theirs = new Map((remote?.stores?.[s] || []).map((r) => [r.id, r]));
+    out[s] = new Map();
+    for (const id of new Set([...mine.keys(), ...theirs.keys()])) {
+      const a = mine.get(id);
+      const b = theirs.get(id);
+      let win = !b || (a && stamp(a) >= stamp(b)) ? a : b;
+      const t = tombs.get(`${s}:${id}`);
+      if (t && t.at >= stamp(win)) win = null;
+      if (win) out[s].set(id, win);
+    }
+  }
+  // 2. The same title saved separately on two devices: keep one, move the diary.
+  const moved = new Map();
+  for (const s of ['movies', 'shows']) {
+    const bySource = new Map();
+    for (const r of out[s].values()) {
+      if (!r.sourceId) continue;
+      if (!bySource.has(r.sourceId)) bySource.set(r.sourceId, []);
+      bySource.get(r.sourceId).push(r);
+    }
+    for (const group of bySource.values()) {
+      if (group.length < 2) continue;
+      group.sort((x, y) => stamp(y).localeCompare(stamp(x)) || x.id.localeCompare(y.id));
+      let keep = group[0];
+      for (const dup of group.slice(1)) {
+        keep = combine(keep, dup, now);
+        out[s].delete(dup.id);
+        tombs.set(`${s}:${dup.id}`, { s, id: dup.id, at: now });
+        moved.set(dup.id, keep.id);
+      }
+      out[s].set(keep.id, keep);
+    }
+  }
+  if (moved.size) {
+    for (const [id, e] of out.diary) {
+      if (moved.has(e.mediaId)) out.diary.set(id, { ...e, mediaId: moved.get(e.mediaId), updatedAt: now });
+    }
+  }
+  // 3. What changes here, and whether the remote copy is behind.
+  const merged = { stores: {}, tombstones: [...tombs.values()] };
+  const localOps = {};
+  let remoteBehind = !remote;
+  for (const s of STORES) {
+    const mine = new Map(local.stores[s].map((r) => [r.id, r]));
+    const theirs = new Map((remote?.stores?.[s] || []).map((r) => [r.id, r]));
+    merged.stores[s] = [...out[s].values()];
+    const ops = { puts: [], dels: [] };
+    for (const [id, r] of out[s]) {
+      if (!sameRecord(r, mine.get(id))) ops.puts.push(r);
+      if (!sameRecord(r, theirs.get(id))) remoteBehind = true;
+    }
+    for (const id of mine.keys()) if (!out[s].has(id)) ops.dels.push(id);
+    for (const id of theirs.keys()) if (!out[s].has(id)) remoteBehind = true;
+    localOps[s] = ops;
+  }
+  // Your lists: the newest set wins
+  const remoteListsNewer = Boolean(remote) && (remote.listsAt || '') > (local.listsAt || '');
+  merged.lists = remoteListsNewer ? remote.lists || [] : local.lists;
+  merged.listsAt = remoteListsNewer ? remote.listsAt : local.listsAt;
+  if (!remoteListsNewer && (local.listsAt || '') !== (remote?.listsAt || '')) remoteBehind = true;
+  if (merged.tombstones.length !== (remote?.tombstones || []).length) remoteBehind = true;
+  return { merged, localOps, remoteListsNewer, remoteBehind };
+}
+
+async function applyLocal({ localOps, remoteListsNewer, merged }) {
+  let n = 0;
+  for (const s of STORES) {
+    for (const rec of localOps[s].puts) { await db.putRaw(s, rec); n++; }
+    for (const id of localOps[s].dels) { await db.delRaw(s, id); n++; }
+  }
+  db.saveTombstones(merged.tombstones);
+  if (remoteListsNewer) { replaceCustomLists(merged.lists, merged.listsAt); n++; }
+  return n;
+}
+
+// ---------- Running ----------
+
+let running = null;
+let pending = false;
+
+/**
+ * Pull, merge and push. Resolves { pulled, pushed } (pulled = local changes
+ * that came from other devices). Safe to call often; runs one at a time.
+ */
+export function syncNow({ reason = 'manual' } = {}) {
+  const conf = getConfig();
+  if (!conf) return Promise.resolve({ pulled: 0, pushed: false, skipped: true });
+  if (running) { pending = true; return running; }
+  running = (async () => {
+    setState({ busy: true });
+    try {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const { doc: remote, sha } = await pull(conf);
+          const local = await localDoc();
+          const result = merge(local, remote);
+          const pulled = await applyLocal(result);
+          let pushed = false;
+          if (result.remoteBehind) {
+            const doc = {
+              app: 'watchlistd-sync',
+              v: 1,
+              updatedAt: new Date().toISOString(),
+              device: conf.device,
+              ...result.merged,
+            };
+            await push(conf, doc, sha);
+            pushed = true;
+          }
+          setState({ busy: false, lastSync: new Date().toISOString(), lastError: null });
+          if (pulled) window.dispatchEvent(new CustomEvent('sync-pulled', { detail: { pulled, reason } }));
+          return { pulled, pushed };
+        } catch (err) {
+          // Another device pushed between our pull and push: start over once.
+          if (err.status === 409 && attempt < 2) continue;
+          throw err;
+        }
+      }
+    } catch (err) {
+      setState({ busy: false, lastError: err.message || String(err) });
+      throw err;
+    }
+  })().finally(() => {
+    running = null;
+    if (pending) {
+      pending = false;
+      schedule(2000);
+    }
+  });
+  return running;
+}
+
+let timer = null;
+function schedule(delay = PUSH_DELAY) {
+  if (!isConnected()) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    if (navigator.onLine) syncNow({ reason: 'auto' }).catch(() => {});
+  }, delay);
+}
+
+/** Start automatic syncing: at launch, when coming back to the app, after changes. */
+export function startAutoSync() {
+  window.addEventListener('db-changed', () => schedule());
+  window.addEventListener('online', () => schedule(1500));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    const last = Date.parse(getState().lastSync || 0);
+    if (Date.now() - last > 60 * 1000) schedule(500);
+  });
+  // Leaving the app: push what's waiting right away.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && timer) {
+      clearTimeout(timer);
+      timer = null;
+      if (navigator.onLine && isConnected()) syncNow({ reason: 'leaving' }).catch(() => {});
+    }
+  });
+  schedule(2500);
+}

@@ -567,3 +567,14 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
 
 /* Title pages: no bar, line or background until the backdrop has scrolled away */
 body.overlay-top:not(.scrolled-far) .topbar { background: transparent; border-bottom-color: transparent; border-bottom-width: 0; }
+
+/* ---------- Sync card ---------- */
+.sync-status { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 8px; padding: 10px 12px; border: var(--bw) solid var(--line); border-radius: 12px; background: var(--paper); }
+.sync-status > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sync-status b { font-weight: 800; }
+.sync-dot { flex: none; width: 12px; height: 12px; margin-top: 4px; border: 2px solid var(--hard); border-radius: 999px; background: #45e0b0; }
+.sync-status.error .sync-dot { background: var(--stamp); }
+.sync-steps { margin: 10px 0 14px; padding-left: 20px; display: grid; gap: 6px; color: var(--text-dim); }
+.sync-steps i { font-style: normal; font-weight: 700; color: var(--text); }
+.sync-steps code { font-family: var(--mono); font-size: 0.85em; }
+.sync-note { margin-top: 10px; }

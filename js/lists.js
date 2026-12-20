@@ -71,9 +71,17 @@ export const KINDS = {
 export function customLists() {
   try { return JSON.parse(localStorage.getItem(CUSTOM_KEY)) || []; } catch { return []; }
 }
-function saveCustom(lists) {
-  try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(lists)); } catch { /* ignore */ }
+function saveCustom(lists, { at = new Date().toISOString(), silent = false } = {}) {
+  try {
+    localStorage.setItem(CUSTOM_KEY, JSON.stringify(lists));
+    localStorage.setItem(`${CUSTOM_KEY}-at`, at);
+  } catch { /* ignore */ }
+  if (!silent) window.dispatchEvent(new Event('db-changed'));
 }
+
+/** For sync: your lists and when they last changed. */
+export const customListsAt = () => { try { return localStorage.getItem(`${CUSTOM_KEY}-at`) || ''; } catch { return ''; } };
+export const replaceCustomLists = (lists, at) => saveCustom(lists, { at, silent: true });
 
 /** Save a list made from a picked person / collection / studio / keyword. Returns it. */
 export function createList({ name, kind, id, role, types, blurb = '' }) {

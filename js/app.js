@@ -67,7 +67,11 @@ function navDirection(hash) {
   return { direction: d > 0 ? 'forward' : d < 0 ? 'back' : sideways, restore: returning };
 }
 
-async function router() {
+/**
+ * Render the current route. `refresh` re-renders the page you're on in
+ * place (after a sync brought in changes), keeping the scroll position.
+ */
+async function router({ refresh = false } = {}) {
   const hash = location.hash || '';
   const path = hash.replace(/^#/, '');
   const match = routes.map((r) => ({ r, m: path.match(r.pattern) })).find((x) => x.m);
@@ -75,12 +79,12 @@ async function router() {
     location.replace(DEFAULT_ROUTE);
     return;
   }
-  if (hash === currentHash) return;
+  if (hash === currentHash && !refresh) return;
 
   if (currentHash) scrollPositions.set(currentHash, window.scrollY);
-  const prevHash = currentHash;
+  const prevHash = refresh ? null : currentHash;
   currentHash = hash;
-  const { direction, restore } = navDirection(hash);
+  const { direction, restore } = refresh ? { direction: 'refresh', restore: true } : navDirection(hash);
   const token = ++renderToken;
 
   const update = async () => {
@@ -131,7 +135,8 @@ async function router() {
     onScroll();
   };
 
-  await withTransition(update, direction === 'none' ? 'tab' : direction);
+  if (direction === 'refresh') await update();
+  else await withTransition(update, direction === 'none' ? 'tab' : direction);
 }
 
 /**
@@ -157,7 +162,7 @@ function onScroll() {
 }
 window.addEventListener('scroll', onScroll, { passive: true });
 
-window.addEventListener('hashchange', router);
+window.addEventListener('hashchange', () => router());
 
 // "/" jumps to search from anywhere (when not typing in a field).
 document.addEventListener('keydown', (e) => {
@@ -185,6 +190,15 @@ setupTabSwipes(root, (hash, direction) => {
 if (!location.hash) location.replace(DEFAULT_ROUTE);
 router();
 requestPersistence();
+
+// ---------- Sync between devices ----------
+import('./sync.js').then((sync) => sync.startAutoSync()).catch((err) => console.warn('Sync unavailable', err));
+// Changes from another device: re-render the page in place, unless you're busy on it.
+window.addEventListener('sync-pulled', (e) => {
+  const busy = document.querySelector('.sheet-backdrop') || document.activeElement?.matches?.('input, textarea, select');
+  if (!busy) router({ refresh: true });
+  if (e.detail?.reason !== 'connect') toast(`Synced ${e.detail.pulled} change${e.detail.pulled === 1 ? '' : 's'} from your other devices`);
+});
 
 // ---------- Offline / back online ----------
 function onConnectivity() {

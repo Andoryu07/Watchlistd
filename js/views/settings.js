@@ -6,6 +6,7 @@ import { scoreHTML } from '../components/rating.js';
 import { countUp, pop } from '../motion.js';
 import { reviewCount } from '../letterboxd.js';
 import { offlineCardHTML, bindOfflineCard } from '../components/offline.js';
+import { syncCardHTML, bindSyncCard } from '../components/synccard.js';
 import { isNative } from '../native.js';
 import { THEMES, ACCENTS, getTheme, getAccent, setTheme, setAccent } from '../theme.js';
 import {
@@ -92,11 +93,13 @@ export async function render(root) {
       </div>
     </section>
 
+    ${syncCardHTML()}
+
     <section class="card">
       <h2 class="card-title">${icons.shield} Backup</h2>
       <p class="muted small">
-        Your library lives only on this device — GitHub just hosts the app's code, so an outage
-        there can't touch your data, and the installed app keeps working offline.
+        Your library lives on this device (and in your sync repository, if you've connected one
+        above), so an outage anywhere can't touch it and the app keeps working offline.
         Backup files protect you if the browser's data is ever wiped or you switch phones.
       </p>
       <p class="small ${daysSince(lastBackup) > 7 && (movies.length || shows.length) ? 'warn' : 'faint'}">
@@ -181,6 +184,7 @@ export async function render(root) {
 
   countUp(root);
   bindOfflineCard(root);
+  bindSyncCard(root);
 
   // ---------- Appearance ----------
   root.querySelector('#theme').addEventListener('click', (e) => {
