@@ -6,11 +6,11 @@
 
 import {
   searchCollections, getCollection, searchCompanies, searchKeywords, searchPeople,
-  discoverAllOf, getPerson, hasTmdb,
+  discoverAllOf, getPerson, hasTmdb, findTitle,
 } from './api.js';
 
 const CUSTOM_KEY = 'lists-custom';
-const CACHE_PREFIX = 'list-cache:';
+const CACHE_PREFIX = 'list-cache-v2:'; // v2: lists re-filtered (no shorts, docs, unannounced titles)
 const STALE_MS = 7 * 24 * 3600 * 1000;
 
 /**
@@ -22,11 +22,12 @@ const STALE_MS = 7 * 24 * 3600 * 1000;
  */
 export const PREMADE = [
   { key: 'mcu', name: 'Marvel Cinematic Universe', blurb: 'Every MCU film and series, in release order.', color: '#ff6a45',
-    sources: [{ kind: 'keyword', query: 'marvel cinematic universe', types: ['movie', 'show'] }] },
+    sources: [{ kind: 'keyword', query: 'marvel cinematic universe', types: ['movie', 'show'], features: true, minVotesTv: 100 }] },
   { key: 'minions', name: 'Despicable Me & Minions', blurb: 'Gru, the Minions and everything in between.', color: '#ffcb2e',
     sources: [{ kind: 'collection', query: 'Despicable Me' }, { kind: 'collection', query: 'Minions' }] },
   { key: 'star-wars', name: 'Star Wars', blurb: 'The Skywalker saga and the films around it.', color: '#6fd0ff',
-    sources: [{ kind: 'collection', query: 'Star Wars' }, { kind: 'keyword', query: 'star wars', types: ['movie'], minVotes: 1500 }] },
+    sources: [{ kind: 'collection', query: 'Star Wars' },
+      { kind: 'title', query: 'Rogue One: A Star Wars Story', year: 2016 }, { kind: 'title', query: 'Solo: A Star Wars Story', year: 2018 }] },
   { key: 'wizarding-world', name: 'Wizarding World', blurb: 'Harry Potter and Fantastic Beasts.', color: '#b18cff',
     sources: [{ kind: 'collection', query: 'Harry Potter' }, { kind: 'collection', query: 'Fantastic Beasts' }] },
   { key: 'middle-earth', name: 'Middle-earth', blurb: 'The Lord of the Rings and The Hobbit trilogies.', color: '#45e0b0',
@@ -34,13 +35,13 @@ export const PREMADE = [
   { key: 'bond', name: 'James Bond 007', blurb: 'Every official Bond film, from Dr. No on.', color: '#c6f432',
     sources: [{ kind: 'collection', query: 'James Bond' }] },
   { key: 'dceu', name: 'DC Extended Universe', blurb: 'From Man of Steel to Aquaman 2.', color: '#7b8cff',
-    sources: [{ kind: 'keyword', query: 'dc extended universe (dceu)', types: ['movie', 'show'] }] },
+    sources: [{ kind: 'keyword', query: 'dc extended universe (dceu)', types: ['movie', 'show'], features: true, minVotesTv: 100 }] },
   { key: 'monsterverse', name: 'MonsterVerse', blurb: 'Godzilla, Kong and the Titans.', color: '#45e0b0',
-    sources: [{ kind: 'keyword', query: 'monsterverse', types: ['movie', 'show'] }] },
+    sources: [{ kind: 'keyword', query: 'monsterverse', types: ['movie', 'show'], features: true, minVotesTv: 50 }] },
   { key: 'pixar', name: 'Pixar', blurb: 'Pixar\'s feature films.', color: '#6fd0ff',
-    sources: [{ kind: 'company', query: 'Pixar', types: ['movie'], minVotes: 400 }] },
+    sources: [{ kind: 'company', query: 'Pixar', types: ['movie'], features: true }] },
   { key: 'ghibli', name: 'Studio Ghibli', blurb: 'Miyazaki, Takahata and the rest of the studio.', color: '#c6f432',
-    sources: [{ kind: 'company', query: 'Studio Ghibli', types: ['movie'], minVotes: 150 }] },
+    sources: [{ kind: 'company', query: 'Studio Ghibli', types: ['movie'], features: true }] },
   { key: 'jurassic', name: 'Jurassic Park', blurb: 'Jurassic Park and Jurassic World.', color: '#ffcb2e',
     sources: [{ kind: 'collection', query: 'Jurassic Park' }, { kind: 'collection', query: 'Jurassic World' }] },
   { key: 'fast-furious', name: 'Fast & Furious', blurb: 'Family. All of it.', color: '#ff6a45',
@@ -48,13 +49,13 @@ export const PREMADE = [
   { key: 'mission-impossible', name: 'Mission: Impossible', blurb: 'Ethan Hunt\'s missions, in order.', color: '#ff8ad8',
     sources: [{ kind: 'collection', query: 'Mission: Impossible' }] },
   { key: 'john-wick', name: 'John Wick', blurb: 'The films and the spin-offs.', color: '#b18cff',
-    sources: [{ kind: 'collection', query: 'John Wick' }] },
+    sources: [{ kind: 'collection', query: 'John Wick' }, { kind: 'title', query: 'Ballerina', year: 2025 }] },
   { key: 'toy-story', name: 'Toy Story', blurb: 'To infinity and beyond.', color: '#6fd0ff',
     sources: [{ kind: 'collection', query: 'Toy Story' }] },
   { key: 'alien', name: 'Alien', blurb: 'In space no one can hear you scream.', color: '#45e0b0',
-    sources: [{ kind: 'collection', query: 'Alien' }] },
+    sources: [{ kind: 'collection', query: 'Alien' }, { kind: 'collection', query: 'Prometheus' }, { kind: 'title', query: 'Alien: Romulus', year: 2024 }] },
   { key: 'nolan', name: 'Christopher Nolan', blurb: 'Every film he directed.', color: '#ff8ad8',
-    sources: [{ kind: 'person', query: 'Christopher Nolan', role: 'Directing', types: ['movie'] }] },
+    sources: [{ kind: 'person', query: 'Christopher Nolan', role: 'Directing', types: ['movie'], minVotes: 1000 }] },
   { key: 'pirates', name: 'Pirates of the Caribbean', blurb: 'Captain Jack Sparrow\'s voyages.', color: '#ffcb2e',
     sources: [{ kind: 'collection', query: 'Pirates of the Caribbean' }] },
 ];
@@ -120,6 +121,29 @@ function bestMatch(results, query, name = (r) => r.name) {
     || null;
 }
 
+/**
+ * Discover titles for a keyword / studio. With `features`, released movies
+ * must run 60+ minutes (no shorts) and documentaries, talk and news shows
+ * are left out; `minVotesTv` drops web extras nobody watched. Upcoming
+ * titles are fetched separately, since they have no runtime or votes yet.
+ */
+async function discoverFiltered(src, types, base) {
+  const today = new Date().toISOString().slice(0, 10);
+  const lists = await Promise.all(types.map(async (t) => {
+    const extra = src.features ? { without_genres: t === 'movie' ? '99' : '99,10767,10763' } : {};
+    const released = { ...base, ...extra };
+    if (t === 'movie' && src.features) released['with_runtime.gte'] = 60;
+    const minVotes = t === 'movie' ? src.minVotes || 0 : src.minVotesTv ?? src.minVotes ?? 0;
+    const filtered = src.features || minVotes;
+    const [main, upcoming] = await Promise.all([
+      discoverAllOf(t, released, { minVotes: src.kind === 'company' && !filtered ? 50 : minVotes }),
+      filtered ? discoverAllOf(t, { ...base, ...extra, [t === 'movie' ? 'primary_release_date.gte' : 'first_air_date.gte']: today }, { maxPages: 2 }) : [],
+    ]);
+    return [...main, ...upcoming];
+  }));
+  return lists.flat();
+}
+
 async function resolveSource(src) {
   const types = src.types || ['movie'];
   switch (src.kind) {
@@ -130,23 +154,26 @@ async function resolveSource(src) {
     }
     case 'keyword': {
       const id = src.id || bestMatch(await searchKeywords(src.query), src.query)?.id;
-      if (!id) return [];
-      const lists = await Promise.all(types.map((t) => discoverAllOf(t, { with_keywords: id }, { minVotes: src.minVotes || 0 })));
-      return lists.flat();
+      return id ? discoverFiltered(src, types, { with_keywords: id }) : [];
     }
     case 'company': {
       const id = src.id || bestMatch(await searchCompanies(src.query), src.query)?.id;
-      if (!id) return [];
-      const lists = await Promise.all(types.map((t) => discoverAllOf(t, { with_companies: id }, { minVotes: src.minVotes ?? 50 })));
-      return lists.flat();
+      return id ? discoverFiltered(src, types, { with_companies: id }) : [];
+    }
+    case 'title': {
+      const hit = await findTitle(src.type || 'movie', src.query, src.year);
+      return hit ? [hit] : [];
     }
     case 'person': {
       const pid = src.id || bestMatch(await searchPeople(src.query), src.query)?.pid;
       if (!pid) return [];
       const person = await getPerson(pid);
       const dept = src.role || 'Acting';
+      const today = new Date().toISOString().slice(0, 10);
       return person.credits
         .filter((c) => c.dept === dept && types.includes(c.type) && !c.self)
+        // minVotes skips shorts and student films, but never unreleased titles
+        .filter((c) => !src.minVotes || !c.date || c.date > today || (c.votes || 0) >= src.minVotes)
         .map((c) => ({
           type: c.type, sourceId: c.sourceId, title: c.title, year: c.year, date: c.date, poster: c.poster,
           publicScore: c.publicScore, role: c.role,
@@ -183,7 +210,8 @@ export async function loadList(list, { force = false } = {}) {
     const parts = await Promise.all(list.sources.map(resolveSource));
     const seen = new Set();
     const items = parts.flat()
-      .filter((x) => x.sourceId && !seen.has(x.sourceId) && seen.add(x.sourceId))
+      // No date = not announced yet ("Untitled … Sequel"): leave those out, and podcasts listed as titles
+      .filter((x) => x.sourceId && x.date && !/\bpodcast\b/i.test(x.title) && !seen.has(x.sourceId) && seen.add(x.sourceId))
       .sort(byDate);
     try { localStorage.setItem(CACHE_PREFIX + list.key, JSON.stringify({ at: Date.now(), items })); } catch { /* storage full */ }
     return items;

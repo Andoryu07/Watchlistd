@@ -360,6 +360,7 @@ async function tmdbPerson(id, pid) {
       episodes: c.episode_count || null,
       creditId: c.credit_id,
       publicScore: c.vote_count > 0 && c.vote_average > 0 ? round1(c.vote_average) : null,
+      votes: c.vote_count || 0,
       popularity: c.popularity || 0,
       self: SELF.test(c.character || '') || (type === 'show' && (c.genre_ids || []).some((g) => TALK_NEWS.includes(g))),
     });
@@ -530,6 +531,16 @@ const listItemOf = (type) => (r) => ({
   publicScore: r.vote_count > 0 && r.vote_average > 0 ? round1(r.vote_average) : null,
   votes: r.vote_count || 0,
 });
+
+/** One specific title by name (and year), as a list item; null if not found. */
+export async function findTitle(type, query, year) {
+  const d = await tmdb(`/search/${type === 'movie' ? 'movie' : 'tv'}`, { query, include_adult: 'false' });
+  const norm = (t) => (t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const results = d.results || [];
+  const hit = results.find((r) => norm(r.title || r.name) === norm(query) && (!year || yearOf(r.release_date || r.first_air_date) === year))
+    || results.find((r) => norm(r.title || r.name).includes(norm(query)) && (!year || yearOf(r.release_date || r.first_air_date) === year));
+  return hit ? listItemOf(type)(hit) : null;
+}
 
 export async function searchCollections(query) {
   const d = await tmdb('/search/collection', { query });
