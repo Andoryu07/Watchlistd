@@ -7,7 +7,7 @@ import { syncPending } from './media.js';
 import { refreshIfDue as refreshCatalog } from './catalog.js';
 import { applyTheme } from './theme.js';
 import { isNative, setupBackButton } from './native.js';
-import { setupTabSwipes } from './swipe.js';
+import { setupTabSwipes, slideIn } from './swipe.js';
 import { withTransition, tagPoster, moveTabIndicator, markLoadedImages } from './motion.js';
 
 /**
@@ -47,16 +47,16 @@ function placeholder(rootEl, tab) {
 
 const depthOf = (h) => (/^#\/(movie\/|show\/|person\/|genre\/|import\/|stats|achievements)/.test(h) ? 1 : 0);
 
-let swipeDirection = null; // set by a swipe between tabs, used for the next navigation
+let swipeFrom = 0; // set by a swipe between tabs: +1 = next tab comes in from the right
 
 /** Work out how we got here: 'forward', 'back', 'tab' or 'none' (first load). */
 function navDirection(hash) {
   const prev = stack.at(-1);
-  if (swipeDirection) {
-    const direction = swipeDirection;
-    swipeDirection = null;
+  if (swipeFrom) {
+    const from = swipeFrom;
+    swipeFrom = 0;
     stack.push(hash);
-    return { direction, restore: false };
+    return { direction: 'swipe', restore: false, from };
   }
   const returning = stack.length >= 2 && stack[stack.length - 2] === hash;
   if (returning) stack.pop();
@@ -85,7 +85,7 @@ async function router({ refresh = false } = {}) {
   if (currentHash) scrollPositions.set(currentHash, window.scrollY);
   const prevHash = refresh ? null : currentHash;
   currentHash = hash;
-  const { direction, restore } = refresh ? { direction: 'refresh', restore: true } : navDirection(hash);
+  const { direction, restore, from } = refresh ? { direction: 'refresh', restore: true } : navDirection(hash);
   const token = ++renderToken;
 
   const update = async () => {
@@ -137,6 +137,11 @@ async function router({ refresh = false } = {}) {
   };
 
   if (direction === 'refresh') await update();
+  else if (direction === 'swipe') {
+    // The swipe already moved the old page out; render, then slide the new one in.
+    await update();
+    slideIn(root, from);
+  }
   else await withTransition(update, direction === 'none' ? 'tab' : direction);
 }
 
@@ -184,8 +189,8 @@ document.getElementById('back-btn').addEventListener('click', () => {
 
 applyTheme();
 setupBackButton({ home: DEFAULT_ROUTE });
-setupTabSwipes(root, (hash, direction) => {
-  swipeDirection = direction;
+setupTabSwipes(root, (hash, from) => {
+  swipeFrom = from;
   location.hash = hash;
 });
 if (!location.hash) location.replace(DEFAULT_ROUTE);
