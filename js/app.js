@@ -200,7 +200,30 @@ setupShortcuts();
 requestPersistence();
 
 // ---------- Sync between devices ----------
-import('./sync.js').then((sync) => sync.startAutoSync()).catch((err) => console.warn('Sync unavailable', err));
+import('./sync.js').then((sync) => {
+  sync.startAutoSync();
+  // Token about to expire (or expired): a reminder banner, at most once a day.
+  const remind = () => {
+    if (!sync.expiresSoon()) return;
+    const today = new Date().toISOString().slice(0, 10);
+    try { if (localStorage.getItem('sync-expiry-reminded') === today) return; } catch { /* ignore */ }
+    const days = sync.daysLeft();
+    showBanner({
+      icon: icons.refresh,
+      title: days < 0 ? 'Sync stopped: token expired' : 'Sync token expires soon',
+      text: days < 0
+        ? 'Your devices can\'t sync until you create a new GitHub token and replace the old one.'
+        : `It expires ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}. Create a new one and replace it in Settings → Sync.`,
+      actions: [
+        { label: 'Later' },
+        { label: 'Open Sync', primary: true, run: () => { location.hash = '#/settings/sync'; return true; } },
+      ],
+    });
+    try { localStorage.setItem('sync-expiry-reminded', today); } catch { /* ignore */ }
+  };
+  window.addEventListener('sync-state', () => setTimeout(remind, 500));
+  setTimeout(remind, 3000);
+}).catch((err) => console.warn('Sync unavailable', err));
 // Changes from another device: re-render the page in place, unless you're busy on it.
 window.addEventListener('sync-pulled', (e) => {
   const busy = document.querySelector('.sheet-backdrop') || document.activeElement?.matches?.('input, textarea, select');

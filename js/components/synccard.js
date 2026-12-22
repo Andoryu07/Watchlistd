@@ -56,6 +56,60 @@ async function openPairing() {
   });
 }
 
+// ---------- Token expiry ----------
+
+const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+function expiryHTML(conf) {
+  const exp = conf.expiry;
+  const days = sync.daysLeft(conf);
+  let line;
+  if (exp && exp.at === null) line = 'The token never expires.';
+  else if (days !== null && days < 0) line = `<b>The token expired on ${fmtDate(exp.at)}.</b> Sync has stopped: replace it with a new one.`;
+  else if (days !== null) {
+    const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
+    line = `${days <= 7 ? '<b>' : ''}The token expires on ${fmtDate(exp.at)} (${when}).${days <= 7 ? '</b> Create a new one and replace it below.' : ''}`;
+  } else {
+    line = `Token expiry unknown here (browsers can't read it; the Android app finds it out and shares it). If you know it:
+      <input type="date" id="sync-exp-date" class="sync-exp-date">`;
+  }
+  const warn = days !== null && days <= 7;
+  return `
+    <div class="sync-expiry ${warn ? 'warn-box' : ''}">
+      <p class="small">${line}</p>
+      <div class="sync-replace" id="sync-replace" hidden>
+        <div class="token-row">
+          <input id="sync-new-token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="New token (github_pat_…)">
+          <button class="btn btn-sm btn-primary" type="button" id="sync-new-go">Replace</button>
+        </div>
+        <span class="faint small">Make one with the same settings as before (<a class="link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">new fine-grained token</a>, this repository, Contents: read and write). Then on your other devices use <b>Connect another device</b> again.</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" type="button" id="sync-replace-open">${icons.refresh} Replace token</button>
+    </div>`;
+}
+
+function bindExpiry(card, redraw) {
+  const date = card.querySelector('#sync-exp-date');
+  if (date) date.onchange = () => { sync.setManualExpiry(date.value); toast('Expiry date saved'); redraw(); };
+  const open = card.querySelector('#sync-replace-open');
+  const box = card.querySelector('#sync-replace');
+  open.onclick = () => { box.hidden = false; open.hidden = true; card.querySelector('#sync-new-token').focus(); };
+  card.querySelector('#sync-new-go').onclick = async (e) => {
+    const btn = e.currentTarget;
+    const value = card.querySelector('#sync-new-token').value;
+    const setup = sync.parseSetup(value);
+    btn.disabled = true;
+    try {
+      await sync.replaceToken(setup ? setup.token : value);
+      toast('Token replaced · syncing again');
+      redraw();
+    } catch (err) {
+      toast(err.message);
+      btn.disabled = false;
+    }
+  };
+}
+
 // What's typed in the setup form survives redraws (e.g. after a failed attempt).
 const draft = { repo: '', token: '' };
 
@@ -78,6 +132,7 @@ export function bindSyncCard(root) {
             ${st.lastError ? `<span class="small warn">${esc(st.lastError)}</span>` : ''}
           </div>
         </div>
+        ${expiryHTML(conf)}
         <p class="faint small">Changes sync on their own: when the app opens, when you come back to it and shortly after you change something. Your library also stays on this device, so it works offline.</p>
         <div class="btn-row">
           <button class="btn btn-primary" id="sync-now">${icons.refresh} Sync now</button>
@@ -85,6 +140,7 @@ export function bindSyncCard(root) {
         </div>
         <button class="btn btn-ghost btn-sm sync-off" id="sync-off">Disconnect this device</button>`;
       card.querySelector('#sync-pair').onclick = () => openPairing();
+      bindExpiry(card, draw);
       card.querySelector('#sync-now').onclick = async (e) => {
         e.currentTarget.disabled = true;
         try {

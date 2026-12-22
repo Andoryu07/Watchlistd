@@ -719,3 +719,10 @@ body.overlay-top:not(.scrolled-far) .topbar { background: transparent; border-bo
 .check input[type="checkbox"]:focus-visible, .check-row input[type="checkbox"]:focus-visible { outline: 3px dashed var(--stamp); outline-offset: 2px; }
 .self-toggle { margin: 4px 2px; }
 .credit .tile-score { top: -9px; right: -9px; left: auto; }
+
+/* Sync: token expiry */
+.sync-expiry { margin: 4px 0 10px; }
+.sync-expiry p { margin: 0 0 6px; }
+.sync-expiry.warn-box { padding: 10px 12px; border: 2.5px solid var(--stamp); border-radius: 12px; }
+.sync-exp-date { display: block; margin-top: 8px; max-width: 220px; }
+.sync-replace { display: grid; gap: 6px; margin: 6px 0 8px; }

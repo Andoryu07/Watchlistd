@@ -86,6 +86,73 @@ function setState(patch) {
 
 export const isConnected = () => Boolean(getConfig()?.repo && getConfig()?.token);
 
+// ---------- Token expiry ----------
+//
+// GitHub sends a token's expiry date in a response header that browsers
+// aren't allowed to read. The Android app reads it natively, then saves it
+// in the sync file (tagged with a fingerprint of the token), so your other
+// devices learn it from there. Where it's still unknown it can be set by hand.
+
+const WARN_DAYS = 7;
+
+async function fingerprint(token) {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
+  return [...bytes.slice(0, 6)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** The Android app: read the expiry header natively. ISO date, null (never expires) or undefined (unknown). */
+async function readNativeExpiry(conf) {
+  const cap = window.Capacitor;
+  if (!cap?.isNativePlatform?.()) return undefined;
+  try {
+    const res = await cap.nativePromise('CapacitorHttp', 'request', {
+      url: `${API}/repos/${conf.repo}`,
+      method: 'GET',
+      headers: { Authorization: `Bearer ${conf.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    });
+    if (res.status !== 200) return undefined;
+    const key = Object.keys(res.headers || {}).find((k) => k.toLowerCase() === 'github-authentication-token-expiration');
+    if (!key) return null; // a token without an expiry date
+    const raw = String(res.headers[key]).trim(); // "2027-01-20 10:00:00 UTC"
+    const t = Date.parse(raw.replace(' UTC', 'Z').replace(' ', 'T'));
+    return Number.isNaN(t) ? undefined : new Date(t).toISOString();
+  } catch {
+    return undefined;
+  }
+}
+
+/** { at, source } — at: ISO date, null = never expires; undefined when unknown. */
+export const tokenExpiry = () => getConfig()?.expiry;
+
+/** Set the expiry by hand ("YYYY-MM-DD"), where it couldn't be read. Empty clears it. */
+export function setManualExpiry(date) {
+  const conf = getConfig();
+  if (!conf) return;
+  setConfig({ ...conf, expiry: date ? { at: new Date(`${date}T12:00:00`).toISOString(), source: 'manual', checkedAt: new Date().toISOString() } : undefined });
+  setState({});
+  schedule(1500); // share it with the other devices
+}
+
+/** Days until the token expires (negative once expired), or null if unknown / never. */
+export function daysLeft(conf = getConfig()) {
+  const at = conf?.expiry?.at;
+  if (!at) return null;
+  return Math.ceil((Date.parse(at) - Date.now()) / 864e5);
+}
+
+/** True when the token expires within a week (or already has). */
+export const expiresSoon = () => { const d = daysLeft(); return d !== null && d <= WARN_DAYS; };
+
+/** Swap in a new token for the same repository (e.g. when the old one expires). */
+export async function replaceToken(token) {
+  const conf = getConfig();
+  if (!conf) throw new SyncError('Sync isn\'t connected on this device.');
+  const { conf: tested } = await testConnection(conf.repo, token);
+  setConfig({ ...conf, token: tested.token, expiry: undefined });
+  setState({ lastError: null });
+  return syncNow({ reason: 'token' });
+}
+
 // ---------- GitHub ----------
 
 class SyncError extends Error {
@@ -373,8 +440,24 @@ export function syncNow({ reason = 'manual' } = {}) {
       for (let attempt = 0; ; attempt++) {
         try {
           const { doc: remote, sha } = await pull(conf);
+          // Token expiry: read it (Android, once a day) or learn it from the sync file.
+          const fp = await fingerprint(conf.token);
+          let expiry = conf.expiry;
+          const stale = !expiry?.checkedAt || Date.now() - Date.parse(expiry.checkedAt) > 864e5;
+          if (stale || expiry?.source !== 'github') {
+            const at = await readNativeExpiry(conf);
+            if (at !== undefined) expiry = { at, source: 'github', checkedAt: new Date().toISOString() };
+          }
+          const shared = remote?.tokenExpiry;
+          if (shared && shared.fp === fp && (!expiry || (expiry.source !== 'github' && shared.source === 'github'))) {
+            expiry = { at: shared.at, source: shared.source, checkedAt: new Date().toISOString() };
+          }
+          if (JSON.stringify(expiry) !== JSON.stringify(conf.expiry)) setConfig({ ...getConfig(), expiry });
+          const tokenExpiry = expiry ? { fp, at: expiry.at, source: expiry.source } : (shared?.fp === fp ? shared : null);
           const local = await localDoc();
           const result = merge(local, remote);
+          // Share a newly learned expiry date with the other devices.
+          if (tokenExpiry && (shared?.fp !== fp || shared?.at !== tokenExpiry.at || (shared?.source !== 'github' && tokenExpiry.source === 'github'))) result.remoteBehind = true;
           const pulled = await applyLocal(result);
           let pushed = false;
           if (result.remoteBehind) {
@@ -383,6 +466,7 @@ export function syncNow({ reason = 'manual' } = {}) {
               v: 1,
               updatedAt: new Date().toISOString(),
               device: conf.device,
+              tokenExpiry,
               ...result.merged,
             };
             await push(conf, doc, sha);
