@@ -67,6 +67,22 @@ title saved separately on two devices is combined into one. Your own lists
 sync too; the TMDB key and snapshots stay per device. The token is stored
 only on the device (`js/sync.js`).
 
+
+## Release notifications
+
+Tap **Notify me** on a movie that isn't out yet, or on a show with episodes
+still to come (also in the long-press menu). For shows you choose between
+every new episode (mute single ones with their bell) or only the episodes
+you pick. On the day it comes out:
+
+- the **bell** on the Library page rings and lists it (plus everything
+  coming up for what you follow)
+- the **Android app** also sends a phone notification, scheduled ahead so
+  it arrives even when the app is closed (time of day adjustable there)
+
+Dates come from TMDB and are re-checked about daily while you use the app.
+What you follow syncs between devices.
+
 ## Lists
 
 Diary → **Lists** collects franchises, studios and people as lists in

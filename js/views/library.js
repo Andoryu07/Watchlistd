@@ -5,6 +5,7 @@ import * as db from '../db.js';
 import { scoreHTML, starsHTML } from '../components/rating.js';
 import { mountContinueWatching } from '../components/continue.js';
 import { inLibrary } from '../media.js';
+import { bellHTML, updateBell } from '../components/bell.js';
 import {
   SORTS, sortItems, buildContext, applyAdvanced, activeCount, activeChips, removeChip,
   emptyAdvanced, openFilterSheet, sortIcon,
@@ -65,7 +66,8 @@ export function posterCard(item, hint = '') {
 }
 
 export async function render(root) {
-  setTopbar({ title: 'Library' });
+  setTopbar({ title: 'Library', actions: bellHTML() });
+  updateBell();
   const state = { type: 'movie', filter: 'all', sort: 'updated', dir: null, q: '', adv: {}, ...loadState() };
   if (!SORTS[state.sort]) state.sort = 'updated';
   const advFor = (t) => {

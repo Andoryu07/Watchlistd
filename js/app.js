@@ -16,6 +16,7 @@ import { withTransition, tagPoster, moveTabIndicator, markLoadedImages } from '.
  */
 const routes = [
   { pattern: /^\/library$/, tab: 'library', load: () => import('./views/library.js') },
+  { pattern: /^\/notifications$/, tab: 'library', load: () => import('./views/notifications.js') },
   { pattern: /^\/movie\/([\w:-]+)$/, tab: 'library', load: () => import('./views/movie.js') },
   { pattern: /^\/show\/([\w:-]+)$/, tab: 'library', load: () => import('./views/show.js') },
   { pattern: /^\/diary$/, tab: 'diary', load: () => import('./views/diary.js') },
@@ -200,6 +201,12 @@ setupShortcuts();
 requestPersistence();
 
 // ---------- Sync between devices ----------
+// Release notifications: check followed titles, fill the inbox, schedule phone notifications.
+Promise.all([import('./notify.js'), import('./components/bell.js')]).then(([notify, bell]) => {
+  notify.startNotifications();
+  bell.updateBell();
+}).catch((err) => console.warn('Notifications unavailable', err));
+
 import('./sync.js').then((sync) => {
   sync.startAutoSync();
   // Token about to expire (or expired): a reminder banner, at most once a day.

@@ -10,6 +10,8 @@ import { haptic } from '../motion.js';
 import { loadTitle, addFromSearch, titleHref } from '../media.js';
 import { openLogSheet, watchedBefore } from './log.js';
 import { openAddToList } from './addtolist.js';
+import { openFollowSheet } from './follow.js';
+import * as notify from '../notify.js';
 
 const storeOf = (type) => (type === 'movie' ? 'movies' : 'shows');
 const isWatched = (x) => Boolean(x && (x.watched || x.rating !== null || x.seasons?.some((s) => s.episodes.some((e) => e.watched || e.rating !== null))));
@@ -121,6 +123,13 @@ async function doFavorite(entry) {
 async function openMenu(entry) {
   const r = entry.result;
   const again = entry.own ? await watchedBefore(entry.own) : false;
+  // Release notifications: unreleased movies, shows with episodes to come.
+  const target = entry.own || r;
+  const follows = Boolean(entry.own?.notify);
+  const canNotify = r.sourceId && (follows || (r.type === 'movie' ? notify.isUnreleased(target) : !entry.own || notify.hasMoreToCome(entry.own)));
+  const notifyLabel = r.type === 'movie'
+    ? (follows ? 'Stop release notification' : 'Notify me when it\'s out')
+    : (follows ? 'Notification settings…' : 'Notify me about new episodes');
   const action = await openSheet((sheet, close) => {
     sheet.insertAdjacentHTML('beforeend', `
       <div class="qa-head">
@@ -131,6 +140,7 @@ async function openMenu(entry) {
         <button class="menu-item" data-a="watched">${again ? icons.repeat : icons.check}<span>${again ? 'Log a rewatch…' : 'Mark as watched…'}</span></button>
         <button class="menu-item" data-a="watchlist">${icons.bookmark}<span>${entry.own?.watchlist ? 'Remove from watchlist' : 'Add to watchlist'}</span></button>
         <button class="menu-item" data-a="favorite">${icons.heart}<span>${entry.own?.favorite ? 'Remove from favorites' : 'Add to favorites'}</span></button>
+        ${canNotify ? `<button class="menu-item" data-a="notify">${follows && r.type === 'movie' ? icons.bellOff : icons.bell}<span>${notifyLabel}</span></button>` : ''}
         <button class="menu-item" data-a="lists">${icons.list}<span>Add to a list…</span></button>
         <button class="menu-item" data-a="open">${icons.film}<span>Open</span></button>
       </div>`);
@@ -138,6 +148,21 @@ async function openMenu(entry) {
   });
   if (action === 'open') { location.hash = titleHref(r, entry.own); return false; }
   if (action === 'lists') { await openAddToList(entry.own || r); return false; }
+  if (action === 'notify') {
+    try {
+      if (follows && r.type === 'show') { await openFollowSheet(entry.own); return true; }
+      if (follows) { await notify.unfollow(entry.own); toast('You won\'t be notified'); return true; }
+      const item = entry.own || await addFromSearch(r);
+      await notify.follow(item, 'all');
+      entry.own = item;
+      haptic();
+      toast(r.type === 'movie' ? 'We\'ll let you know when it\'s out' : 'You\'ll be notified about new episodes');
+      return true;
+    } catch (err) {
+      toast(err.message);
+      return false;
+    }
+  }
   return run(action, entry);
 }
 

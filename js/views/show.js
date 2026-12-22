@@ -7,6 +7,8 @@ import {
   reviewCardHTML, bindReview, openMoreMenu, updateHeroRing, updatePublic, backgroundRefresh, compareHTML,
   factsHTML, trailerHTML, castHTML, recsHTML, bindRecs, previewGate, previewNoteHTML, watchPreviewSave,
 } from '../components/detail.js';
+import { releaseStripHTML, bindRelease, redrawStrip } from '../components/follow.js';
+import { episodeNotifies, toggleEpisode } from '../notify.js';
 import { refreshShow, loadTitle } from '../media.js';
 import { renderGraph } from '../components/graph.js';
 import { mountDiarySection, offerDiaryRatingSync } from '../components/log.js';
@@ -45,6 +47,7 @@ export async function render(root, id) {
     <div class="detail-grid">
       <aside class="detail-side">
         ${toggleButtonsHTML(show)}
+        ${releaseStripHTML(show)}
         ${previewNoteHTML(show)}
         ${overviewHTML(show)}
         <section class="card">
@@ -73,6 +76,8 @@ export async function render(root, id) {
 
   clampOverview(root);
   bindToggles(root, show, 'shows');
+  root.__followChange = () => drawSeasons(); // episode bells follow the show's setting
+  bindRelease(root, show, root.__followChange);
   const flushReview = bindReview(root, show, 'shows');
   let diaryCard = null;
 
@@ -154,7 +159,9 @@ export async function render(root, id) {
           ${e.imdb !== null && e.imdb !== undefined ? `<span class="ep-imdb" title="IMDb rating"><b>IMDb</b>${e.imdb.toFixed(1)}</span>` : ''}
         </span>
         ${scoreHTML(e.rating)}
-        <button class="ep-check" data-check aria-label="Toggle watched">${icons.check}</button>
+        ${future && show.sourceId
+    ? `<button class="ep-bell ${episodeNotifies(show, season.number, e.number) ? 'on' : ''}" data-bell aria-label="Notify me when it airs">${icons.bell}</button>`
+    : `<button class="ep-check" data-check aria-label="Toggle watched">${icons.check}</button>`}
       </li>`;
   }
 
@@ -212,6 +219,14 @@ export async function render(root, id) {
     if (!row) return;
     const { season, ep } = findEp(Number(row.dataset.s), Number(row.dataset.e));
     if (!ep) return;
+    if (e.target.closest('[data-bell]')) {
+      const on = await toggleEpisode(show, season.number, ep.number);
+      haptic();
+      toast(on ? `You'll be notified when S${season.number}E${ep.number} airs` : `No notification for S${season.number}E${ep.number}`);
+      drawSeasons();
+      redrawStrip(root, show);
+      return;
+    }
     if (e.target.closest('[data-check]')) {
       ep.watched = !isSeen(ep);
       if (!ep.watched) ep.rating = null;
