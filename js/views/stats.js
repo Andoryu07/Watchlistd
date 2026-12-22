@@ -9,6 +9,7 @@ import { countUp } from '../motion.js';
 import {
   collectWatches, inPeriod, summarize, buckets, topGenres, topShows, topMovies,
   ratingDistribution, formatMinutes,
+  topPeople, hotTakes, habits, genresByYear,
 } from '../stats.js';
 import { RATING_BANDS, ratingBand } from '../utils.js';
 
@@ -129,7 +130,11 @@ export async function render(root) {
         ${genreCard(events)}
         ${topCard(events)}
         ${ratingsCard(events, s)}
-      </div>`;
+        ${hotTakesCard(events)}
+        ${peopleCard(events)}
+        ${habitsCard(events)}
+      </div>
+      ${period.mode === 'all' ? genreYearsCard(events) : ''}`;
 
     root.querySelectorAll('#st-mode button').forEach((b) => b.classList.toggle('active', b.dataset.mode === period.mode));
 
@@ -236,5 +241,83 @@ function ratingsCard(events, s) {
           </div>`;
         }).join('')}
       </div>
+    </section>`;
+}
+
+// ---------- Deeper stats ----------
+
+const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n).toFixed(1)}`;
+
+function peopleCard(events) {
+  const { actors, directors } = topPeople(events);
+  if (!actors.length && !directors.length) return '';
+  const row = (p) => {
+    const inner = `
+      <span class="person-dot">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : esc(p.name.charAt(0))}</span>
+      <span class="top-body"><span class="top-title">${esc(p.name)}</span><span class="faint small">${pluralize(p.titles.length, 'title')}${p.avg !== null ? ` · you avg ${formatRating(p.avg)}` : ''}</span></span>`;
+    return `<li>${p.pid ? `<a class="top-row" href="#/person/${esc(p.pid)}" title="${esc(p.titles.join(', '))}">${inner}</a>` : `<div class="top-row" title="${esc(p.titles.join(', '))}">${inner}</div>`}</li>`;
+  };
+  return `
+    <section class="card">
+      ${actors.length ? `<h2 class="card-title">Actors you watched most</h2><ul class="top-list">${actors.map(row).join('')}</ul>` : ''}
+      ${directors.length ? `<h2 class="card-title" ${actors.length ? 'style="margin-top:18px"' : ''}>Directors &amp; creators</h2><ul class="top-list">${directors.map(row).join('')}</ul>` : ''}
+    </section>`;
+}
+
+function hotTakesCard(events) {
+  const t = hotTakes(events);
+  if (t.count < 3 || (!t.higher.length && !t.lower.length)) return '';
+  const row = (r) => `
+    <li><a class="top-row" href="#/${r.item.type}/${r.item.id}">
+      <div class="poster poster-xs">${r.item.poster ? `<img src="${esc(r.item.poster)}" alt="" loading="lazy">` : icons[r.item.type === 'movie' ? 'film' : 'tv']}</div>
+      <div class="top-body"><div class="top-title">${esc(r.item.title)}</div><div class="faint small">You ${formatRating(r.mine)} · ${esc(r.source)} ${formatRating(r.pub)}</div></div>
+      <span class="take-diff ${r.diff > 0 ? 'up' : 'down'}">${signed(r.diff)}</span>
+    </a></li>`;
+  const tone = t.avgDiff >= 0.4 ? 'more generous than' : t.avgDiff <= -0.4 ? 'harsher than' : 'pretty much in line with';
+  return `
+    <section class="card">
+      <h2 class="card-title">Hot takes</h2>
+      <p class="small take-sum">Across ${pluralize(t.count, 'rated title')}, you're <b>${tone}</b> the public (${signed(t.avgDiff)} on average).</p>
+      ${t.higher.length ? `<p class="mono-label">You liked more</p><ul class="top-list">${t.higher.map(row).join('')}</ul>` : ''}
+      ${t.lower.length ? `<p class="mono-label" ${t.higher.length ? 'style="margin-top:14px"' : ''}>You liked less</p><ul class="top-list">${t.lower.map(row).join('')}</ul>` : ''}
+    </section>`;
+}
+
+function habitsCard(events) {
+  const { weekdays, decades } = habits(events);
+  const maxW = Math.max(...weekdays);
+  if (!maxW && !decades.length) return '';
+  const names = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'short' }));
+  const best = weekdays.indexOf(maxW);
+  const maxD = Math.max(1, ...decades.map((d) => d.count));
+  return `
+    <section class="card">
+      <h2 class="card-title">Watch habits</h2>
+      ${maxW ? `
+        <p class="faint small">${new Date(2024, 0, 1 + best).toLocaleDateString(undefined, { weekday: 'long' })}s are your busiest day.</p>
+        <div class="weekbars" role="img" aria-label="Watches per weekday">
+          ${weekdays.map((c, i) => `<div class="${i === best ? 'top' : ''}"><span class="histo-count">${c || ''}</span><i style="height:${c ? Math.max(5, (c / maxW) * 100) : 0}%;--d:${i * 40}ms"></i><small>${esc(names[i])}</small></div>`).join('')}
+        </div>` : ''}
+      ${decades.length > 1 ? `
+        <p class="mono-label" style="margin-top:16px">Movies by decade</p>
+        <ul class="hbars">${decades.map((d) => `
+          <li><span class="hbar-label">${d.decade}s</span><span class="hbar-track"><i style="width:${(d.count / maxD) * 100}%"></i></span><span class="hbar-value">${d.count}</span></li>`).join('')}
+        </ul>` : ''}
+    </section>`;
+}
+
+function genreYearsCard(events) {
+  const { genres, years } = genresByYear(events);
+  if (years.length < 2 || genres.length < 2) return '';
+  return `
+    <section class="card genre-years">
+      <h2 class="card-title">Genres over the years</h2>
+      <div class="gy-legend">${genres.map((g, i) => `<span><i class="g${i === genres.length - 1 ? 'x' : i}"></i>${esc(g)}</span>`).join('')}</div>
+      <ul class="gy-rows">
+        ${years.map((y) => `
+          <li><span class="gy-year">${esc(y.year)}</span>
+            <span class="gy-bar">${genres.map((g, i) => (y.shares[g] ? `<i class="g${i === genres.length - 1 ? 'x' : i}" style="width:${(y.shares[g] * 100).toFixed(1)}%" title="${esc(g)}: ${Math.round(y.shares[g] * 100)}%"></i>` : '')).join('')}</span>
+            <span class="faint small gy-total">${esc(formatMinutes(y.total))}</span></li>`).join('')}
+      </ul>
     </section>`;
 }

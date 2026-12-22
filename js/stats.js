@@ -161,3 +161,97 @@ export function formatMinutes(min) {
   const r = m % 60;
   return r ? `${h}h ${r}m` : `${h}h`;
 }
+
+// ---------- Deeper stats ----------
+
+/** Distinct titles in the events, each with your rating (the title's own, or the best logged one). */
+function titlesOf(events) {
+  const map = new Map();
+  for (const e of events) {
+    const cur = map.get(e.item.id) || { item: e.item, watches: 0 };
+    cur.watches++;
+    map.set(e.item.id, cur);
+  }
+  return [...map.values()];
+}
+
+/** Actors and directors (or creators) across the titles you watched, most titles first. */
+export function topPeople(events, limit = 5) {
+  const actors = new Map();
+  const directors = new Map();
+  const add = (map, key, person, item) => {
+    const cur = map.get(key) || { ...person, titles: [], ratings: [] };
+    if (cur.titles.includes(item.title)) return;
+    cur.titles.push(item.title);
+    if (item.rating !== null && item.rating !== undefined) cur.ratings.push(item.rating);
+    if (!cur.photo && person.photo) cur.photo = person.photo;
+    map.set(key, cur);
+  };
+  for (const { item } of titlesOf(events)) {
+    for (const c of (item.cast || []).slice(0, 10)) if (c.name) add(actors, c.pid || c.name, { name: c.name, pid: c.pid || null, photo: c.photo || null }, item);
+    const crew = item.crewRefs?.length ? item.crewRefs : (item.directors || item.createdBy || []).map((name) => ({ name, pid: null }));
+    for (const c of crew) if (c.name) add(directors, c.pid || c.name, { name: c.name, pid: c.pid || null, photo: null }, item);
+  }
+  const rank = (map) => [...map.values()]
+    .filter((p) => p.titles.length >= 2)
+    .map((p) => ({ ...p, avg: average(p.ratings) }))
+    .sort((a, b) => b.titles.length - a.titles.length || (b.avg ?? 0) - (a.avg ?? 0))
+    .slice(0, limit);
+  return { actors: rank(actors), directors: rank(directors) };
+}
+
+/** Titles where your rating differs most from the public one (IMDb, else TMDB). */
+export function hotTakes(events, limit = 3) {
+  const rows = [];
+  for (const { item } of titlesOf(events)) {
+    if (item.rating === null || item.rating === undefined) continue;
+    const pub = item.imdbRating?.value ?? item.publicRating?.value ?? null;
+    if (pub === null || pub === undefined) continue;
+    rows.push({ item, mine: item.rating, pub, source: item.imdbRating?.value != null ? 'IMDb' : (item.publicRating?.source || 'TMDB'), diff: Math.round((item.rating - pub) * 10) / 10 });
+  }
+  const avgDiff = average(rows.map((r) => r.diff));
+  return {
+    count: rows.length,
+    avgDiff,
+    higher: rows.filter((r) => r.diff >= 1).sort((a, b) => b.diff - a.diff).slice(0, limit),
+    lower: rows.filter((r) => r.diff <= -1).sort((a, b) => a.diff - b.diff).slice(0, limit),
+  };
+}
+
+/** Watches per weekday (Monday first) and movies per release decade. */
+export function habits(events) {
+  const weekdays = Array(7).fill(0);
+  for (const e of events) if (e.date) weekdays[(new Date(`${e.date}T12:00:00`).getDay() + 6) % 7]++;
+  const decades = new Map();
+  for (const { item } of titlesOf(events.filter((e) => e.kind === 'movie'))) {
+    if (!item.year) continue;
+    const d = Math.floor(item.year / 10) * 10;
+    decades.set(d, (decades.get(d) || 0) + 1);
+  }
+  return { weekdays, decades: [...decades.entries()].sort((a, b) => a[0] - b[0]).map(([decade, count]) => ({ decade, count })) };
+}
+
+/** Share of watch time per genre for each year (top genres overall, the rest as "Other"). */
+export function genresByYear(events, top = 5) {
+  const dated = events.filter((e) => e.date && e.minutes);
+  const overall = topGenres(dated, top).map((g) => g.genre);
+  const years = new Map();
+  for (const e of dated) {
+    const y = e.date.slice(0, 4);
+    if (!years.has(y)) years.set(y, new Map());
+    const m = years.get(y);
+    const gs = (e.item.genres || []).length ? e.item.genres : ['Other'];
+    const share = e.minutes / gs.length;
+    for (const g of gs) {
+      const k = overall.includes(g) ? g : 'Other';
+      m.set(k, (m.get(k) || 0) + share);
+    }
+  }
+  return {
+    genres: [...overall, 'Other'],
+    years: [...years.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([year, m]) => {
+      const total = [...m.values()].reduce((n, v) => n + v, 0) || 1;
+      return { year, total, shares: Object.fromEntries([...m.entries()].map(([g, v]) => [g, v / total])) };
+    }),
+  };
+}
