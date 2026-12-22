@@ -77,3 +77,39 @@ export async function saveToDocuments(name, text) {
   } catch { /* pruning is best-effort */ }
 }
 
+
+// ---------- Home screen shortcuts ----------
+
+const SHORTCUT_PAGES = ['search', 'diary', 'watchlist', 'library', 'settings'];
+
+/** "watchlistd://open/search" -> "#/search" (or null for anything else). */
+export function shortcutTarget(url) {
+  const m = /^watchlistd:\/\/open\/(\w+)/.exec(url || '');
+  return m && SHORTCUT_PAGES.includes(m[1]) ? `#/${m[1]}` : null;
+}
+
+function openShortcut(url) {
+  const hash = shortcutTarget(url);
+  if (!hash) return;
+  if (location.hash !== hash) location.hash = hash;
+  // Search: put the cursor in the box so the keyboard comes up.
+  if (hash === '#/search') {
+    let tries = 0;
+    const focus = () => {
+      const q = document.getElementById('q');
+      if (q) { q.focus(); q.select?.(); } else if (tries++ < 20) setTimeout(focus, 100);
+    };
+    setTimeout(focus, 250);
+  }
+}
+
+/**
+ * Long-press shortcuts on the app icon (Search, Diary, Watchlist) open the
+ * app with watchlistd://open/<page>: when the app was closed it's the launch
+ * link, when it's already open Android sends it as an "appUrlOpen" event.
+ */
+export function setupShortcuts() {
+  if (!isNative) return;
+  call('App', 'getLaunchUrl').then((r) => openShortcut(r?.url)).catch(() => {});
+  cap.addListener('App', 'appUrlOpen', (e) => openShortcut(e?.url));
+}

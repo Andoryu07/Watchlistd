@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon: jump straight to Search, Diary or the Watchlist.
+     Each opens watchlistd://open/<page>, handled in js/native.js. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@drawable/shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search_short"
+        android:shortcutLongLabel="@string/shortcut_search_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.andoryu07.moviestv"
+            android:targetClass="io.github.andoryu07.moviestv.MainActivity"
+            android:data="watchlistd://open/search" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="diary"
+        android:enabled="true"
+        android:icon="@drawable/shortcut_diary"
+        android:shortcutShortLabel="@string/shortcut_diary_short"
+        android:shortcutLongLabel="@string/shortcut_diary_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.andoryu07.moviestv"
+            android:targetClass="io.github.andoryu07.moviestv.MainActivity"
+            android:data="watchlistd://open/diary" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="watchlist"
+        android:enabled="true"
+        android:icon="@drawable/shortcut_watchlist"
+        android:shortcutShortLabel="@string/shortcut_watchlist_short"
+        android:shortcutLongLabel="@string/shortcut_watchlist_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.andoryu07.moviestv"
+            android:targetClass="io.github.andoryu07.moviestv.MainActivity"
+            android:data="watchlistd://open/watchlist" />
+    </shortcut>
+</shortcuts>

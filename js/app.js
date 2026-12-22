@@ -6,7 +6,7 @@ import { requestPersistence } from './db.js';
 import { syncPending } from './media.js';
 import { refreshIfDue as refreshCatalog } from './catalog.js';
 import { applyTheme } from './theme.js';
-import { isNative, setupBackButton } from './native.js';
+import { isNative, setupBackButton, setupShortcuts } from './native.js';
 import { setupTabSwipes, slideIn } from './swipe.js';
 import { withTransition, tagPoster, moveTabIndicator, markLoadedImages } from './motion.js';
 
@@ -196,6 +196,7 @@ setupTabSwipes(root, (hash, from) => {
 });
 if (!location.hash) location.replace(DEFAULT_ROUTE);
 router();
+setupShortcuts();
 requestPersistence();
 
 // ---------- Sync between devices ----------

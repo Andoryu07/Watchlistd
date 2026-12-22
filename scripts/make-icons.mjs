@@ -69,3 +69,17 @@ await sharp(Buffer.from(splash(PAPER))).png().toFile(path('assets/splash.png'));
 await sharp(Buffer.from(splash(INK))).png().toFile(path('assets/splash-dark.png'));
 
 console.log('Icons written to icons/ and assets/.');
+
+// Shortcut icons (long-press the installed web app's icon): lime circle + ink
+// symbol, the same as the Android app's shortcuts (android/.../drawable/shortcut_*.xml).
+const GLYPHS = {
+  search: 'M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0M20 20l-4.2-4.2',
+  diary: 'M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 9h18M8 2v4M16 2v4',
+  watchlist: 'M6 3h12v18l-6-4-6 4z',
+};
+for (const [name, d] of Object.entries(GLYPHS)) {
+  const glyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" fill="${LIME}"/>`
+    + `<g transform="translate(11.4 11.4) scale(1.05)"><path d="${d}" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`;
+  await png(glyph, 96).toFile(path(`icons/shortcut-${name}.png`));
+}
+console.log('Shortcut icons written to icons/.');

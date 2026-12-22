@@ -4,4 +4,10 @@
     <string name="title_activity_main">Watchlistd</string>
     <string name="package_name">io.github.andoryu07.moviestv</string>
     <string name="custom_url_scheme">io.github.andoryu07.moviestv</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search &amp; add a title</string>
+    <string name="shortcut_diary_short">Diary</string>
+    <string name="shortcut_diary_long">Open your diary</string>
+    <string name="shortcut_watchlist_short">Watchlist</string>
+    <string name="shortcut_watchlist_long">Open your watchlist</string>
 </resources>
