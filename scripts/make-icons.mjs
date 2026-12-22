@@ -12,13 +12,14 @@ const INK = '#141210';
 const LIME = '#C6F432';
 const CORAL = '#FF6A45';
 const PAPER = '#F3EEE3';
+const TILT = -16; // degrees, tilted up to the right
 
 /** The ticket, drawn in a 1024 box around (512, 512). `bg` fills the notches. */
 function ticket(bg) {
   const id = `t${bg.slice(1)}`;
   return `
   <defs><clipPath id="${id}"><rect x="198" y="318" width="628" height="388" rx="62"/></clipPath></defs>
-  <g transform="rotate(-8 512 512)">
+  <g transform="rotate(${TILT} 512 512)">
     <rect x="262" y="384" width="600" height="360" rx="48" fill="${CORAL}" stroke="${INK}" stroke-width="28"/>
     <rect x="212" y="332" width="600" height="360" rx="48" fill="${LIME}" stroke="${INK}" stroke-width="28"/>
     <g clip-path="url(#${id})">
@@ -42,9 +43,9 @@ const scaled = (s, body) => `<g transform="translate(512 512) scale(${s}) transl
 const background = (bg) => `<rect width="1024" height="1024" fill="${bg}"/>${dots(bg === INK ? PAPER : INK, bg === INK ? 0.1 : 0.12)}`;
 
 // Square icon with rounded corners (favicon, PWA, legacy Android launcher)
-const icon = svg(`<rect width="1024" height="1024" rx="224" fill="${INK}"/>${dots(PAPER, 0.1)}${scaled(1.04, ticket(INK))}`);
+const icon = svg(`<rect width="1024" height="1024" rx="224" fill="${INK}"/>${dots(PAPER, 0.1)}${scaled(1.2, ticket(INK))}`);
 // Full-bleed version that survives any mask shape (PWA maskable, adaptive icon)
-const maskable = svg(`${background(INK)}${scaled(0.84, ticket(INK))}`);
+const maskable = svg(`${background(INK)}${scaled(1.05, ticket(INK))}`);
 
 const png = (input, size) => sharp(Buffer.from(input)).resize(size, size).png();
 
@@ -59,8 +60,9 @@ await png(maskable, 512).toFile(path('icons/maskable-512.png'));
 // Sources for @capacitor/assets (Android launcher icons + splash screens)
 mkdirSync(path('assets'), { recursive: true });
 await png(maskable, 1024).toFile(path('assets/icon-only.png'));
-// Adaptive icon: the launcher shows the middle 66%, so the ticket is shrunk to fit.
-await png(svg(scaled(0.62, ticket(INK))), 1024).toFile(path('assets/icon-foreground.png'));
+// Adaptive icon: launchers crop to a circle or squircle around the middle ~2/3,
+// so the ticket (corners ~364 units from the centre) is scaled to stay inside it.
+await png(svg(scaled(0.86, ticket(INK))), 1024).toFile(path('assets/icon-foreground.png'));
 await png(svg(background(INK)), 1024).toFile(path('assets/icon-background.png'));
 const splash = (bg) => svg(`<rect width="2732" height="2732" fill="${bg}"/><g transform="translate(1366 1366) scale(1.4) translate(-512 -512)">${ticket(bg)}</g>`, 2732);
 await sharp(Buffer.from(splash(PAPER))).png().toFile(path('assets/splash.png'));
