@@ -927,3 +927,6 @@ body.story-mode .topbar, body.story-mode .tabbar { visibility: hidden; }
 .gy-bar i { height: 100%; border-right: 2px solid var(--line); transform-origin: left; animation: grow 0.8s var(--ease-out, ease-out) both; }
 .gy-bar i:last-child { border-right: 0; }
 .g0 { background: #c6f432; } .g1 { background: var(--seen); } .g2 { background: var(--stamp); } .g3 { background: #ff8fc7; } .g4 { background: #3fc1a5; } .gx { background: var(--bg-elev-3); }
+
+/* Library toolbar: Filters matches the sort box and direction button next to it */
+.filter-btn { min-height: 44px; padding: 0 14px; border-radius: 12px; box-shadow: 3px 3px 0 var(--shadow); }
