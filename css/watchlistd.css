@@ -673,7 +673,22 @@ body.overlay-top:not(.scrolled-far) .topbar { background: transparent; border-bo
 .settings-section { scroll-margin-top: calc(var(--topbar-h) + var(--safe-top) + 14px); }
 
 /* Dock: the search button centred on the bar like the other buttons */
-.tabbar a.tab-add { align-self: center; }
+/* Search button: fits inside the bar like the other buttons (same height),
+   a bit wider, with a small shadow that stays within the bar's padding */
+.tabbar a.tab-add {
+  align-self: stretch;
+  width: 64px;
+  height: auto;
+  margin: 0 3px;
+  border-radius: 14px;
+  box-shadow: 2px 2px 0 var(--hard);
+}
+.tabbar a.tab-add svg { width: 24px; height: 24px; }
+@media (max-width: 379px) { .tabbar a.tab-add { width: 56px; height: auto; } }
+/* Desktop: the vertical rail, so it's as wide as the rail's buttons instead */
+@media (min-width: 900px) {
+  .tabbar a.tab-add { align-self: stretch; width: auto; height: 46px; margin: 6px 0; }
+}
 
 /* Your score sticker on posters with a status bar (actor pages, search):
    below the bar on the right, like the library's top-right sticker */
