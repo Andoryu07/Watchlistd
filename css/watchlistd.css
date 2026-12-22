@@ -671,3 +671,36 @@ body.overlay-top:not(.scrolled-far) .topbar { background: transparent; border-bo
 .settings-section .card-title[data-toggle]:focus-visible { outline: 3px dashed var(--stamp); outline-offset: 4px; }
 .card-head .card-title[data-toggle] { flex: 1; }
 .settings-section { scroll-margin-top: calc(var(--topbar-h) + var(--safe-top) + 14px); }
+
+/* Dock: the search button centred on the bar like the other buttons */
+.tabbar a.tab-add { align-self: center; }
+
+/* Your score sticker on posters with a status bar (actor pages, search):
+   below the bar on the right, like the library's top-right sticker */
+.poster:has(.status-bar) .tile-score { top: 27px; right: -7px; left: auto; bottom: auto; }
+
+/* Checkboxes: a proper ink box, not a text field (no field shadow or offset) */
+.check input[type="checkbox"], .check-row input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 2.5px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  box-shadow: none;
+  cursor: pointer;
+}
+.check input[type="checkbox"]:checked, .check-row input[type="checkbox"]:checked {
+  border-color: var(--hard);
+  background: var(--accent) no-repeat center / 14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23141210' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+.check input[type="checkbox"]:focus-visible, .check-row input[type="checkbox"]:focus-visible { outline: 3px dashed var(--stamp); outline-offset: 2px; }
+.self-toggle { margin: 4px 2px; }
+.credit .tile-score { top: -9px; right: -9px; left: auto; }
