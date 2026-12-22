@@ -930,3 +930,18 @@ body.story-mode .topbar, body.story-mode .tabbar { visibility: hidden; }
 
 /* Library toolbar: Filters matches the sort box and direction button next to it */
 .filter-btn { min-height: 44px; padding: 0 14px; border-radius: 12px; box-shadow: 3px 3px 0 var(--shadow); }
+
+/* Dock: on narrower phones (e.g. 384px) the tabs ran past the bar's right
+   edge when Settings was open. Tighter tab padding, and tabs may shrink
+   rather than overflow. */
+.tabbar a:not(.tab-add) { flex: 0 1 auto; min-width: 0; padding: 0 clamp(8px, 2.9vw, 13px); }
+@media (max-width: 420px) { .tabbar a.tab-add { width: 58px; } }
+@media (max-width: 379px) { .tabbar a.tab-add { width: 54px; } }
+@media (min-width: 900px) { .tabbar a:not(.tab-add) { padding: 0; } }
+.tabbar a.active span { max-width: 130px; }
+@media (max-width: 400px) { .tabbar a span { letter-spacing: 0.02em; } }
+@media (max-width: 345px) { .tabbar a span { font-size: 0.72rem; letter-spacing: 0; } .tabbar a:not(.tab-add) { padding: 0 7px; } .tabbar a.tab-add { width: 50px; } }
+/* The open tab keeps its full label; the icon-only tabs give way instead. */
+.tabbar a.active:not(.tab-add) { flex-shrink: 0; }
+.tabbar a:not(.active):not(.tab-add) { min-width: 36px; justify-content: center; }
+.tabbar a span { flex: none; }
