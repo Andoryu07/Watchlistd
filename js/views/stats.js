@@ -1,4 +1,5 @@
 import { setTopbar, icons, toast, emptyState } from '../ui.js';
+import { wrappedYears, defaultYear, wrappedCardHTML } from '../wrapped.js';
 import { esc, formatRating, todayISO, pluralize } from '../utils.js';
 import * as db from '../db.js';
 import { scoreHTML } from '../components/rating.js';
@@ -49,6 +50,8 @@ export async function render(root) {
 
   const [movies, shows, diary] = await Promise.all([db.getAll('movies'), db.getAll('shows'), db.getAll('diary')]);
   const all = collectWatches({ movies, shows, diary });
+  const wYears = await wrappedYears();
+  const wrappedCard = wYears.length ? wrappedCardHTML(defaultYear(wYears)) : '';
 
   if (!all.length) {
     root.innerHTML = emptyState({
@@ -72,6 +75,7 @@ export async function render(root) {
     const undated = period.mode === 'all' ? events.filter((e) => !e.date).length : 0;
 
     root.innerHTML = `
+      ${wrappedCard}
       <div class="stats-head">
         <div class="segmented" id="st-mode">
           <button data-mode="month">Month</button>

@@ -1,4 +1,5 @@
 import { setTopbar, icons, emptyState, renderInChunks } from '../ui.js';
+import { wrappedYears, defaultYear, wrappedCardHTML, wrappedSeason } from '../wrapped.js';
 import { esc, parseISODate, todayISO } from '../utils.js';
 import * as db from '../db.js';
 import { starsHTML } from '../components/rating.js';
@@ -52,6 +53,7 @@ export async function render(root) {
       <div><span class="big" data-count>${valid.filter((e) => e.mediaType === 'movie').length}</span><span class="label">Movies</span></div>
     </div>
     ${LISTS_BUTTON}
+    <div id="d-wrapped"></div>
     <section class="card activity" id="d-activity"></section>
     <div class="toolbar diary-toolbar">
       <div class="chips" id="d-type">
@@ -68,6 +70,12 @@ export async function render(root) {
     </div>
     <aside class="diary-aside" id="d-aside"></aside>
     </div>`;
+  if (wrappedSeason()) {
+    wrappedYears().then((ys) => {
+      const el = root.querySelector('#d-wrapped');
+      if (ys.length && el) el.innerHTML = wrappedCardHTML(defaultYear(ys), 'Your year is wrapped up: tap to watch the story');
+    });
+  }
 
   const list = root.querySelector('#d-list');
   const yearSel = root.querySelector('#d-year');

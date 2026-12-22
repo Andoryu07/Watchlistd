@@ -28,6 +28,8 @@ const routes = [
   { pattern: /^\/person\/([\w:-]+)$/, tab: null, load: () => import('./views/person.js') },
   { pattern: /^\/genre\/(movie|show)\/([^/]+)$/, tab: null, load: () => import('./views/genre.js') },
   { pattern: /^\/achievements$/, tab: null, load: () => import('./views/achievements.js') },
+  { pattern: /^\/wrapped$/, tab: null, load: () => import('./views/wrapped.js') },
+  { pattern: /^\/wrapped\/(\d{4})$/, tab: null, load: () => import('./views/wrapped.js') },
   { pattern: /^\/lists$/, tab: 'diary', load: () => import('./views/lists.js') },
   { pattern: /^\/sync\/([A-Za-z0-9_-]+)$/, tab: 'settings', load: () => import('./views/syncsetup.js') },
   { pattern: /^\/list\/([\w:%-]+)$/, tab: 'diary', load: () => import('./views/list.js') },
@@ -201,6 +203,23 @@ setupShortcuts();
 requestPersistence();
 
 // ---------- Sync between devices ----------
+// Wrapped: once a year (from mid-December), say that the recap is ready.
+if (new Date().getMonth() === 11 && new Date().getDate() >= 12 || new Date().getMonth() <= 1) {
+  setTimeout(() => import('./wrapped.js').then(async (wr) => {
+    const years = await wr.wrappedYears();
+    const year = wr.defaultYear(years);
+    const key = `wrapped-offered-${year}`;
+    if (!years.includes(year) || localStorage.getItem(key) || location.hash.startsWith('#/wrapped')) return;
+    localStorage.setItem(key, '1');
+    showBanner({
+      icon: icons.star,
+      title: `Your ${year} Wrapped is ready`,
+      text: 'Your year in movies & TV: hours, top titles, favourite faces and what kind of critic you are.',
+      actions: [{ label: 'Later' }, { label: 'Show me', primary: true, run: () => { location.hash = `#/wrapped/${year}`; return true; } }],
+    });
+  }).catch(() => {}), 5000);
+}
+
 // Release notifications: check followed titles, fill the inbox, schedule phone notifications.
 Promise.all([import('./notify.js'), import('./components/bell.js')]).then(([notify, bell]) => {
   notify.startNotifications();

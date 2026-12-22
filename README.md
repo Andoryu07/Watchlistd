@@ -68,6 +68,16 @@ sync too; the TMDB key and snapshots stay per device. The token is stored
 only on the device (`js/sync.js`).
 
 
+
+## Wrapped (year in review)
+
+A full-screen story of your year: hours watched, movies and episodes, your
+biggest month, top movies and shows, favourite genres, the actor and
+director you saw most, your biggest binge and longest streak, and what kind
+of critic you are. The last slide shares a story-sized image of it all.
+Open it from the Stats page (any year with at least 5 dated watches); from
+December to February it's also on the Diary, with a one-time reminder.
+
 ## Release notifications
 
 Tap **Notify me** on a movie that isn't out yet, or on a show with episodes
