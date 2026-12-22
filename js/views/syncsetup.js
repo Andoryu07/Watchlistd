@@ -11,7 +11,7 @@ export async function render(root, code) {
   history.replaceState(null, '', `${location.pathname}#/settings`);
   const setup = sync.parseSetup(code);
   if (!setup) {
-    root.innerHTML = emptyState({ icon: icons.refresh, title: 'That setup link is broken', text: 'Make a new one on a device that\'s already connected: Settings → Sync → Connect another device.', action: '<a class="btn btn-primary" href="#/settings">Settings</a>' });
+    root.innerHTML = emptyState({ icon: icons.refresh, title: 'That setup link is broken', text: 'Make a new one on a device that\'s already connected: Settings → Sync → Connect another device.', action: '<a class="btn btn-primary" href="#/settings/sync">Sync settings</a>' });
     return;
   }
   const current = sync.getConfig();

@@ -15,7 +15,7 @@ function ago(iso) {
 }
 
 export function syncCardHTML() {
-  return `<section class="card sync-card" id="sync-card"></section>`;
+  return `<section class="card sync-card" id="sync-card" data-sec="sync"></section>`;
 }
 
 /** Sheet with a QR code / link that sets up sync on another device. */

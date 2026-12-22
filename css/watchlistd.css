@@ -637,3 +637,37 @@ body.overlay-top:not(.scrolled-far) .topbar { background: transparent; border-bo
   .tile-imdb { font-size: 0.7rem; padding-right: 4px; }
   .tile-imdb b { padding: 2px 3px; margin-right: 3px; font-size: 0.54rem; }
 }
+
+/* ---------- Settings: collapsible sections ---------- */
+.settings-section .card-title[data-toggle] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.settings-section .card-title[data-toggle]::after {
+  content: "";
+  flex: none;
+  margin-left: auto;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  background: no-repeat center / 14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  transition: transform 0.2s ease;
+}
+.settings-section:not(.collapsed) .card-title[data-toggle]::after { transform: rotate(180deg); }
+.settings-section:not(.collapsed) .card-title[data-toggle] { margin-bottom: 12px; }
+.settings-section .card-head:has([data-toggle]) { align-items: center; }
+/* Collapsed: only the title bar stays */
+.settings-section.collapsed > :not(.card-title):not(:has(.card-title)) { display: none; }
+.settings-section.collapsed .card-head > :not(.card-title) { display: none; }
+.settings-section.collapsed .card-head { margin: 0; }
+.settings-section.collapsed { padding-top: 14px; padding-bottom: 14px; }
+@media (hover: hover) { .settings-section .card-title[data-toggle]:hover::after { border-color: var(--accent); } }
+.settings-section .card-title[data-toggle]:focus-visible { outline: 3px dashed var(--stamp); outline-offset: 4px; }
+.card-head .card-title[data-toggle] { flex: 1; }
+.settings-section { scroll-margin-top: calc(var(--topbar-h) + var(--safe-top) + 14px); }

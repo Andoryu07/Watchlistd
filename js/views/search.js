@@ -137,7 +137,7 @@ export async function render(root) {
   }
 
   function offlineHint(hasCatalog, count) {
-    if (!hasCatalog) return `<p class="hint offline-hint">You're offline. Download the offline catalog in <a class="link" href="#/settings">Settings</a> to search without a connection.</p>`;
+    if (!hasCatalog) return `<p class="hint offline-hint">You're offline. Download the offline catalog in <a class="link" href="#/settings/offline">Settings</a> to search without a connection.</p>`;
     return `<p class="hint offline-hint"><span class="stamp-mini">Offline</span> ${count ? 'Results from your downloaded catalog.' : 'Nothing in your downloaded catalog matches.'} Titles you add now get their full details once you're back online.</p>`;
   }
 

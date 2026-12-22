@@ -19,7 +19,7 @@ function savedTier() {
 
 export function offlineCardHTML() {
   return `
-    <section class="card offline-card" id="offline-card">
+    <section class="card offline-card" id="offline-card" data-sec="offline">
       <h2 class="card-title">${icons.download} Offline mode</h2>
       <p class="muted small">
         Your library always works offline. Download the catalog too and you can search

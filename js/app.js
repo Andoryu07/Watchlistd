@@ -22,6 +22,7 @@ const routes = [
   { pattern: /^\/search$/, tab: 'search', load: () => import('./views/search.js') },
   { pattern: /^\/watchlist$/, tab: 'watchlist', load: () => import('./views/watchlist.js') },
   { pattern: /^\/settings$/, tab: 'settings', load: () => import('./views/settings.js') },
+  { pattern: /^\/settings\/(\w+)$/, tab: 'settings', load: () => import('./views/settings.js') },
   { pattern: /^\/stats$/, tab: null, load: () => import('./views/stats.js') },
   { pattern: /^\/person\/([\w:-]+)$/, tab: null, load: () => import('./views/person.js') },
   { pattern: /^\/genre\/(movie|show)\/([^/]+)$/, tab: null, load: () => import('./views/genre.js') },

@@ -37,7 +37,70 @@ function daysSince(iso) {
   return Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
 }
 
-export async function render(root) {
+// ---------- Collapsible sections ----------
+
+const OPEN_KEY = 'settings-open';
+
+/**
+ * Every section folds away under its title (tap to open / close); which ones
+ * are open is remembered. Stats start open, and the TMDB section opens by
+ * itself while no API key is set.
+ */
+function bindSections(root, focus = null) {
+  let open;
+  try { open = new Set(JSON.parse(localStorage.getItem(OPEN_KEY)) || ['stats']); } catch { open = new Set(['stats']); }
+  const forced = getTmdbKey() ? null : 'tmdb';
+  if (focus && root.querySelector(`[data-sec="${focus}"]`)) {
+    open.add(focus); // stays open when the page redraws itself
+    try { localStorage.setItem(OPEN_KEY, JSON.stringify([...open])); } catch { /* ignore */ }
+  }
+  const sections = [...root.querySelectorAll('[data-sec]')];
+  const decorate = () => {
+    for (const sec of sections) {
+      const title = sec.querySelector('.card-title');
+      if (!title || title.dataset.toggle) continue;
+      title.dataset.toggle = sec.dataset.sec;
+      title.setAttribute('role', 'button');
+      title.tabIndex = 0;
+      title.setAttribute('aria-expanded', String(!sec.classList.contains('collapsed')));
+    }
+  };
+  for (const sec of sections) {
+    sec.classList.add('settings-section');
+    sec.classList.toggle('collapsed', !(open.has(sec.dataset.sec) || sec.dataset.sec === forced || sec.dataset.sec === focus));
+  }
+  // Opened from a link like #/settings/offline: show that section.
+  const target = focus && root.querySelector(`[data-sec="${focus}"]`);
+  if (target) setTimeout(() => target.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
+  decorate();
+  // Some cards redraw themselves (sync, offline): give their new titles the toggle too.
+  const watcher = new MutationObserver(decorate);
+  sections.forEach((sec) => watcher.observe(sec, { childList: true }));
+  window.addEventListener('hashchange', () => watcher.disconnect(), { once: true });
+
+  const toggle = (title) => {
+    const sec = title.closest('[data-sec]');
+    const now = sec.classList.toggle('collapsed');
+    title.setAttribute('aria-expanded', String(!now));
+    if (now) open.delete(sec.dataset.sec);
+    else open.add(sec.dataset.sec);
+    try { localStorage.setItem(OPEN_KEY, JSON.stringify([...open])); } catch { /* ignore */ }
+    if (!now && sec.getBoundingClientRect().top < 60) sec.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
+  // Listen on the settings content (rebuilt with each render), not on the
+  // page container, which outlives it and would collect duplicate listeners.
+  const host = root.querySelector('.settings-cols') || root.firstElementChild;
+  host.addEventListener('click', (e) => {
+    const title = e.target.closest('[data-toggle]');
+    if (title) toggle(title);
+  });
+  host.addEventListener('keydown', (e) => {
+    const title = e.target.closest?.('[data-toggle]');
+    if (title && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(title); }
+  });
+}
+
+export async function render(root, section = null) {
   setTopbar({ title: 'Settings' });
 
   const [movies, shows, diary] = await Promise.all([db.getAll('movies'), db.getAll('shows'), db.getAll('diary')]);
@@ -52,7 +115,7 @@ export async function render(root) {
 
   root.innerHTML = `
     <div class="settings-cols">
-    <section class="card">
+    <section class="card" data-sec="stats">
       <h2 class="card-title">Your stats</h2>
       <div class="stats-grid">
         <div><span class="big" data-count>${movies.filter((m) => m.watched || m.rating !== null).length}</span><span class="label">Movies watched</span></div>
@@ -77,7 +140,7 @@ export async function render(root) {
         </div>` : ''}
     </section>
 
-    <section class="card">
+    <section class="card" data-sec="appearance">
       <h2 class="card-title">Appearance</h2>
       <div class="field">
         <span class="label">Theme</span>
@@ -95,7 +158,7 @@ export async function render(root) {
 
     ${syncCardHTML()}
 
-    <section class="card">
+    <section class="card" data-sec="backup">
       <h2 class="card-title">${icons.shield} Backup</h2>
       <p class="muted small">
         Your library lives on this device (and in your sync repository, if you've connected one
@@ -126,14 +189,14 @@ export async function render(root) {
       </p>
     </section>
 
-    <section class="card">
+    <section class="card" data-sec="letterboxd">
       <h2 class="card-title">${icons.upload} Import from Letterboxd</h2>
       <p class="muted small">Bring over your Letterboxd diary, ratings, reviews, watchlist and likes from its data export.</p>
       ${lbPending ? `<p class="warn small">${lbPending} imported film${lbPending === 1 ? ' needs' : 's need'} checking.</p>` : ''}
       <a class="btn btn-block" href="#/import/letterboxd">${lbPending ? 'Review imported films' : 'Import Letterboxd data'}</a>
     </section>
 
-    <section class="card">
+    <section class="card" data-sec="snapshots">
       <div class="card-head">
         <h2 class="card-title">${icons.clock} Automatic snapshots</h2>
         <button class="btn btn-sm" id="snap-now">${icons.plus} Now</button>
@@ -154,7 +217,7 @@ export async function render(root) {
 
     ${offlineCardHTML()}
 
-    <section class="card">
+    <section class="card" data-sec="tmdb">
       <h2 class="card-title">Movie database (TMDB)</h2>
       <p class="muted small">
         Searching movies needs a free personal API key from
@@ -172,19 +235,20 @@ export async function render(root) {
       </div>
     </section>
 
-    <section class="card">
+    <section class="card" data-sec="danger">
       <h2 class="card-title">Danger zone</h2>
       <button class="btn btn-danger btn-block" id="wipe">${icons.trash} Delete all data</button>
     </section>
 
     </div>
-    <p class="faint small center app-footer">Watchlistd · all data stays on this device<br>
+    <p class="faint small center app-footer">Watchlistd · your data stays on your own devices<br>
       Movie and show data from TMDB and TVmaze. IMDb ratings: information courtesy of
       <a class="link" href="https://www.imdb.com" target="_blank" rel="noopener">IMDb</a>, used with permission.</p>`;
 
   countUp(root);
   bindOfflineCard(root);
   bindSyncCard(root);
+  bindSections(root, section);
 
   // ---------- Appearance ----------
   root.querySelector('#theme').addEventListener('click', (e) => {
