@@ -79,7 +79,10 @@ same watched / in progress / watchlist bars as search.
   Mission: Impossible, John Wick, Toy Story, Alien, Christopher Nolan and
   Pirates of the Caribbean. They're defined by name and looked up on TMDB
   the first time you open them (`js/lists.js`).
-- **Your own:** everything an actor appeared in or a director made, a TMDB
+- **Hand-made:** name a list, then add titles with "Add to a list…" in a
+  title's ⋮ menu or by holding a poster (untick to remove). Works offline
+  and syncs like the rest.
+- **From TMDB:** everything an actor appeared in or a director made, a TMDB
   collection, a studio, or a keyword, for movies, shows or both.
 
 Lists need the TMDB key to load, are cached on the device (so they open

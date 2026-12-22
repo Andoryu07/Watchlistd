@@ -4,7 +4,7 @@
 import { setTopbar, icons, openSheet, toast } from '../ui.js';
 import { esc, debounce } from '../utils.js';
 import * as db from '../db.js';
-import { PREMADE, KINDS, customLists, cachedItems, createList, searchSources } from '../lists.js';
+import { PREMADE, KINDS, customLists, cachedItems, createList, searchSources, createManualList, listIdOf } from '../lists.js';
 import { statusOf } from '../components/quick.js';
 import { hasTmdb } from '../api.js';
 
@@ -41,11 +41,11 @@ function cardHTML(list, library) {
 export async function render(root) {
   setTopbar({ title: 'Lists', back: true, actions: `<button class="icon-btn" id="new-list" aria-label="New list">${icons.plus}</button>` });
   const [movies, shows] = await Promise.all([db.getAll('movies'), db.getAll('shows')]);
-  const library = new Map([...movies, ...shows].filter((x) => x.sourceId).map((x) => [x.sourceId, x]));
+  const library = new Map([...movies, ...shows].map((x) => [listIdOf(x), x]));
   const mine = customLists();
 
   root.innerHTML = `
-    <p class="muted small lists-intro">Franchises, studios and people as lists in release order, with how far you've got through each.</p>
+    <p class="muted small lists-intro">Your own lists, plus franchises, studios and people in release order, with how far you've got through each.</p>
     <h2 class="section-title">Your lists</h2>
     <div class="list-grid">
       ${mine.map((l) => cardHTML(l, library)).join('')}
@@ -53,17 +53,14 @@ export async function render(root) {
         <span class="list-new-icon">${icons.plus}</span>
         <div class="list-card-body">
           <div class="list-card-title">New list</div>
-          <div class="faint small">Everything with an actor, by a director, from a studio or a collection.</div>
+          <div class="faint small">Pick titles yourself, or everything with an actor, by a director, from a studio or a collection.</div>
         </div>
       </button>
     </div>
     <h2 class="section-title">Premade</h2>
     <div class="list-grid">${PREMADE.map((l) => cardHTML(l, library)).join('')}</div>`;
 
-  const open = () => {
-    if (!hasTmdb()) { toast('Lists come from TMDB: add an API key in Settings first'); return; }
-    openBuilder();
-  };
+  const open = () => openBuilder();
   document.getElementById('new-list').onclick = open;
   root.querySelector('#new-list-card').onclick = open;
 }
@@ -75,7 +72,14 @@ function openBuilder() {
     let picked = null;
     sheet.insertAdjacentHTML('beforeend', `
       <h2>New list</h2>
-      <p class="sheet-sub">Build a list from TMDB, ordered by release date.</p>
+      <div class="lb-own">
+        <p class="mono-label">Your own list</p>
+        <p class="faint small">Name it, then add titles from a title's ⋮ menu or by holding a poster.</p>
+        <div class="atl-new"><input type="text" id="lb-own-name" placeholder="e.g. Christmas movies" maxlength="60">
+          <button class="btn btn-primary btn-sm" id="lb-own-go">${icons.plus} Create</button></div>
+      </div>
+      <p class="mono-label lb-or">Or build one from TMDB, in release order</p>
+      ${hasTmdb() ? '' : '<p class="small warn">This needs a TMDB API key (Settings → Movie database).</p>'}
       <div class="segmented segmented-sm" id="lb-kind">
         ${Object.entries(KINDS).map(([k, label]) => `<button data-kind="${k}">${label}</button>`).join('')}
       </div>
@@ -83,6 +87,15 @@ function openBuilder() {
       <ul class="lb-results" id="lb-results"></ul>
       <div class="lb-options" id="lb-options" hidden></div>`);
     const $ = (s) => sheet.querySelector(s);
+    const ownName = $('#lb-own-name');
+    const makeOwn = () => {
+      if (!ownName.value.trim()) { ownName.focus(); return; }
+      const list = createManualList(ownName.value);
+      close();
+      location.hash = `#/list/${encodeURIComponent(list.key)}`;
+    };
+    $('#lb-own-go').onclick = makeOwn;
+    ownName.onkeydown = (e) => { if (e.key === 'Enter') makeOwn(); };
     const input = $('#lb-q');
     const out = $('#lb-results');
     const opts = $('#lb-options');
@@ -170,6 +183,6 @@ function openBuilder() {
     $('#lb-kind').addEventListener('click', (e) => { const b = e.target.closest('[data-kind]'); if (b) setKind(b.dataset.kind); });
     input.addEventListener('input', run);
     setKind('person');
-    setTimeout(() => input.focus(), 250);
+    if (matchMedia('(pointer: fine)').matches) setTimeout(() => ownName.focus(), 250); // no keyboard pop-up on phones
   });
 }

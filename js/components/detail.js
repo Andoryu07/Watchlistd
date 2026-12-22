@@ -8,6 +8,7 @@ import { imdbUrl } from '../imdb.js';
 import { pop, haptic } from '../motion.js';
 import { qaButtonsHTML, statusBarHTML, bindQuickActions, refreshTile, loadWatchCounts } from './quick.js';
 import { stickersHTML } from './stickers.js';
+import { openAddToList } from './addtolist.js';
 import { addImdbScores } from '../imdb.js';
 import * as db from '../db.js';
 
@@ -290,15 +291,18 @@ export function openMoreMenu(item, store, extraItems = []) {
       <h2>${esc(item.title)}</h2>
       <div class="menu">
         ${extraItems.map((x, i) => `<button class="menu-item" data-extra="${i}">${x.icon || ''}<span>${esc(x.label)}</span></button>`).join('')}
+        <button class="menu-item" data-act="lists">${icons.list}<span>Add to a list…</span></button>
         <button class="menu-item" data-act="edit">${icons.edit}<span>Edit details</span></button>
         <button class="menu-item danger" data-act="delete">${icons.trash}<span>Delete from library</span></button>
       </div>`);
     sheet.querySelectorAll('[data-extra]').forEach((b) => {
       b.onclick = () => { close(); extraItems[Number(b.dataset.extra)].run(); };
     });
+    sheet.querySelector('[data-act="lists"]').onclick = () => close('lists');
     sheet.querySelector('[data-act="edit"]').onclick = () => close('edit');
     sheet.querySelector('[data-act="delete"]').onclick = () => close('delete');
   }).then(async (action) => {
+    if (action === 'lists') return openAddToList(item).then(() => null);
     if (action === 'edit') return editDetails(item, store);
     if (action === 'delete') {
       const ok = await confirmSheet({

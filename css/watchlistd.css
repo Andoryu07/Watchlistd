@@ -726,3 +726,13 @@ body.overlay-top:not(.scrolled-far) .topbar { background: transparent; border-bo
 .sync-expiry.warn-box { padding: 10px 12px; border: 2.5px solid var(--stamp); border-radius: 12px; }
 .sync-exp-date { display: block; margin-top: 8px; max-width: 220px; }
 .sync-replace { display: grid; gap: 6px; margin: 6px 0 8px; }
+
+/* ---------- Add to a list / your own lists ---------- */
+.atl-lists { display: grid; gap: 2px; margin: 6px 0 12px; max-height: 46vh; overflow-y: auto; }
+.atl-item { padding: 4px 2px; border-bottom: 2px dashed var(--border); }
+.atl-item .atl-name { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atl-new { display: flex; gap: 8px; align-items: center; }
+.atl-new input { flex: 1; min-width: 0; }
+.lb-own { display: grid; gap: 6px; padding: 12px; margin: 6px 0 14px; border: 2.5px solid var(--line); border-radius: 14px; background: var(--paper); }
+.lb-own p { margin: 0; }
+.lb-or { margin: 0 2px 8px; }

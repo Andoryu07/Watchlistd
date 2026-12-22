@@ -9,6 +9,7 @@ import { icons, openSheet, toast } from '../ui.js';
 import { haptic } from '../motion.js';
 import { loadTitle, addFromSearch, titleHref } from '../media.js';
 import { openLogSheet, watchedBefore } from './log.js';
+import { openAddToList } from './addtolist.js';
 
 const storeOf = (type) => (type === 'movie' ? 'movies' : 'shows');
 const isWatched = (x) => Boolean(x && (x.watched || x.rating !== null || x.seasons?.some((s) => s.episodes.some((e) => e.watched || e.rating !== null))));
@@ -130,11 +131,13 @@ async function openMenu(entry) {
         <button class="menu-item" data-a="watched">${again ? icons.repeat : icons.check}<span>${again ? 'Log a rewatch…' : 'Mark as watched…'}</span></button>
         <button class="menu-item" data-a="watchlist">${icons.bookmark}<span>${entry.own?.watchlist ? 'Remove from watchlist' : 'Add to watchlist'}</span></button>
         <button class="menu-item" data-a="favorite">${icons.heart}<span>${entry.own?.favorite ? 'Remove from favorites' : 'Add to favorites'}</span></button>
+        <button class="menu-item" data-a="lists">${icons.list}<span>Add to a list…</span></button>
         <button class="menu-item" data-a="open">${icons.film}<span>Open</span></button>
       </div>`);
     sheet.querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => close(b.dataset.a); });
   });
   if (action === 'open') { location.hash = titleHref(r, entry.own); return false; }
+  if (action === 'lists') { await openAddToList(entry.own || r); return false; }
   return run(action, entry);
 }
 

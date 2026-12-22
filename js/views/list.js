@@ -3,7 +3,7 @@
 import { setTopbar, icons, emptyState, confirmSheet, toast } from '../ui.js';
 import { esc, todayISO } from '../utils.js';
 import * as db from '../db.js';
-import { findList, loadList, deleteList } from '../lists.js';
+import { findList, loadList, deleteList, listIdOf, renameList } from '../lists.js';
 import { shelfHTML, bindShelf } from '../components/detail.js';
 import { statusOf, loadWatchCounts } from '../components/quick.js';
 import { titleHref } from '../media.js';
@@ -22,7 +22,9 @@ export async function render(root, key) {
   setTopbar({
     title: list.name,
     back: true,
-    actions: `<button class="icon-btn" id="l-refresh" aria-label="Update list">${icons.refresh}</button>${list.custom ? `<button class="icon-btn" id="l-delete" aria-label="Delete list">${icons.trash}</button>` : ''}`,
+    actions: `${list.manual
+      ? `<button class="icon-btn" id="l-rename" aria-label="Rename list">${icons.edit}</button>`
+      : `<button class="icon-btn" id="l-refresh" aria-label="Update list">${icons.refresh}</button>`}${list.custom ? `<button class="icon-btn" id="l-delete" aria-label="Delete list">${icons.trash}</button>` : ''}`,
   });
   let state = { filter: 'all', order: 'asc' };
   try { state = { ...state, ...JSON.parse(sessionStorage.getItem(STATE_KEY)) }; } catch { /* ignore */ }
@@ -51,7 +53,7 @@ export async function render(root, key) {
   async function draw() {
     await loadWatchCounts().catch(() => {});
     const [movies, shows] = await Promise.all([db.getAll('movies'), db.getAll('shows')]);
-    const library = new Map([...movies, ...shows].filter((x) => x.sourceId).map((x) => [x.sourceId, x]));
+    const library = new Map([...movies, ...shows].map((x) => [listIdOf(x), x]));
     const today = todayISO();
     const released = items.filter((x) => x.date && x.date <= today);
     const done = items.filter((x) => isDone(library.get(x.sourceId)));
@@ -75,6 +77,7 @@ export async function render(root, key) {
         <div class="list-head-top">
           <div>
             <div class="hero-kicker">${list.custom ? 'Your list' : 'List'}</div>
+            ${list.manual && !list.blurb ? '<p class="muted small">Add titles from a title\'s ⋮ menu or by holding a poster; untick them there to take them out.</p>' : ''}
             ${list.blurb ? `<p class="muted small">${esc(list.blurb)}</p>` : ''}
           </div>
           <div class="list-pct"><b>${pct}%</b><span class="mono-label">done</span></div>
@@ -99,13 +102,15 @@ export async function render(root, key) {
         <button class="icon-btn dir-btn" id="l-order" aria-label="${state.order === 'asc' ? 'Oldest first' : 'Newest first'}" title="${state.order === 'asc' ? 'Oldest first' : 'Newest first'}">${sortIcon(state.order)}</button>
       </div>
       <div id="l-grid"></div>
-      ${items.length ? `<p class="faint small center list-foot">From TMDB${items.some((x) => !x.date || x.date > today) ? ' · unreleased titles show their release date' : ''}.</p>` : ''}`;
+      ${items.length && !list.manual ? `<p class="faint small center list-foot">From TMDB${items.some((x) => !x.date || x.date > today) ? ' · unreleased titles show their release date' : ''}.</p>` : ''}`;
 
     root.querySelectorAll('#l-filter .chip').forEach((c) => c.classList.toggle('active', c.dataset.f === state.filter));
     const grid = root.querySelector('#l-grid');
     grid.innerHTML = shown.length
       ? shelfHTML(shown, library, '', { layout: 'grid', numbers: shown.map((x) => number.get(x.sourceId)) })
-      : emptyState({ icon: icons.list, title: state.filter === 'done' ? 'Nothing watched yet' : 'Nothing left', text: state.filter === 'done' ? 'Titles you watch from this list show up here.' : 'You\'ve watched everything on this list.' });
+      : !items.length && list.manual
+        ? emptyState({ icon: icons.list, title: 'Nothing on this list yet', text: 'Open a title and pick “Add to a list…” from its ⋮ menu, or hold any poster.', action: '<a class="btn btn-primary" href="#/search">Find titles</a>' })
+        : emptyState({ icon: icons.list, title: state.filter === 'done' ? 'Nothing watched yet' : 'Nothing left', text: state.filter === 'done' ? 'Titles you watch from this list show up here.' : 'You\'ve watched everything on this list.' });
     if (shown.length) bindShelf(grid.querySelector('.recs'), shown, library);
 
     root.querySelector('#l-filter').onclick = (e) => {
@@ -123,7 +128,19 @@ export async function render(root, key) {
   }
   const save = () => { try { sessionStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch { /* ignore */ } };
 
-  document.getElementById('l-refresh').onclick = async () => {
+  const rename = document.getElementById('l-rename');
+  if (rename) {
+    rename.onclick = () => {
+      const name = prompt('Rename list', list.name);
+      if (!name || !name.trim()) return;
+      renameList(list.key, name);
+      list.name = name.trim();
+      setTopbar({ title: list.name, back: true });
+      render(root, key);
+    };
+  }
+  const refresh = document.getElementById('l-refresh');
+  if (refresh) refresh.onclick = async () => {
     if (!navigator.onLine) { toast('You\'re offline'); return; }
     toast('Updating list…');
     await load(true);
@@ -144,9 +161,17 @@ export async function render(root, key) {
   const onSaved = () => {
     if (!items) return;
     clearTimeout(redraw);
-    redraw = setTimeout(() => { if (root.isConnected) draw(); }, 400);
+    redraw = setTimeout(async () => {
+      if (!root.isConnected) return;
+      if (list.manual) items = await loadList(list); // titles added / removed meanwhile
+      draw();
+    }, 400);
   };
   window.addEventListener('db-saved', onSaved);
+  if (list.manual) window.addEventListener('db-changed', onSaved);
   await load();
-  return () => window.removeEventListener('db-saved', onSaved);
+  return () => {
+    window.removeEventListener('db-saved', onSaved);
+    window.removeEventListener('db-changed', onSaved);
+  };
 }

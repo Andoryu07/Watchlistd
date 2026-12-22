@@ -97,6 +97,63 @@ export function createList({ name, kind, id, role, types, blurb = '' }) {
   return list;
 }
 
+// ---------- Hand-made lists ----------
+
+/** A new, empty list you fill yourself. Returns it. */
+export function createManualList(name) {
+  const list = { key: `own-${Date.now().toString(36)}`, name: name.trim() || 'My list', blurb: '', custom: true, manual: true, items: [], sources: [] };
+  saveCustom([list, ...customLists()]);
+  return list;
+}
+
+export const manualLists = () => customLists().filter((l) => l.manual);
+
+/** The id a title has in lists: its database id, or local:<id> for manually added titles. */
+export const listIdOf = (x) => x.sourceId || (x.id ? `local:${x.id}` : null);
+
+/** A title (library item or search result) as a list entry. */
+function entryOf(x) {
+  return {
+    type: x.type,
+    sourceId: listIdOf(x),
+    title: x.title,
+    year: x.year || null,
+    date: x.releaseDate || x.firstAired || x.date || (x.year ? `${x.year}-01-01` : ''),
+    poster: x.poster || null,
+    publicScore: x.publicRating?.value ?? x.publicScore ?? null,
+    addedAt: new Date().toISOString(),
+  };
+}
+
+function updateList(key, fn) {
+  const all = customLists();
+  const list = all.find((l) => l.key === key);
+  if (!list) return null;
+  fn(list);
+  saveCustom(all);
+  return list;
+}
+
+export function addToList(key, title) {
+  const entry = entryOf(title);
+  if (!entry.sourceId) return null;
+  return updateList(key, (l) => { if (!l.items.some((x) => x.sourceId === entry.sourceId)) l.items.push(entry); });
+}
+
+export function removeFromList(key, id) {
+  return updateList(key, (l) => { l.items = l.items.filter((x) => x.sourceId !== id); });
+}
+
+export function renameList(key, name) {
+  return updateList(key, (l) => { l.name = name.trim() || l.name; });
+}
+
+/** Keys of your hand-made lists that hold this title. */
+export const listsWith = (title) => {
+  const id = listIdOf(title);
+  return new Set(manualLists().filter((l) => l.items.some((x) => x.sourceId === id)).map((l) => l.key));
+};
+
 export function deleteList(key) {
   saveCustom(customLists().filter((l) => l.key !== key));
   try { localStorage.removeItem(CACHE_PREFIX + key); } catch { /* ignore */ }
@@ -192,13 +249,17 @@ function readCache(key) {
 }
 
 /** The cached items of a list, or null if it was never loaded. */
-export const cachedItems = (key) => readCache(key)?.items || null;
+export const cachedItems = (key) => {
+  const own = customLists().find((l) => l.key === key && l.manual);
+  return own ? own.items : readCache(key)?.items || null;
+};
 
 /**
  * The titles of a list, oldest first. Uses the cache when it's fresh or
  * when offline; `force` re-downloads. Throws when it can't be loaded at all.
  */
 export async function loadList(list, { force = false } = {}) {
+  if (list.manual) return (customLists().find((l) => l.key === list.key) || list).items; // in the order you added them
   const cached = readCache(list.key);
   const fresh = cached && Date.now() - cached.at < STALE_MS;
   if (cached && (fresh || !navigator.onLine) && !force) return cached.items;
