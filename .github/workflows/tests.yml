@@ -1,0 +1,38 @@
+name: Tests
+
+# Runs the app's test suite (tests/*.test.mjs) in headless Chromium.
+# App changes pushed to main are tested by the Android APK workflow, which
+# calls this first and only builds the APK when everything passes. Changes
+# to the tests alone, pull requests and a manual run use it directly.
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/**'
+      - '.github/workflows/tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run tests
+        run: npm test

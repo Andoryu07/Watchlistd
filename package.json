@@ -8,11 +8,13 @@
     "build": "node scripts/build-web.mjs",
     "icons": "node scripts/make-icons.mjs && capacitor-assets generate --android --splashBackgroundColor '#F3EEE3' --splashBackgroundColorDark '#13120F'",
     "android:sync": "npm run build && cap sync android",
-    "android:open": "cap open android"
+    "android:open": "cap open android",
+    "test": "node tests/run.mjs"
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^9.2.0",
+    "playwright": "1.63.0",
     "sharp": "^0.35.6"
   },
   "dependencies": {

@@ -27,7 +27,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # No new APK unless the test suite passes.
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   apk:
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

@@ -334,3 +334,15 @@ js/components/          rating input, episode graph, diary logging, shared detai
 js/views/               library, search, movie, show, diary, watchlist, settings
 fonts/                  Bricolage Grotesque + JetBrains Mono (self-hosted, SIL Open Font License)
 ```
+
+## Tests
+
+```bash
+npm test
+```
+
+runs the test suite in `tests/` in headless Chromium (Playwright): every
+page opening without errors, rating and episodes, backup and restore, lists,
+release notifications, stats, Wrapped, sync merging and tokens. It's offline
+on purpose (seeded data, outside requests blocked). On GitHub it runs before
+every APK build, and a failing test stops the release.
