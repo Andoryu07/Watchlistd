@@ -4,13 +4,13 @@ import { formatMinutes } from '../stats.js';
 
 const W = 1080;
 const H = 1920;
-const LIME = '#C6F432';
-const INK = '#141210';
-const PAPER = '#F3EEE3';
+export const LIME = '#C6F432';
+export const INK = '#141210';
+export const PAPER = '#F3EEE3';
 const STAMP = '#E0412B';
 const BLUE = '#4257E8';
 
-function loadImage(src) {
+export function loadImage(src) {
   return new Promise((resolve) => {
     if (!src) { resolve(null); return; }
     const img = new Image();
@@ -24,13 +24,13 @@ function loadImage(src) {
   });
 }
 
-function font(ctx, size, { weight = 800, display = true, mono = false } = {}) {
+export function font(ctx, size, { weight = 800, display = true, mono = false } = {}) {
   ctx.font = `${weight} ${size}px ${mono ? '"JetBrains Mono", monospace' : '"Bricolage Grotesque Variable", system-ui, sans-serif'}`;
   try { ctx.fontStretch = display && !mono ? 'condensed' : 'normal'; } catch { /* older browsers */ }
 }
 
 /** Write text shrinking it until it fits `maxW`. */
-function fitText(ctx, text, x, y, maxW, size, opts) {
+export function fitText(ctx, text, x, y, maxW, size, opts) {
   let s = size;
   font(ctx, s, opts);
   while (ctx.measureText(text).width > maxW && s > 18) { s -= 2; font(ctx, s, opts); }
@@ -43,7 +43,7 @@ function fitText(ctx, text, x, y, maxW, size, opts) {
   return s;
 }
 
-function box(ctx, x, y, w, h, { fill = PAPER, r = 28, shadow = 10, line = 7 } = {}) {
+export function box(ctx, x, y, w, h, { fill = PAPER, r = 28, shadow = 10, line = 7 } = {}) {
   ctx.fillStyle = INK;
   ctx.beginPath(); ctx.roundRect(x + shadow, y + shadow, w, h, r); ctx.fill();
   ctx.fillStyle = fill;
@@ -51,7 +51,7 @@ function box(ctx, x, y, w, h, { fill = PAPER, r = 28, shadow = 10, line = 7 } = 
   ctx.lineWidth = line; ctx.strokeStyle = INK; ctx.stroke();
 }
 
-function drawPoster(ctx, img, x, y, w, h) {
+export function drawPoster(ctx, img, x, y, w, h) {
   box(ctx, x, y, w, h, { fill: '#2b2823', r: 20, shadow: 8, line: 6 });
   if (!img) return;
   ctx.save();
@@ -156,13 +156,17 @@ const toBlob = (canvas) => new Promise((resolve, reject) => canvas.toBlob((b) =>
 /** Share (or save) the image: Android share sheet, Web Share with files, or a download. */
 export async function shareWrappedImage(w) {
   const canvas = await renderWrappedImage(w);
-  const name = `watchlistd-wrapped-${w.year}.png`;
+  return shareCanvas(canvas, `watchlistd-wrapped-${w.year}.png`, `My ${w.year} on Watchlistd`, 'Share your year');
+}
+
+/** Share a canvas as a PNG: Android share sheet, Web Share with files, or a download. */
+export async function shareCanvas(canvas, name, title, dialogTitle = title) {
   const cap = window.Capacitor;
   if (cap?.isNativePlatform?.()) {
     const data = canvas.toDataURL('image/png').split(',')[1];
     const { uri } = await cap.nativePromise('Filesystem', 'writeFile', { path: name, data, directory: 'CACHE' });
     try {
-      await cap.nativePromise('Share', 'share', { title: `My ${w.year} on Watchlistd`, files: [uri], dialogTitle: 'Share your year' });
+      await cap.nativePromise('Share', 'share', { title, files: [uri], dialogTitle });
     } catch (err) {
       if (/cancel/i.test(err?.message || '')) { const e = new Error('cancelled'); e.name = 'AbortError'; throw e; }
       throw err;
@@ -172,7 +176,7 @@ export async function shareWrappedImage(w) {
   const blob = await toBlob(canvas);
   const file = new File([blob], name, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ files: [file], title: `My ${w.year} on Watchlistd` });
+    await navigator.share({ files: [file], title });
     return;
   }
   const a = document.createElement('a');
