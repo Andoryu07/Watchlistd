@@ -949,3 +949,13 @@ body.story-mode .topbar, body.story-mode .tabbar { visibility: hidden; }
 /* Title pages: the backdrop fades out as it scrolls up (see onScroll in app.js) */
 body.overlay-top .hero-backdrop { opacity: var(--bd-fade, 1); }
 
+/* Show score card: when a label wraps ("TVMAZE AVG"), the numbers still line up */
+.ep-summary > div { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+.ep-summary .label { line-height: 1.35; }
+.ep-summary .big { margin-top: 0; }
+
+/* Episode rows: the TVmaze / TMDB score gets a badge like IMDb's */
+.ep-public { gap: 4px; font-size: 0.74rem; font-weight: 750; color: var(--text-dim); }
+.ep-public b { padding: 0 3px; border-radius: 3px; font-size: 0.56rem; font-weight: 900; letter-spacing: -0.02em; line-height: 1.5; }
+.ep-public.tvmaze b { background: #3c948b; color: #fff; }
+.ep-public.tmdb b { background: linear-gradient(90deg, #90cea1, #01b4e4); color: #0d253f; }

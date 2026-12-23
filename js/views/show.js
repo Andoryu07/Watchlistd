@@ -155,7 +155,7 @@ export async function render(root, id) {
           <div class="ep-date faint small">${[e.airdate ? (future ? 'Airs ' : '') + formatDate(e.airdate) : '', e.runtime ? `${e.runtime} min` : ''].filter(Boolean).join(' · ')}${e.note ? ` · ${icons.text}` : ''}</div>
         </div>
         <span class="ep-publics">
-          ${e.public !== null && e.public !== undefined ? `<span class="ep-public" title="${esc(source)} rating">${icons.star}${e.public.toFixed(1)}</span>` : ''}
+          ${e.public !== null && e.public !== undefined ? `<span class="ep-public ${source === 'TVmaze' ? 'tvmaze' : 'tmdb'}" title="${esc(source)} rating"><b>${source === 'TVmaze' ? 'TVmaze' : 'TMDB'}</b>${e.public.toFixed(1)}</span>` : ''}
           ${e.imdb !== null && e.imdb !== undefined ? `<span class="ep-imdb" title="IMDb rating"><b>IMDb</b>${e.imdb.toFixed(1)}</span>` : ''}
         </span>
         ${scoreHTML(e.rating)}
