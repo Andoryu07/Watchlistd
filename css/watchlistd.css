@@ -945,3 +945,7 @@ body.story-mode .topbar, body.story-mode .tabbar { visibility: hidden; }
 .tabbar a.active:not(.tab-add) { flex-shrink: 0; }
 .tabbar a:not(.active):not(.tab-add) { min-width: 36px; justify-content: center; }
 .tabbar a span { flex: none; }
+
+/* Title pages: the backdrop fades out as it scrolls up (see onScroll in app.js) */
+body.overlay-top .hero-backdrop { opacity: var(--bd-fade, 1); }
+

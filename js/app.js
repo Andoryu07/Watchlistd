@@ -166,8 +166,15 @@ function solidAt() {
 
 function onScroll() {
   const y = window.scrollY;
+  const solid = solidAt();
   document.body.classList.toggle('scrolled', y > 4);
-  document.body.classList.toggle('scrolled-far', y > solidAt());
+  document.body.classList.toggle('scrolled-far', y > solid);
+  // The backdrop scrolls slower than the page (parallax), so its dark bottom
+  // edge used to linger under the top bar like a black strip before the bar
+  // turned solid. It now fades out on the way, gone by the time the bar shows.
+  if (document.body.classList.contains('overlay-top')) {
+    document.documentElement.style.setProperty('--bd-fade', Math.max(0, Math.min(1, (solid - y) / 180)).toFixed(3));
+  }
   document.documentElement.style.setProperty('--sy', String(Math.min(y, 600)));
 }
 window.addEventListener('scroll', onScroll, { passive: true });
