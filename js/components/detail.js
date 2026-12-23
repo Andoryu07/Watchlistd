@@ -13,9 +13,21 @@ import { shareTitleCard } from './sharecard.js';
 import { addImdbScores } from '../imdb.js';
 import * as db from '../db.js';
 
+/**
+ * TMDB backdrops are saved at 780px wide, which looks pixelated stretched
+ * across a desktop window or a high-density phone screen. Offer bigger sizes
+ * and let the browser take the one that fits the screen.
+ */
+function backdropImg(url) {
+  const m = /^(https:\/\/image\.tmdb\.org\/t\/p\/)w\d+(\/.+)$/.exec(url);
+  if (!m) return `<img src="${esc(url)}" alt="">`;
+  const [, base, path] = m;
+  return `<img src="${esc(`${base}w1280${path}`)}" srcset="${esc(`${base}w780${path} 780w, ${base}w1280${path} 1280w, ${base}original${path} 1920w`)}" sizes="100vw" alt="">`;
+}
+
 export function heroHTML(item, metaLine) {
   const bg = item.backdrop
-    ? `<img src="${esc(item.backdrop)}" alt="">`
+    ? backdropImg(item.backdrop)
     : (item.poster ? `<img class="blur" src="${esc(item.poster)}" alt="">` : '');
   return `
     <header class="hero">
