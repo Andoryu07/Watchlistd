@@ -979,3 +979,8 @@ body.overlay-top .hero-backdrop { opacity: var(--bd-fade, 1); }
 .am-on { flex: none; }
 #am-added .mono-label { margin: 14px 0 0; }
 #am-type { margin: 4px 0 10px; }
+
+/* Title pages: everything below the header stays above the backdrop. The
+   backdrop (parallax, so it lags behind) used to slide over the action
+   buttons on desktop. */
+.hero ~ .detail-grid, .hero ~ .recs-section, .hero ~ section { position: relative; z-index: 1; }
