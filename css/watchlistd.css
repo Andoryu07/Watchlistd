@@ -959,3 +959,5 @@ body.overlay-top .hero-backdrop { opacity: var(--bd-fade, 1); }
 .ep-public b { padding: 0 3px; border-radius: 3px; font-size: 0.56rem; font-weight: 900; letter-spacing: -0.02em; line-height: 1.5; }
 .ep-public.tvmaze b { background: #3c948b; color: #fff; }
 .ep-public.tmdb b { background: linear-gradient(90deg, #90cea1, #01b4e4); color: #0d253f; }
+.sync-exp-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.sync-exp-row .sync-exp-date { margin-top: 0; }

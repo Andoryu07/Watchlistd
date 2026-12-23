@@ -63,6 +63,8 @@ const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'num
 function expiryHTML(conf) {
   const exp = conf.expiry;
   const days = sync.daysLeft(conf);
+  const fromGithub = exp?.source === 'github';
+  const isNative = Boolean(window.Capacitor?.isNativePlatform?.());
   let line;
   if (exp && exp.at === null) line = 'The token never expires.';
   else if (days !== null && days < 0) line = `<b>The token expired on ${fmtDate(exp.at)}.</b> Sync has stopped: replace it with a new one.`;
@@ -70,9 +72,22 @@ function expiryHTML(conf) {
     const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
     line = `${days <= 7 ? '<b>' : ''}The token expires on ${fmtDate(exp.at)} (${when}).${days <= 7 ? '</b> Create a new one and replace it below.' : ''}`;
   } else {
-    line = `Token expiry unknown here (browsers can't read it; the Android app finds it out and shares it). If you know it:
-      <input type="date" id="sync-exp-date" class="sync-exp-date">`;
+    line = 'When the token expires isn\'t known yet.';
   }
+  // Where the date comes from, and (until GitHub's own date is known) a field to set it.
+  let source = '';
+  if (fromGithub) source = `Read from GitHub${isNative ? '' : ' by your Android app'}.`;
+  else if (isNative) source = 'Watchlistd reads it from GitHub the next time it syncs.';
+  else if (exp?.source === 'manual' && exp.at) source = 'Set by hand: the Android app replaces it with GitHub\'s own date when it syncs. Change it here:';
+  else source = 'Browsers can\'t read it from GitHub, but the Android app does when it syncs (with this same token) and shares it here. Until then you can set it yourself:';
+  const today = new Date().toISOString().slice(0, 10);
+  const manualValue = exp?.source === 'manual' && exp.at ? exp.at.slice(0, 10) : '';
+  const field = fromGithub || exp?.at === null ? '' : `
+      <div class="sync-exp-row">
+        <input type="date" id="sync-exp-date" class="sync-exp-date" min="${today}" value="${manualValue}" aria-label="Token expiry date">
+        ${manualValue ? '<button class="btn btn-ghost btn-sm" type="button" id="sync-exp-clear">Clear</button>' : ''}
+      </div>`;
+  line += ` <span class="faint">${source}</span>${field}`;
   const warn = days !== null && days <= 7;
   return `
     <div class="sync-expiry ${warn ? 'warn-box' : ''}">
@@ -90,7 +105,20 @@ function expiryHTML(conf) {
 
 function bindExpiry(card, redraw) {
   const date = card.querySelector('#sync-exp-date');
-  if (date) date.onchange = () => { sync.setManualExpiry(date.value); toast('Expiry date saved'); redraw(); };
+  if (date) {
+    date.onchange = () => {
+      if (!date.value) return;
+      if (date.value < new Date().toISOString().slice(0, 10)) {
+        toast('That date has already passed. Pick the day the token expires.');
+        return;
+      }
+      sync.setManualExpiry(date.value);
+      toast('Expiry date saved');
+      redraw();
+    };
+  }
+  const clear = card.querySelector('#sync-exp-clear');
+  if (clear) clear.onclick = () => { sync.setManualExpiry(''); toast('Expiry date cleared'); redraw(); };
   const open = card.querySelector('#sync-replace-open');
   const box = card.querySelector('#sync-replace');
   open.onclick = () => { box.hidden = false; open.hidden = true; card.querySelector('#sync-new-token').focus(); };

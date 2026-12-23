@@ -124,11 +124,13 @@ async function readNativeExpiry(conf) {
 /** { at, source } — at: ISO date, null = never expires; undefined when unknown. */
 export const tokenExpiry = () => getConfig()?.expiry;
 
-/** Set the expiry by hand ("YYYY-MM-DD"), where it couldn't be read. Empty clears it. */
+/** Set the expiry by hand ("YYYY-MM-DD"), where it couldn't be read. Empty clears it (on every device). */
 export function setManualExpiry(date) {
   const conf = getConfig();
   if (!conf) return;
-  setConfig({ ...conf, expiry: date ? { at: new Date(`${date}T12:00:00`).toISOString(), source: 'manual', checkedAt: new Date().toISOString() } : undefined });
+  const now = new Date().toISOString();
+  // A cleared date is kept as "manual, no date" so the clearing syncs too.
+  setConfig({ ...conf, expiry: date ? { at: new Date(`${date}T12:00:00`).toISOString(), source: 'manual', setAt: now, checkedAt: now } : { source: 'manual', setAt: now, checkedAt: now } });
   setState({});
   schedule(1500); // share it with the other devices
 }
@@ -448,16 +450,19 @@ export function syncNow({ reason = 'manual' } = {}) {
             const at = await readNativeExpiry(conf);
             if (at !== undefined) expiry = { at, source: 'github', checkedAt: new Date().toISOString() };
           }
-          const shared = remote?.tokenExpiry;
-          if (shared && shared.fp === fp && (!expiry || (expiry.source !== 'github' && shared.source === 'github'))) {
-            expiry = { at: shared.at, source: shared.source, checkedAt: new Date().toISOString() };
+          // Shared by another device (same token). GitHub's own date beats one
+          // typed in by hand; between two typed-in dates (or clearing one) the newest wins.
+          const shared = remote?.tokenExpiry?.fp === fp ? remote.tokenExpiry : null;
+          if (shared && expiry?.source !== 'github' && (shared.source === 'github' || !expiry || (shared.setAt || '') > (expiry.setAt || ''))) {
+            expiry = { at: shared.at, source: shared.source, setAt: shared.setAt, checkedAt: new Date().toISOString() };
           }
           if (JSON.stringify(expiry) !== JSON.stringify(conf.expiry)) setConfig({ ...getConfig(), expiry });
-          const tokenExpiry = expiry ? { fp, at: expiry.at, source: expiry.source } : (shared?.fp === fp ? shared : null);
+          const tokenExpiry = expiry ? { fp, at: expiry.at, source: expiry.source, setAt: expiry.setAt } : shared;
           const local = await localDoc();
           const result = merge(local, remote);
-          // Share a newly learned expiry date with the other devices.
-          if (tokenExpiry && (shared?.fp !== fp || shared?.at !== tokenExpiry.at || (shared?.source !== 'github' && tokenExpiry.source === 'github'))) result.remoteBehind = true;
+          // Share a newly learned (or changed) expiry date with the other devices.
+          const sameAsShared = shared && tokenExpiry && shared.at === tokenExpiry.at && shared.source === tokenExpiry.source && (shared.setAt || '') === (tokenExpiry.setAt || '');
+          if (tokenExpiry && !sameAsShared) result.remoteBehind = true;
           const pulled = await applyLocal(result);
           let pushed = false;
           if (result.remoteBehind) {
