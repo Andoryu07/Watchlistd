@@ -269,6 +269,36 @@ async function schedulePhone(items) {
   }
 }
 
+/**
+ * A test notification: an entry in the inbox and, in the Android app, a
+ * real phone notification a few seconds later (time to close the app).
+ * Resolves 'sent' | 'inbox-only' | 'denied'.
+ */
+export async function sendTest(delaySeconds = 5) {
+  const key = `test:${Date.now()}`;
+  const at = new Date(Date.now() + delaySeconds * 1000);
+  const box = inbox();
+  box.unshift({ key, at: new Date().toISOString(), title: 'Test notification', text: 'Release notifications work: new episodes and movies you follow show up like this.', href: '#/notifications', poster: null, type: 'movie', read: false });
+  write(INBOX_KEY, box.slice(0, INBOX_MAX));
+  changed();
+  if (!isNative) return 'inbox-only';
+  if ((await ensurePermission()) !== 'granted') return 'denied';
+  await call('LocalNotifications', 'schedule', {
+    notifications: [{
+      id: idOf(key),
+      title: 'Watchlistd',
+      body: 'Test notification: release alerts work. New episodes and movies you follow arrive like this.',
+      channelId: CHANNEL,
+      smallIcon: 'ic_stat_notify',
+      iconColor: '#7A9A00',
+      autoCancel: true,
+      schedule: { at: at.toISOString(), allowWhileIdle: true, isExactNotification: false },
+      extra: { href: '#/notifications', key },
+    }],
+  });
+  return 'sent';
+}
+
 /** Tapping a phone notification opens the title (and marks it read). */
 export function setupNotificationTaps() {
   if (!isNative) return;

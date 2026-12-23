@@ -75,14 +75,29 @@ export async function render(root) {
             : `<p class="small warn">Off: Watchlistd isn't allowed to show notifications, so new releases only appear here.</p>
                <button class="btn btn-primary btn-sm" id="n-perm">${icons.bell} Turn on</button>`}
           <div class="field notif-time"><label for="n-time">Time of day</label><input type="time" id="n-time" value="${esc(notify.notifyTime())}"></div>
-          <p class="faint small">Dates come from TMDB and are checked about once a day while you use the app. Episodes are announced for the day they air in their home country.</p>`
-        : '<p class="small">On the website, new releases appear here (and as the bell\'s badge) when you open Watchlistd. The Android app also sends them as phone notifications, even when it\'s closed.</p>'}
+          <p class="faint small">Dates come from TMDB and are checked about once a day while you use the app. Episodes are announced for the day they air in their home country.</p>
+          <button class="btn btn-sm" id="n-test">${icons.bell} Send a test notification</button>
+          <p class="faint small">It arrives about 5 seconds after you tap, so you can close the app first.</p>`
+        : `<p class="small">On the website, new releases appear here (and as the bell's badge) when you open Watchlistd. The Android app also sends them as phone notifications, even when it's closed.</p>
+           <button class="btn btn-sm" id="n-test">${icons.bell} Test the bell</button>`}
       </section></div>`;
 
     root.querySelectorAll('.notif[data-key]').forEach((a) => a.addEventListener('click', () => notify.markRead(a.dataset.key)));
     root.querySelector('#n-clear')?.addEventListener('click', async () => {
       if (!(await confirmSheet({ title: 'Clear notifications?', message: 'This empties the list here. What you follow stays as it is.', confirmLabel: 'Clear', danger: false }))) return;
       notify.clearInbox();
+      draw();
+    });
+    root.querySelector('#n-test')?.addEventListener('click', async (e) => {
+      e.currentTarget.disabled = true;
+      try {
+        const r = await notify.sendTest();
+        toast(r === 'sent' ? 'Test notification on its way: arriving in about 5 seconds'
+          : r === 'denied' ? 'Notifications are off for Watchlistd: allow them in Android settings → Apps → Watchlistd'
+            : 'Added a test notification above');
+      } catch (err) {
+        toast(`Couldn't send it: ${err.message}`);
+      }
       draw();
     });
     root.querySelector('#n-perm')?.addEventListener('click', async () => {
