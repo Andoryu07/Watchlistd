@@ -297,7 +297,7 @@ async function localDoc() {
   return {
     stores,
     tombstones: db.tombstones(),
-    lists: customLists(),
+    lists: customLists({ all: true }),
     listsAt: customListsAt(),
   };
 }

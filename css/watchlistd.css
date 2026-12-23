@@ -971,3 +971,11 @@ body.overlay-top .hero-backdrop { opacity: var(--bd-fade, 1); }
 .lib-hits-box:not([open]) .lib-hits-chev { transform: rotate(-90deg); }
 .lib-hits-box:not([open]) { margin-bottom: 14px; }
 
+/* Lists: add a missing title */
+.list-add { display: flex; justify-content: center; margin: 18px 0 4px; }
+.am-results li { display: flex; align-items: center; gap: 12px; }
+.am-body { display: grid; flex: 1; min-width: 0; }
+.am-body b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-on { flex: none; }
+#am-added .mono-label { margin: 14px 0 0; }
+#am-type { margin: 4px 0 10px; }

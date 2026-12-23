@@ -8,6 +8,7 @@ import { shelfHTML, bindShelf } from '../components/detail.js';
 import { statusOf, loadWatchCounts } from '../components/quick.js';
 import { titleHref } from '../media.js';
 import { sortIcon } from '../components/libfilters.js';
+import { openAddMissing } from '../components/addmissing.js';
 
 const STATE_KEY = 'list-view';
 const isDone = (own) => ['watched', 'rewatched'].includes(statusOf(own)?.kind);
@@ -102,6 +103,7 @@ export async function render(root, key) {
         <button class="icon-btn dir-btn" id="l-order" aria-label="${state.order === 'asc' ? 'Oldest first' : 'Newest first'}" title="${state.order === 'asc' ? 'Oldest first' : 'Newest first'}">${sortIcon(state.order)}</button>
       </div>
       <div id="l-grid"></div>
+      ${items.length ? `<div class="list-add"><button class="btn btn-sm" data-add-missing>${icons.plus} ${list.manual ? 'Add a title' : 'Add a missing title'}</button></div>` : ''}
       ${items.length && !list.manual ? `<p class="faint small center list-foot">From TMDB${items.some((x) => !x.date || x.date > today) ? ' · unreleased titles show their release date' : ''}.</p>` : ''}`;
 
     root.querySelectorAll('#l-filter .chip').forEach((c) => c.classList.toggle('active', c.dataset.f === state.filter));
@@ -109,10 +111,18 @@ export async function render(root, key) {
     grid.innerHTML = shown.length
       ? shelfHTML(shown, library, '', { layout: 'grid', numbers: shown.map((x) => number.get(x.sourceId)) })
       : !items.length && list.manual
-        ? emptyState({ icon: icons.list, title: 'Nothing on this list yet', text: 'Open a title and pick “Add to a list…” from its ⋮ menu, or hold any poster.', action: '<a class="btn btn-primary" href="#/search">Find titles</a>' })
+        ? emptyState({ icon: icons.list, title: 'Nothing on this list yet', text: 'Add titles here, from a title\'s ⋮ menu (“Add to a list…”) or by holding any poster.', action: `<button class="btn btn-primary" data-add-missing>${icons.plus} Add a title</button>` })
         : emptyState({ icon: icons.list, title: state.filter === 'done' ? 'Nothing watched yet' : 'Nothing left', text: state.filter === 'done' ? 'Titles you watch from this list show up here.' : 'You\'ve watched everything on this list.' });
     if (shown.length) bindShelf(grid.querySelector('.recs'), shown, library);
 
+    root.querySelectorAll('[data-add-missing]').forEach((b) => {
+      b.onclick = async () => {
+        if (await openAddMissing(list, items)) {
+          items = await loadList(list);
+          draw();
+        }
+      };
+    });
     root.querySelector('#l-filter').onclick = (e) => {
       const c = e.target.closest('[data-f]');
       if (!c) return;

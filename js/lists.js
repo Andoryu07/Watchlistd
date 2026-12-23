@@ -69,8 +69,15 @@ export const KINDS = {
 
 // ---------- Your own lists ----------
 
-export function customLists() {
-  try { return JSON.parse(localStorage.getItem(CUSTOM_KEY)) || []; } catch { return []; }
+/**
+ * Your lists. The stored array also holds one hidden record with titles you
+ * added to premade / TMDB lists (see "Missing titles"); `all` includes it,
+ * for sync.
+ */
+export function customLists({ all = false } = {}) {
+  let lists;
+  try { lists = JSON.parse(localStorage.getItem(CUSTOM_KEY)) || []; } catch { lists = []; }
+  return all ? lists : lists.filter((l) => !l.hidden);
 }
 function saveCustom(lists, { at = new Date().toISOString(), silent = false } = {}) {
   try {
@@ -93,8 +100,55 @@ export function createList({ name, kind, id, role, types, blurb = '' }) {
     custom: true,
     sources: [{ kind, id, role, types }],
   };
-  saveCustom([list, ...customLists()]);
+  saveCustom([list, ...customLists({ all: true })]);
   return list;
+}
+
+// ---------- Missing titles ----------
+//
+// A premade or TMDB list can miss a title (a spin-off, something filed under
+// another collection). You can add it yourself; it's kept apart from the
+// downloaded titles, so updating the list from TMDB doesn't drop it.
+
+const EXTRAS = '__extras';
+
+function extrasRecord(all) {
+  return all.find((l) => l.key === EXTRAS) || null;
+}
+
+/** Titles you added to a (non hand-made) list. */
+export function extrasOf(key) {
+  return extrasRecord(customLists({ all: true }))?.extras?.[key] || [];
+}
+
+export function addExtra(key, title) {
+  const entry = entryOf(title);
+  if (!entry.sourceId) return false;
+  const all = customLists({ all: true });
+  let rec = extrasRecord(all);
+  if (!rec) all.push((rec = { key: EXTRAS, hidden: true, extras: {} }));
+  const list = rec.extras[key] || [];
+  if (list.some((x) => x.sourceId === entry.sourceId)) return false;
+  rec.extras[key] = [...list, { ...entry, extra: true }];
+  saveCustom(all);
+  return true;
+}
+
+export function removeExtra(key, id) {
+  const all = customLists({ all: true });
+  const rec = extrasRecord(all);
+  if (!rec?.extras?.[key]) return;
+  rec.extras[key] = rec.extras[key].filter((x) => x.sourceId !== id);
+  if (!rec.extras[key].length) delete rec.extras[key];
+  saveCustom(all);
+}
+
+/** Downloaded titles plus your additions, in release order. */
+function withExtras(key, items) {
+  const extra = extrasOf(key);
+  if (!extra.length) return items;
+  const have = new Set(items.map((x) => x.sourceId));
+  return [...items, ...extra.filter((x) => !have.has(x.sourceId))].sort(byDate);
 }
 
 // ---------- Hand-made lists ----------
@@ -102,7 +156,7 @@ export function createList({ name, kind, id, role, types, blurb = '' }) {
 /** A new, empty list you fill yourself. Returns it. */
 export function createManualList(name) {
   const list = { key: `own-${Date.now().toString(36)}`, name: name.trim() || 'My list', blurb: '', custom: true, manual: true, items: [], sources: [] };
-  saveCustom([list, ...customLists()]);
+  saveCustom([list, ...customLists({ all: true })]);
   return list;
 }
 
@@ -126,7 +180,7 @@ function entryOf(x) {
 }
 
 function updateList(key, fn) {
-  const all = customLists();
+  const all = customLists({ all: true });
   const list = all.find((l) => l.key === key);
   if (!list) return null;
   fn(list);
@@ -155,7 +209,10 @@ export const listsWith = (title) => {
 };
 
 export function deleteList(key) {
-  saveCustom(customLists().filter((l) => l.key !== key));
+  const all = customLists({ all: true }).filter((l) => l.key !== key);
+  const rec = all.find((l) => l.key === EXTRAS);
+  if (rec?.extras?.[key]) delete rec.extras[key];
+  saveCustom(all);
   try { localStorage.removeItem(CACHE_PREFIX + key); } catch { /* ignore */ }
 }
 
@@ -251,7 +308,9 @@ function readCache(key) {
 /** The cached items of a list, or null if it was never loaded. */
 export const cachedItems = (key) => {
   const own = customLists().find((l) => l.key === key && l.manual);
-  return own ? own.items : readCache(key)?.items || null;
+  if (own) return own.items;
+  const cached = readCache(key)?.items;
+  return cached ? withExtras(key, cached) : null;
 };
 
 /**
@@ -262,9 +321,10 @@ export async function loadList(list, { force = false } = {}) {
   if (list.manual) return (customLists().find((l) => l.key === list.key) || list).items; // in the order you added them
   const cached = readCache(list.key);
   const fresh = cached && Date.now() - cached.at < STALE_MS;
-  if (cached && (fresh || !navigator.onLine) && !force) return cached.items;
+  if (cached && (fresh || !navigator.onLine) && !force) return withExtras(list.key, cached.items);
   if (!hasTmdb()) {
-    if (cached) return cached.items;
+    if (cached) return withExtras(list.key, cached.items);
+    if (extrasOf(list.key).length) return withExtras(list.key, []);
     throw new Error('Lists come from TMDB, so they need an API key (Settings → Movie database).');
   }
   try {
@@ -275,9 +335,9 @@ export async function loadList(list, { force = false } = {}) {
       .filter((x) => x.sourceId && x.date && !/\bpodcast\b/i.test(x.title) && !seen.has(x.sourceId) && seen.add(x.sourceId))
       .sort(byDate);
     try { localStorage.setItem(CACHE_PREFIX + list.key, JSON.stringify({ at: Date.now(), items })); } catch { /* storage full */ }
-    return items;
+    return withExtras(list.key, items);
   } catch (err) {
-    if (cached) return cached.items;
+    if (cached) return withExtras(list.key, cached.items);
     throw err;
   }
 }
