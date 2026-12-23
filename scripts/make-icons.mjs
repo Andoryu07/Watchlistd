@@ -83,3 +83,27 @@ for (const [name, d] of Object.entries(GLYPHS)) {
   await png(glyph, 96).toFile(path(`icons/shortcut-${name}.png`));
 }
 console.log('Shortcut icons written to icons/.');
+
+// Android notification icons. The status bar icon must be a white
+// silhouette (Android tints it), so it's the ticket with the notches,
+// checkmark and star cut out. The large icon is the full-colour logo shown
+// inside the notification.
+const silhouette = svg(`
+  <defs><mask id="cut">
+    <g transform="translate(512 512) scale(1.32) translate(-512 -512) rotate(${TILT} 512 512)">
+      <rect x="212" y="332" width="600" height="360" rx="56" fill="#fff"/>
+      <circle cx="632" cy="332" r="58" fill="#000"/>
+      <circle cx="632" cy="692" r="58" fill="#000"/>
+      <path d="M632 420 V604" stroke="#000" stroke-width="22" stroke-linecap="round" stroke-dasharray="34 30"/>
+      <path d="M318 516 L392 588 L522 438" fill="none" stroke="#000" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M722 448 L740 494 L789 496 L751 526 L764 573 L722 546 L680 573 L693 526 L655 496 L704 494 Z" fill="#000" stroke="#000" stroke-width="8" stroke-linejoin="round"/>
+    </g>
+  </mask></defs>
+  <rect width="1024" height="1024" fill="#fff" mask="url(#cut)"/>`);
+for (const [dir, size] of [['mdpi', 24], ['hdpi', 36], ['xhdpi', 48], ['xxhdpi', 72], ['xxxhdpi', 96]]) {
+  mkdirSync(path(`android/app/src/main/res/drawable-${dir}`), { recursive: true });
+  await png(silhouette, size).toFile(path(`android/app/src/main/res/drawable-${dir}/ic_stat_notify.png`));
+}
+mkdirSync(path('android/app/src/main/res/drawable-nodpi'), { recursive: true });
+await png(icon, 256).toFile(path('android/app/src/main/res/drawable-nodpi/notif_logo.png'));
+console.log('Notification icons written to android/app/src/main/res/.');
