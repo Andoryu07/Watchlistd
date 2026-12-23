@@ -55,6 +55,7 @@ export async function render(root) {
     ${LISTS_BUTTON}
     <div id="d-wrapped"></div>
     <section class="card activity" id="d-activity"></section>
+    <div class="search-box diary-search">${icons.search}<input id="d-q" type="search" autocomplete="off" placeholder="Search your diary: titles, notes…" aria-label="Search your diary"></div>
     <div class="toolbar diary-toolbar">
       <div class="chips" id="d-type">
         <button class="chip" data-type="all">All</button>
@@ -78,6 +79,12 @@ export async function render(root) {
   }
 
   const list = root.querySelector('#d-list');
+  let query = '';
+  let qTimer = null;
+  root.querySelector('#d-q').addEventListener('input', (e) => {
+    clearTimeout(qTimer);
+    qTimer = setTimeout(() => { query = e.target.value.trim(); draw(); }, 150);
+  });
   const yearSel = root.querySelector('#d-year');
   yearSel.value = state.year;
 
@@ -119,13 +126,22 @@ export async function render(root) {
     drawActivity();
     drawAside();
     root.querySelectorAll('#d-type .chip').forEach((c) => c.classList.toggle('active', c.dataset.type === state.type));
+    const words = query.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/).filter(Boolean);
+    const haystack = (e) => {
+      const item = media.get(e.mediaId);
+      return [item.title, item.originalTitle, e.note, item.year, item.directors?.join(' '), e.season ? `season ${e.season}` : '']
+        .filter(Boolean).join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    };
     const shown = valid
       .filter((e) => state.type === 'all' || e.mediaType === state.type)
       .filter((e) => state.year === 'all' || e.date.startsWith(state.year))
+      .filter((e) => !words.length || words.every((w) => haystack(e).includes(w)))
       .sort(compareEntries);
 
     if (!shown.length) {
-      list.innerHTML = emptyState({ icon: icons.calendar, title: 'No entries', text: 'Nothing logged for this filter.' });
+      list.innerHTML = words.length
+        ? emptyState({ icon: icons.search, title: 'No matches', text: `Nothing in your diary matches “${esc(query)}”${state.type !== 'all' || state.year !== 'all' ? ' with these filters' : ''}.` })
+        : emptyState({ icon: icons.calendar, title: 'No entries', text: 'Nothing logged for this filter.' });
       return;
     }
 
