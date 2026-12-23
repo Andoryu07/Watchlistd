@@ -48,7 +48,14 @@ export const tests = {
     const s = await inApp(page, ({ db }, id) => db.get('shows', id), ids.show);
     assert.deepEqual(s.notify.muted, ['3x4']);
 
-    // Episode 1 aired today: it lands in the inbox
+    // Episode 1 aired today: it lands in the inbox. (Releases from well before
+    // you followed are skipped, so the follow is dated yesterday to make this
+    // independent of the time of day the test runs.)
+    await inApp(page, async ({ db }, id) => {
+      const show = await db.get('shows', id);
+      show.notify.since = new Date(Date.now() - 864e5).toISOString();
+      await db.put('shows', show);
+    }, ids.show);
     await page.evaluate(async () => (await import('/js/notify.js')).check({ refresh: false }));
     await go(page, '#/library', 700);
     assert.equal(await text(page, '.bell-badge'), '1');
