@@ -40,6 +40,11 @@ export async function render(root) {
   const input = root.querySelector('#q');
   const out = root.querySelector('#results');
   const libOut = root.querySelector('#lib-results');
+  // "In your library" can be folded away; it stays that way next time.
+  libOut.addEventListener('toggle', (e) => {
+    if (!e.target.matches?.('.lib-hits-box')) return;
+    try { localStorage.setItem('search-lib-open', e.target.open ? '1' : '0'); } catch { /* ignore */ }
+  }, true);
   input.value = state.query;
 
   const libraryIds = async () => {
@@ -69,8 +74,11 @@ export async function render(root) {
       .slice(0, 6)
       .map(([, x]) => x);
     if (catalog.normalize(input.value) !== n) return; // typed on meanwhile
+    let open = true;
+    try { open = localStorage.getItem('search-lib-open') !== '0'; } catch { /* ignore */ }
     libOut.innerHTML = hits.length ? `
-      <h2 class="mini-title">In your library</h2>
+      <details class="lib-hits-box" ${open ? 'open' : ''}>
+      <summary class="mini-title lib-hits-sum">In your library <span class="lib-hits-n">${hits.length}</span><svg class="lib-hits-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
       <ul class="lib-hits">${hits.map((x) => `
         <li><a href="#/${x.type}/${x.id}">
           <div class="poster poster-xs">${x.poster ? `<img src="${esc(x.poster)}" alt="" loading="lazy">` : icons[x.type === 'movie' ? 'film' : 'tv']}</div>
@@ -80,6 +88,7 @@ export async function render(root) {
           </div>
           ${scoreHTML(x.rating)}
         </a></li>`).join('')}</ul>
+      </details>
       <h2 class="mini-title">${state.type === 'movie' ? 'Movies' : 'TV shows'} to add</h2>` : '';
   }
 

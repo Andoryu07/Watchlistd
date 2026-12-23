@@ -963,3 +963,11 @@ body.overlay-top .hero-backdrop { opacity: var(--bd-fade, 1); }
 .sync-exp-row .sync-exp-date { margin-top: 0; }
 .diary-search { margin: 4px 0 12px; }
 
+/* Search: "In your library" folds away */
+.lib-hits-sum { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; user-select: none; }
+.lib-hits-sum::-webkit-details-marker { display: none; }
+.lib-hits-n { padding: 1px 7px; border: 2px solid var(--line); border-radius: 8px; font: 700 0.72rem var(--mono); }
+.lib-hits-chev { width: 18px; height: 18px; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 2.4; transition: transform 0.2s; }
+.lib-hits-box:not([open]) .lib-hits-chev { transform: rotate(-90deg); }
+.lib-hits-box:not([open]) { margin-bottom: 14px; }
+
