@@ -49,4 +49,44 @@ export const tests = {
     assert.equal(titles.length, 1, `after removing: ${titles}`);
     assert.ok((await text(page, '#view')).length);
   },
+
+  async 'add a missing title to a premade list; it survives other list changes'({ page, context }) {
+    await context.route('https://api.themoviedb.org/**', (route) => route.fulfill({
+      status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ results: [{ id: 5001, title: 'Rogue One: A Star Wars Story', release_date: '2016-12-14', poster_path: null, vote_count: 9, vote_average: 7.8 }] }),
+    }));
+    await seed(page);
+    await page.evaluate(() => {
+      localStorage.setItem('tmdbKey', 'test');
+      const items = [['A New Hope', '1977-05-25', 11], ['The Force Awakens', '2015-12-15', 140607], ['The Last Jedi', '2017-12-13', 181808]]
+        .map(([title, date, id]) => ({ type: 'movie', sourceId: `tmdb:${id}`, title, year: +date.slice(0, 4), date, poster: null }));
+      localStorage.setItem('list-cache-v2:star-wars', JSON.stringify({ at: Date.now(), items }));
+    });
+    await go(page, '#/list/star-wars', 1000);
+    await page.click('[data-add-missing]');
+    await page.waitForTimeout(300);
+    await page.fill('#am-q', 'rogue');
+    await page.waitForTimeout(900);
+    await page.click('#am-results [data-add="0"]');
+    await page.waitForTimeout(200);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(900);
+    let titles = await page.$$eval('.rec .tile-title', (els) => els.map((e) => e.textContent));
+    assert.deepEqual(titles, ['A New Hope', 'The Force Awakens', 'Rogue One: A Star Wars Story', 'The Last Jedi'], 'added in release order');
+
+    // making, renaming and deleting other lists keeps it
+    await page.evaluate(async () => {
+      const l = await import('/js/lists.js');
+      const a = l.createManualList('Temp');
+      l.renameList(a.key, 'Temp 2');
+      l.deleteList(a.key);
+    });
+    await go(page, '#/lists', 400);
+    await go(page, '#/list/star-wars', 1000);
+    titles = await page.$$eval('.rec .tile-title', (els) => els.map((e) => e.textContent));
+    assert.equal(titles.length, 4);
+    // the lists page doesn't show the hidden record as a list
+    await go(page, '#/lists', 800);
+    assert.ok(!(await text(page, '#view')).includes('__extras'));
+  },
 };

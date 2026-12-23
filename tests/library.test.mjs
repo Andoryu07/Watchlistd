@@ -41,4 +41,27 @@ export const tests = {
     const body = await text(page, '#view');
     for (const t of ['Interstellar', 'Parasite', 'Arrival']) assert.ok(body.includes(t), `diary is missing ${t}`);
   },
+
+  async 'diary search finds titles and notes'({ page }) {
+    await seed(page);
+    await go(page, '#/diary', 900);
+    await page.fill('#d-q', 'parasite');
+    await page.waitForTimeout(500);
+    const body = await text(page, '#d-list');
+    assert.ok(body.includes('Parasite') && !body.includes('Interstellar'), body.slice(0, 120));
+    await page.fill('#d-q', 'nothing like this');
+    await page.waitForTimeout(500);
+    assert.match(await text(page, '#d-list'), /No matches/);
+  },
+
+  async 'search: "In your library" folds and stays folded'({ page }) {
+    await seed(page);
+    await go(page, '#/search', 700);
+    await page.fill('#q', 'inter');
+    await page.waitForTimeout(1000);
+    await page.click('.lib-hits-sum');
+    await page.fill('#q', 'matr');
+    await page.waitForTimeout(1000);
+    assert.equal(await page.$eval('.lib-hits-box', (e) => e.open), false);
+  },
 };

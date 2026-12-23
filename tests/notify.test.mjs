@@ -81,4 +81,25 @@ export const tests = {
     const scheduled = await page.evaluate(() => window.__calls.filter((c) => c[1] === 'schedule').flatMap((c) => c[2].notifications.map((x) => [x.title, x.body, x.schedule.isExactNotification])));
     assert.deepEqual(scheduled.at(-1), ['Future Film', 'Out today', false]);
   },
+
+  async 'test notification: inbox on the web, a phone notification in the app'({ page, context }) {
+    await go(page, '#/notifications', 800);
+    await page.click('#n-test');
+    await page.waitForTimeout(500);
+    assert.match(await text(page, '.notif[data-key]'), /Test notification/);
+
+    await context.addInitScript(() => {
+      window.__calls = [];
+      window.Capacitor = {
+        isNativePlatform: () => true, getPlatform: () => 'android', addListener: () => ({ remove() {} }),
+        nativePromise: (plugin, method, o) => { window.__calls.push([plugin, method, o]); return Promise.resolve(/Permissions/.test(method) ? { display: 'granted' } : {}); },
+      };
+    });
+    await page.reload();
+    await go(page, '#/notifications', 900);
+    await page.click('#n-test');
+    await page.waitForTimeout(500);
+    const sent = await page.evaluate(() => window.__calls.filter((c) => c[1] === 'schedule').map((c) => c[2].notifications[0].title));
+    assert.deepEqual(sent, ['Watchlistd']);
+  },
 };
