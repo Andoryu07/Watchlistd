@@ -6,9 +6,14 @@ export const tests = {
   async 'rating a watchlist movie marks it watched and takes it off the watchlist'({ page }) {
     const ids = await seed(page);
     await go(page, `#/movie/${ids.watchlist}`, 900);
-    await page.fill('#rating .rating-number', '8.4');
-    await page.press('#rating .rating-number', 'Enter');
-    await page.waitForTimeout(500);
+    assert.match(await text(page, '#hero-ring'), /Rate/);
+    await page.click('#hero-ring');
+    await page.waitForTimeout(300);
+    await page.fill('.sheet .rating-number', '8.4');
+    await page.press('.sheet .rating-number', 'Enter');
+    await page.waitForTimeout(400);
+    assert.match(await text(page, '#hero-ring'), /8\.4/, 'the ring shows the new score');
+    await page.click('.sheet [data-done]');
     const m = await inApp(page, ({ db }, id) => db.get('movies', id), ids.watchlist);
     assert.equal(m.rating, 8.4);
     assert.equal(m.watched, true);

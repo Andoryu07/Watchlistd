@@ -9,6 +9,7 @@ import http from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { availableParallelism } from 'node:os';
 import { chromium } from 'playwright';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -43,30 +44,38 @@ let passed = 0;
 const failures = [];
 const started = Date.now();
 
+async function runTest(label, fn) {
+  const context = await browser.newContext({ viewport: { width: 412, height: 915 }, serviceWorkers: 'block', acceptDownloads: true });
+  await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const t0 = Date.now();
+  try {
+    await page.goto(`${base}#/library`);
+    await fn({ page, base, context });
+    if (errors.length) throw new Error(`Page errors: ${errors.join(' | ')}`);
+    passed++;
+    console.log(`  ✓ ${label} (${Date.now() - t0} ms)`);
+  } catch (err) {
+    failures.push({ label, err });
+    console.log(`  ✗ ${label}\n      ${String(err.message || err).split('\n').join('\n      ')}`);
+  }
+  await context.close();
+}
+
+const queue = [];
 for (const file of files) {
   const { tests } = await import(pathToFileURL(join(ROOT, 'tests', file)).href);
   for (const [name, fn] of Object.entries(tests)) {
     const label = `${file.replace('.test.mjs', '')} › ${name}`;
-    if (filter && !label.toLowerCase().includes(filter.toLowerCase())) continue;
-    const context = await browser.newContext({ viewport: { width: 412, height: 915 }, serviceWorkers: 'block', acceptDownloads: true });
-    await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
-    const page = await context.newPage();
-    const errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    const t0 = Date.now();
-    try {
-      await page.goto(`${base}#/library`);
-      await fn({ page, base, context });
-      if (errors.length) throw new Error(`Page errors: ${errors.join(' | ')}`);
-      passed++;
-      console.log(`  ✓ ${label} (${Date.now() - t0} ms)`);
-    } catch (err) {
-      failures.push({ label, err });
-      console.log(`  ✗ ${label}\n      ${String(err.message || err).split('\n').join('\n      ')}`);
-    }
-    await context.close();
+    if (!filter || label.toLowerCase().includes(filter.toLowerCase())) queue.push([label, fn]);
   }
 }
+// Every test has its own browser context, so a few can run side by side.
+await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, async () => {
+  while (queue.length) await runTest(...queue.shift());
+}));
 
 await browser.close();
 server.close();
