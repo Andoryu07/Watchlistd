@@ -183,6 +183,14 @@ function onScroll() {
 }
 window.addEventListener('scroll', onScroll, { passive: true });
 
+// Typing into a search box that has slipped under the top bar brings it back.
+document.addEventListener('input', (e) => {
+  if (!e.target.matches?.('.view input[type="search"]')) return;
+  const bar = document.getElementById('topbar').getBoundingClientRect().bottom;
+  const top = e.target.closest('.search-box, .field')?.getBoundingClientRect().top ?? e.target.getBoundingClientRect().top;
+  if (top < bar) window.scrollBy(0, top - bar - 12);
+});
+
 window.addEventListener('hashchange', () => router());
 
 // "/" jumps to search from anywhere (when not typing in a field).

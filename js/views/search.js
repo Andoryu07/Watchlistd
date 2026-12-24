@@ -27,6 +27,7 @@ export async function render(root) {
   let imdbExtra = []; // movies from the IMDb index for the current search
 
   root.innerHTML = `
+    <div class="search-head">
     <div class="segmented" id="type-toggle">
       <button data-type="movie">Movies</button>
       <button data-type="show">TV shows</button>
@@ -34,6 +35,7 @@ export async function render(root) {
     <div class="search-box">
       ${icons.search}
       <input id="q" type="search" placeholder="Search…" autocomplete="off" enterkeyhint="search">
+    </div>
     </div>
     <div id="lib-results"></div>
     <div id="results"></div>
@@ -101,9 +103,9 @@ export async function render(root) {
     state.query = q;
     saveState(state);
     const id = ++searchId;
+    imdbExtra = [];
     showLibraryMatches(q);
     const hasCatalog = await catalog.isAvailable();
-    imdbExtra = [];
     if (id !== searchId) return;
     if (!q) {
       if (!navigator.onLine && hasCatalog) {
@@ -117,10 +119,10 @@ export async function render(root) {
       }
       return;
     }
-    // The offline catalog answers instantly; online results replace it when they arrive.
-    const local = hasCatalog ? await catalog.search(state.type, q) : [];
     const imdbId = imdbIdIn(q);
     if (imdbId && navigator.onLine) { await showByImdbId(id, imdbId); return; }
+    // The offline catalog answers instantly; online results replace it when they arrive.
+    const local = hasCatalog ? await catalog.search(state.type, q) : [];
     if (id !== searchId) return;
     const offline = !navigator.onLine;
     if (local.length || offline) await showList(id, local, offline ? offlineHint(hasCatalog, local.length) : '');
@@ -138,9 +140,9 @@ export async function render(root) {
         for (const r of clean) if (scores.has(r.sourceId)) r.imdbScore = scores.get(r.sourceId);
       }
       await showList(id, clean);
+      if (state.type === 'movie') showImdbMovies(id, q, clean);
     } catch (err) {
       if (id !== searchId) return;
-      if (state.type === 'movie') showImdbMovies(id, q, clean);
       if (err.offline) {
         await showList(id, local, offlineHint(hasCatalog, local.length));
       } else if (local.length && err instanceof MissingKeyError) {
@@ -153,8 +155,6 @@ export async function render(root) {
     }
   }
 
-  function offlineHint(hasCatalog, count) {
-    if (!hasCatalog) return `<p class="hint offline-hint">You're offline. Download the offline catalog in <a class="link" href="#/settings/offline">Settings</a> to search without a connection.</p>`;
   /** Movies TMDB doesn't have, below its results. */
   async function showImdbMovies(id, q, list) {
     try {
@@ -175,6 +175,8 @@ export async function render(root) {
     }
   }
 
+  function offlineHint(hasCatalog, count) {
+    if (!hasCatalog) return `<p class="hint offline-hint">You're offline. Download the offline catalog in <a class="link" href="#/settings/offline">Settings</a> to search without a connection.</p>`;
     return `<p class="hint offline-hint"><span class="stamp-mini">Offline</span> ${count ? 'Results from your downloaded catalog.' : 'Nothing in your downloaded catalog matches.'} Titles you add now get their full details once you're back online.</p>`;
   }
 
@@ -255,7 +257,10 @@ export async function render(root) {
   }
 
   const debounced = debounce(runSearch, 450);
-  input.addEventListener('input', debounced);
+  input.addEventListener('input', () => {
+    if (window.scrollY > 0) window.scrollTo(0, 0); // new results start at the top
+    debounced();
+  });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { input.blur(); runSearch(); }
   });

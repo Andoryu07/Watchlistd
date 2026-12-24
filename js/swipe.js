@@ -61,6 +61,7 @@ export function setupTabSwipes(view, go) {
     if (e.touches.length !== 1) return;
     const idx = TABS.indexOf(location.hash);
     if (idx < 0 || document.querySelector('.sheet-backdrop, .qr-scan')) return;
+    if (document.activeElement?.matches('input, textarea, select')) return; // typing: stay on this tab
     const t = e.touches[0];
     if (t.clientX < EDGE || t.clientX > window.innerWidth - EDGE) return;
     if (e.target.closest?.(NO_SWIPE) || e.target.closest?.('.tabbar') || scrollsSideways(e.target)) return;
