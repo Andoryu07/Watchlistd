@@ -4,7 +4,7 @@ import * as db from '../db.js';
 import { createRatingInput, scoreHTML } from '../components/rating.js';
 import {
   heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, syncToggles,
-  reviewCardHTML, bindReview, openMoreMenu, updateHeroRing, updatePublic, backgroundRefresh, compareHTML,
+  reviewCardHTML, bindReview, openMoreMenu, backgroundRefresh, compareHTML, fitTitle, stillHTML,
   factsHTML, trailerHTML, castHTML, recsHTML, bindRecs, previewGate, previewNoteHTML, watchPreviewSave,
 } from '../components/detail.js';
 import { releaseStripHTML, bindRelease, redrawStrip } from '../components/follow.js';
@@ -14,7 +14,7 @@ import { isSplit } from '../seasons.js';
 import { episodeUrl } from '../imdb.js';
 import { bindRating } from '../components/rate.js';
 import { renderGraph } from '../components/graph.js';
-import { mountDiarySection, offerDiaryRatingSync } from '../components/log.js';
+import { mountDiarySection } from '../components/log.js';
 import { pop, haptic } from '../motion.js';
 
 const isSeen = (e) => e.watched || e.rating !== null;
@@ -53,11 +53,8 @@ export async function render(root, id) {
         ${releaseStripHTML(show)}
         ${previewNoteHTML(show)}
         ${overviewHTML(show)}
-        <section class="card">
-          <h2 class="card-title">Your show score</h2>
-          <div id="rating"></div>
-          <div id="compare"></div>
-          <div id="rating-sync"></div>
+        <section class="card" id="progress-card" hidden>
+          <h2 class="card-title">Your progress</h2>
           <div class="ep-summary" id="ep-summary"></div>
           <div class="progress" id="ep-progress" hidden><i></i></div>
         </section>
@@ -84,23 +81,7 @@ export async function render(root, id) {
   const flushReview = bindReview(root, show, 'shows');
   let diaryCard = null;
 
-  root.querySelector('#rating').appendChild(createRatingInput({
-    value: show.rating,
-    label: 'Show score',
-    onChange: async (value) => {
-      show.rating = value;
-      if (value !== null) show.watched = true;
-      if (value !== null && show.watchlist) {
-        show.watchlist = false;
-        toast('Rated and removed from watchlist');
-      }
-      await save();
-      syncToggles(root, show);
-      updateHeroRing(root, value);
-      updatePublic(root, show);
-      offerDiaryRatingSync(root.querySelector('#rating-sync'), show, value, () => diaryCard?.refresh());
-    },
-  }));
+  bindRating(root, show, 'shows', () => diaryCard?.refresh());
 
   const source = show.publicRating?.source || (show.sourceId?.startsWith('tvmaze') ? 'TVmaze' : 'TMDB');
 
@@ -119,7 +100,7 @@ export async function render(root, id) {
       <div><span class="label">Rated</span><div class="big">${rated.length}<span class="faint">/${all.length}</span></div></div>
       <div><span class="label">Watched</span><div class="big">${seen}<span class="faint">/${all.length}</span></div></div>` : '';
     const bar = root.querySelector('#ep-progress');
-    bar.hidden = !all.length;
+    root.querySelector('#progress-card').hidden = !all.length;
     bar.querySelector('i').style.width = all.length ? `${(seen / all.length) * 100}%` : '0%';
   }
 
@@ -431,7 +412,6 @@ export async function render(root, id) {
   drawSeasons();
   drawGraph();
   diaryCard = await mountDiarySection(root, show, () => render(root, id));
-  updatePublic(root, show);
   bindRecs(root, show, library);
   backgroundRefresh(root, show, () => render(root, id));
 

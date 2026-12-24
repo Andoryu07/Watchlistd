@@ -1,8 +1,8 @@
 import { setTopbar, icons, emptyState, toast } from '../ui.js';
 import { esc } from '../utils.js';
 import * as db from '../db.js';
-import { createRatingInput } from '../components/rating.js';
-import { mountDiarySection, offerDiaryRatingSync } from '../components/log.js';
+import { bindRating } from '../components/rate.js';
+import { mountDiarySection } from '../components/log.js';
 import { loadTitle } from '../media.js';
 import {
   heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, syncToggles,
@@ -41,12 +41,6 @@ export async function render(root, id) {
         ${factsHTML(movie)}
       </aside>
       <div class="detail-main">
-        <section class="card">
-          <h2 class="card-title">Your rating</h2>
-          <div id="rating"></div>
-          <div id="compare"></div>
-          <div id="rating-sync"></div>
-        </section>
         ${reviewCardHTML(movie)}
         ${castHTML(movie)}
         <div id="diary-anchor"></div>
@@ -60,32 +54,13 @@ export async function render(root, id) {
   const flushReview = bindReview(root, movie, 'movies');
   let diaryCard = null;
 
-  root.querySelector('#rating').appendChild(createRatingInput({
-    value: movie.rating,
-    label: 'Your rating',
-    onChange: async (value) => {
-      movie.rating = value;
-      if (value !== null) {
-        movie.watched = true;
-        if (movie.watchlist) {
-          movie.watchlist = false;
-          toast('Rated and removed from watchlist');
-        }
-      }
-      await db.put('movies', movie);
-      syncToggles(root, movie);
-      updateHeroRing(root, value);
-      updatePublic(root, movie);
-      offerDiaryRatingSync(root.querySelector('#rating-sync'), movie, value, () => diaryCard?.refresh());
-    },
-  }));
+  bindRating(root, movie, 'movies', () => diaryCard?.refresh());
 
   document.getElementById('more').onclick = async () => {
     if ((await openMoreMenu(movie, 'movies')) === 'saved') render(root, id);
   };
 
   diaryCard = await mountDiarySection(root, movie, () => render(root, id));
-  updatePublic(root, movie);
   bindRecs(root, movie, library);
   backgroundRefresh(root, movie, () => render(root, id));
 

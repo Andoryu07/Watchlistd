@@ -43,7 +43,7 @@ export function heroHTML(item, metaLine) {
           ${item.tagline ? `<div class="hero-tagline">${esc(item.tagline)}</div>` : ''}
         </div>
         <div class="hero-rings">
-          <div class="hero-ring" id="hero-ring">${scoreRingHTML(item.rating)}</div>
+          <button type="button" class="hero-ring" id="hero-ring" title="Rate it">${scoreRingHTML(item.rating)}</button>
         </div>
       </div>
       <div class="score-chips score-chips-narrow">${scoreChipsHTML(item)}</div>
@@ -124,10 +124,8 @@ export function compareHTML(pub, mine, source = 'TMDB', votes = 0) {
     </div>`;
 }
 
-/** Update the IMDb / TMDB chips + comparison after a background refresh. */
+/** Update the IMDb / TMDB chips after a background refresh. */
 export function updatePublic(root, item) {
-  const cmp = root.querySelector('#compare');
-  if (cmp) cmp.innerHTML = publicCompareHTML(item);
   root.querySelectorAll('.score-chips').forEach((slot) => { slot.innerHTML = scoreChipsHTML(item); });
 }
 

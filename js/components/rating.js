@@ -25,7 +25,7 @@ export function scoreHTML(value, cls = '') {
 }
 
 /** Circular score ring (HTML string), used in detail page headers. */
-export function scoreRingHTML(value, label = 'Yours', who = 'Your score') {
+export function scoreRingHTML(value, label = value ? 'Yours' : 'Rate', who = 'Your score') {
   const band = ratingBand(value);
   const C = 2 * Math.PI * 27;
   const offset = value ? C * (1 - value / 10) : C;
