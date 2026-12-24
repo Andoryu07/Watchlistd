@@ -13,25 +13,61 @@ import { shareTitleCard } from './sharecard.js';
 import { addImdbScores } from '../imdb.js';
 import * as db from '../db.js';
 
+const TMDB_IMAGE = /^(https:\/\/image\.tmdb\.org\/t\/p\/)w\d+(\/.+)$/;
+
 /**
- * TMDB backdrops are saved at 780px wide, which looks pixelated stretched
- * across a desktop window or a high-density phone screen. Offer bigger sizes
- * and let the browser take the one that fits the screen.
+ * The backdrop: a tiny blurred version shows at once, the sharp one fades in
+ * over it. The browser picks the size that fits the screen (up to 1920px).
  */
-function backdropImg(url) {
-  const m = /^(https:\/\/image\.tmdb\.org\/t\/p\/)w\d+(\/.+)$/.exec(url);
-  if (!m) return `<img src="${esc(url)}" alt="">`;
+function backdropHTML(item) {
+  if (!item.backdrop) return `<div class="hero-backdrop">${item.poster ? `<img class="blur" src="${esc(item.poster)}" alt="">` : ''}</div>`;
+  const m = TMDB_IMAGE.exec(item.backdrop);
+  if (!m) return `<div class="hero-backdrop"><img src="${esc(item.backdrop)}" alt="" fetchpriority="high"></div>`;
   const [, base, path] = m;
-  return `<img src="${esc(`${base}w1280${path}`)}" srcset="${esc(`${base}w780${path} 780w, ${base}w1280${path} 1280w, ${base}original${path} 1920w`)}" sizes="100vw" alt="">`;
+  return `<div class="hero-backdrop has-low" style="--low:url('${esc(`${base}w300${path}`)}')">
+    <img srcset="${esc([780, 1280, 1920].map((w) => `${base}w${w}${path} ${w}w`).join(', '))}" sizes="100vw" src="${esc(`${base}w1280${path}`)}" alt="" fetchpriority="high" decoding="async"></div>`;
+}
+
+/** An episode's picture, sharp enough for the sheet (the saved links are thumbnails). */
+export function stillHTML(url) {
+  if (!url) return '';
+  const m = TMDB_IMAGE.exec(url);
+  const img = m
+    ? `<img srcset="${esc([780, 1280].map((w) => `${m[1]}w${w}${m[2]} ${w}w`).join(', '))}" sizes="(min-width: 620px) 600px, 100vw" src="${esc(`${m[1]}w780${m[2]}`)}" alt="">`
+    : `<img src="${esc(url.replace('/medium_landscape/', '/original_untouched/'))}" alt="">`;
+  return `<div class="ep-still has-low" style="--low:url('${esc(url)}')">${img}</div>`;
+}
+
+/** "Clay Kaytis, Fergal Reilly" or, for a long list, "James Gunn, Peter Farrelly +10". */
+export function shortNames(names, max = 2) {
+  const list = names || [];
+  return list.length <= max + 1 ? list.map(esc).join(', ') : `${list.slice(0, max).map(esc).join(', ')} <span class="faint">+${list.length - max}</span>`;
+}
+
+/** Shrink a long title so it takes two lines at most (three when it's a very long one). */
+export function fitTitle(root) {
+  const el = root.querySelector('.hero-title');
+  if (!el) return;
+  const fit = () => {
+    el.style.fontSize = '';
+    el.style.overflowWrap = 'normal'; // a word that's too wide should shrink, not break
+    const start = parseFloat(getComputedStyle(el).fontSize);
+    const min = Math.min(start, 21);
+    let size = start;
+    const fits = (max) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight) * (max + 0.4);
+    while (size > min && !fits(size < 27 ? 3 : 2)) { size = Math.max(min, size - 1.5); el.style.fontSize = `${size}px`; }
+    el.style.overflowWrap = '';
+  };
+  fit();
+  document.fonts?.ready.then(() => { if (el.isConnected) fit(); });
+  const onResize = () => (el.isConnected ? fit() : window.removeEventListener('resize', onResize));
+  window.addEventListener('resize', onResize);
 }
 
 export function heroHTML(item, metaLine) {
-  const bg = item.backdrop
-    ? backdropImg(item.backdrop)
-    : (item.poster ? `<img class="blur" src="${esc(item.poster)}" alt="">` : '');
   return `
     <header class="hero">
-      <div class="hero-backdrop">${bg}</div>
+      ${backdropHTML(item)}
       <div class="hero-main">
         <div class="poster hero-poster" data-vt="poster">${item.poster ? `<img src="${esc(item.poster)}" alt="">` : placeholderPosterHTML(item.title, item.year)}</div>
         <div class="hero-text">
@@ -94,7 +130,7 @@ export function imdbChipHTML(item) {
     : `<span class="imdb-chip" title="IMDb rating · ${formatVotes(r.votes)}">${inner}</span>`;
 }
 
-/** TMDB / TVmaze and IMDb comparison lines under the rating input. */
+/** TMDB / TVmaze and IMDb comparison lines in the rating sheet. */
 export function publicCompareHTML(item) {
   const pr = item.publicRating;
   return (pr ? compareHTML(pr.value, item.rating, pr.source, pr.votes) : '')

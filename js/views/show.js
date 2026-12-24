@@ -56,7 +56,7 @@ export async function render(root, id) {
         <section class="card" id="progress-card" hidden>
           <h2 class="card-title">Your progress</h2>
           <div class="ep-summary" id="ep-summary"></div>
-          <div class="progress" id="ep-progress" hidden><i></i></div>
+          <div class="progress" id="ep-progress"><i></i></div>
         </section>
         ${trailerHTML(show)}
         ${factsHTML(show)}
@@ -74,6 +74,7 @@ export async function render(root, id) {
     </div>
     ${recsHTML(show, library)}`;
 
+  fitTitle(root);
   clampOverview(root);
   bindToggles(root, show, 'shows');
   root.__followChange = () => drawSeasons(); // episode bells follow the show's setting
@@ -252,7 +253,6 @@ export async function render(root, id) {
         const next = index + dir;
         if (next < 0 || next >= all.length) return;
         await persist();
-          ${episodeUrl(show, season, ep) ? `<a class="imdb-chip ep-imdb-link" href="${episodeUrl(show, season, ep)}" target="_blank" rel="noopener"><b>IMDb</b><span>${ep.imdb !== null && ep.imdb !== undefined ? formatRating(ep.imdb) : ep.imdbId ? 'Open episode' : `Season ${season.number}`}</span><small>↗</small></a>` : ''}
         index = next;
         draw(dir);
       };
@@ -267,10 +267,11 @@ export async function render(root, id) {
             <button class="icon-btn" data-nav="1" aria-label="Next episode" ${index === all.length - 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
           </div>
           <div class="ep-hero">
-            ${ep.still ? `<div class="ep-still"><img src="${esc(ep.still)}" alt=""></div>` : ''}
+            ${stillHTML(ep.still)}
             <h2>${esc(ep.title || `Episode ${ep.number}`)}</h2>
             <p class="sheet-sub">${[`Season ${season.number}, episode ${ep.number}`, ep.airdate ? formatDate(ep.airdate) : '', ep.runtime ? `${ep.runtime} min` : ''].filter(Boolean).join(' · ')}</p>
           </div>
+          ${episodeUrl(show, season, ep) ? `<a class="imdb-chip ep-imdb-link" href="${episodeUrl(show, season, ep)}" target="_blank" rel="noopener"><b>IMDb</b><span>${ep.imdb !== null && ep.imdb !== undefined ? formatRating(ep.imdb) : ep.imdbId ? 'Open episode' : `Season ${season.number}`}</span><small>↗</small></a>` : ''}
           ${ep.overview ? `<p class="ep-overview clamped">${esc(ep.overview)}</p>` : ''}
           <div class="field"><span class="label">Your rating</span><div class="ep-rating"></div><div class="ep-compare"></div></div>
           <label class="check"><input type="checkbox" class="ep-watched"> Watched</label>
@@ -350,20 +351,6 @@ export async function render(root, id) {
     promise.then(async () => {
       document.querySelectorAll('.sheet').forEach((el) => el.dispatchEvent(new Event('remove-listeners')));
       await persist();
-  // IMDb's season split differs from the database's: offer to switch.
-  if (isSplit(show) || show.seasonSplit === 'source') {
-    const own = show.seasonSplit === 'source';
-    extra.push({
-      label: own ? 'Split seasons like IMDb' : `Use ${source}'s seasons`, icon: icons.list,
-      run: async () => {
-        try {
-          await setSeasonSplit(show, !own);
-          toast(own ? 'Seasons split like on IMDb' : `Seasons as on ${source}`);
-          render(root, id);
-        } catch { toast('Couldn\'t reach the IMDb data, try again later'); }
-      },
-    });
-  }
     });
   }
 
@@ -379,6 +366,20 @@ export async function render(root, id) {
           toast(added ? `${added} new episode${added === 1 ? '' : 's'} added` : 'Already up to date');
           render(root, id);
         } catch (err) { toast(err.message); }
+      },
+    });
+  }
+  // IMDb's season split differs from the database's: offer to switch.
+  if (isSplit(show) || show.seasonSplit === 'source') {
+    const own = show.seasonSplit === 'source';
+    extra.push({
+      label: own ? 'Split seasons like IMDb' : `Use ${source}'s seasons`, icon: icons.list,
+      run: async () => {
+        try {
+          await setSeasonSplit(show, !own);
+          toast(own ? 'Seasons split like on IMDb' : `Seasons as on ${source}`);
+          render(root, id);
+        } catch { toast('Couldn\'t reach the IMDb data, try again later'); }
       },
     });
   }

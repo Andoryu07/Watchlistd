@@ -984,3 +984,28 @@ body.overlay-top .hero-backdrop { opacity: var(--bd-fade, 1); }
    backdrop (parallax, so it lags behind) used to slide over the action
    buttons on desktop. */
 .hero ~ .detail-grid, .hero ~ .recs-section, .hero ~ section { position: relative; z-index: 1; }
+
+/* The score ring is the button to rate with */
+button.hero-ring { padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; transition: transform 0.15s; }
+button.hero-ring:active { transform: scale(0.93); }
+@media (hover: hover) { button.hero-ring:hover { transform: scale(1.05); } }
+.rate-compare { display: grid; gap: 8px; margin: 14px 0; }
+
+/* Room between the release strip and what follows */
+.release-strip { margin-bottom: 12px; }
+
+/* Header text: titles are sized by fitTitle() in js/components/detail.js */
+.hero-title { text-wrap: balance; overflow-wrap: break-word; }
+
+/* Pictures: a small blurred version right away, the sharp one fades in on top */
+.has-low::before { content: ''; position: absolute; inset: -24px; background: var(--low) center 25% / cover; filter: blur(14px); }
+.hero-backdrop.has-low img { position: relative; }
+.ep-still.has-low { position: relative; overflow: hidden; }
+.ep-still.has-low::before { inset: -10px; background-position: center; filter: blur(6px); }
+.ep-still.has-low img { position: relative; }
+.ep-imdb-link { margin: 0 0 12px; }
+
+/* Search: the box stays put under the top bar while results scroll */
+.search-head { position: sticky; top: calc(var(--topbar-h) + var(--safe-top)); z-index: 6; margin: 0 -16px 10px; padding: 8px 16px 4px; background: var(--paper); }
+.search-head .search-box { margin-bottom: 6px; }
+@media (min-width: 600px) { .search-head { margin-left: -24px; margin-right: -24px; padding-left: 24px; padding-right: 24px; } }

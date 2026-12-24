@@ -1,12 +1,11 @@
-import { setTopbar, icons, emptyState, toast } from '../ui.js';
-import { esc } from '../utils.js';
+import { setTopbar, icons, emptyState } from '../ui.js';
 import * as db from '../db.js';
 import { bindRating } from '../components/rate.js';
 import { mountDiarySection } from '../components/log.js';
 import { loadTitle } from '../media.js';
 import {
-  heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, syncToggles,
-  reviewCardHTML, bindReview, openMoreMenu, updateHeroRing, updatePublic, backgroundRefresh,
+  heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, shortNames, fitTitle,
+  reviewCardHTML, bindReview, openMoreMenu, backgroundRefresh,
   factsHTML, trailerHTML, castHTML, recsHTML, bindRecs, previewGate, previewNoteHTML, watchPreviewSave,
 } from '../components/detail.js';
 import { releaseStripHTML, bindRelease } from '../components/follow.js';
@@ -26,7 +25,7 @@ export async function render(root, id) {
   const meta = [
     movie.year,
     movie.runtime ? `${movie.runtime} min` : '',
-    movie.directors?.length ? `Directed by ${movie.directors.map(esc).join(', ')}` : '',
+    movie.directors?.length ? `Directed by ${shortNames(movie.directors)}` : '',
   ].filter(Boolean).join(' · ');
 
   root.innerHTML = `
@@ -48,6 +47,7 @@ export async function render(root, id) {
     </div>
     ${recsHTML(movie, library)}`;
 
+  fitTitle(root);
   clampOverview(root);
   bindToggles(root, movie, 'movies');
   bindRelease(root, movie);
