@@ -29,15 +29,97 @@ export const tests = {
     assert.equal(m.favorite, false, 'Interstellar starts as a favourite and was toggled off');
   },
 
-  async 'ticking an episode marks it watched with today\'s date'({ page }) {
+  async 'ticking an episode asks for a rating, then saves and shows it'({ page }) {
     const ids = await seed(page);
     await go(page, `#/show/${ids.show}`, 1000);
     await page.evaluate(() => document.querySelectorAll('details.season').forEach((d) => { d.open = true; }));
-    await page.click('.episode[data-s="2"][data-e="12"] [data-check]');
+    const row = '.episode[data-s="2"][data-e="12"]';
+    const stored = () => inApp(page, async ({ db }, id) => (await db.get('shows', id)).seasons[1].episodes[11], ids.show);
+    await page.click(`${row} [data-check]`);
     await page.waitForTimeout(400);
-    const ep = await inApp(page, async ({ db }, id) => (await db.get('shows', id)).seasons[1].episodes[11], ids.show);
-    assert.equal(ep.watched, true);
-    assert.equal(ep.watchedAt, await inApp(page, ({ utils }) => utils.todayISO()));
+    assert.equal(await page.$eval('#el-save', (b) => b.disabled), true, 'can\'t save before rating');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    assert.equal((await stored()).watched, false, 'closing the window logs nothing');
+
+    await page.click(`${row} [data-check]`);
+    await page.waitForTimeout(400);
+    await page.fill('.sheet .rating-number', '7.5');
+    await page.press('.sheet .rating-number', 'Enter');
+    await page.fill('#el-note', 'Good one');
+    await page.click('#el-save');
+    await page.waitForTimeout(500);
+    const ep = await stored();
+    assert.deepEqual([ep.watched, ep.rating, ep.note, ep.watchedAt], [true, 7.5, 'Good one', await inApp(page, ({ utils }) => utils.todayISO())]);
+    assert.match(await text(page, `${row} .score`), /7\.5/);
+  },
+
+  async 'a rating given while the show updates in the background is kept'({ page }) {
+    const ids = await seed(page);
+    await go(page, `#/show/${ids.show}`, 1000);
+    await page.evaluate(() => document.querySelectorAll('details.season').forEach((d) => { d.open = true; }));
+    // Stand in for the refresh: the page's own show object gets fresh details while the sheet is open
+    await page.evaluate(async () => {
+      const db = await import('/js/db.js');
+      window.addEventListener('db-saved', (e) => { if (e.detail.store === 'shows') window.__show = e.detail.record; });
+      window.__merge = (await import('/js/media.js')).mergeEpisodes;
+      await db.getAll('shows');
+    });
+    const row = '.episode[data-s="2"][data-e="13"]';
+    await page.click('.episode[data-s="2"][data-e="1"] .ep-title');
+    await page.waitForTimeout(300);
+    await page.fill('.sheet .rating-number', '6');
+    await page.press('.sheet .rating-number', 'Enter');
+    await page.waitForTimeout(300);
+    assert.match(await text(page, '.episode[data-s="2"][data-e="1"] .score'), /6\.0/, 'shown right away, with the sheet still open');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    await page.click(`${row} .ep-title`);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.__merge(window.__show, window.__show.seasons.map((s) => ({ number: s.number, episodes: s.episodes.map((e) => ({ number: e.number, title: `New ${e.number}`, airdate: e.airdate })) }))));
+    await page.fill('.sheet .rating-number', '9.2');
+    await page.press('.sheet .rating-number', 'Enter');
+    await page.click('.ep-save');
+    await page.waitForTimeout(500);
+    const ep = await inApp(page, async ({ db }, id) => (await db.get('shows', id)).seasons[1].episodes[12], ids.show);
+    assert.deepEqual([ep.rating, ep.watched, ep.title], [9.2, true, 'New 13']);
+    assert.match(await text(page, `${row} .score`), /9\.2/);
+  },
+
+  async 'Continue watching: rate the episode, then the next one is up'({ page }) {
+    const ids = await seed(page);
+    await go(page, '#/diary', 300);
+    await go(page, '#/library', 1000);
+    assert.match(await text(page, '.cw-ep'), /S02E11/);
+    await page.click('.cw-check');
+    await page.waitForTimeout(400);
+    assert.match(await text(page, '.sheet'), /Rate it to save/);
+    await page.fill('.sheet .rating-number', '8');
+    await page.press('.sheet .rating-number', 'Enter');
+    await page.click('#el-save');
+    await page.waitForTimeout(900);
+    assert.match(await text(page, '.cw-ep'), /S02E12/);
+    const ep = await inApp(page, async ({ db }, id) => (await db.get('shows', id)).seasons[1].episodes[10], ids.show);
+    assert.deepEqual([ep.rating, ep.watched], [8, true]);
+  },
+
+  async 'diary shows single episodes, folds a binge and edits an entry'({ page }) {
+    const ids = await seed(page);
+    await go(page, '#/diary', 900);
+    const fold = await text(page, '.diary-fold');
+    assert.match(fold, /Breaking Bad 6 episodes ?S02E01–S02E06/);
+    const single = await page.$$eval('.diary-row[data-entry^="ep:"]', (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
+    assert.equal(single.length, 11, 'the other 11 watched episodes have a row each');
+    await page.fill('#d-q', 's01e03');
+    await page.waitForTimeout(500);
+    await page.click('.diary-row[data-entry^="ep:"]');
+    await page.waitForTimeout(400);
+    await page.fill('.sheet .rating-number', '4.5');
+    await page.press('.sheet .rating-number', 'Enter');
+    await page.click('#el-save');
+    await page.waitForTimeout(700);
+    const ep = await inApp(page, async ({ db }, id) => (await db.get('shows', id)).seasons[0].episodes[2], ids.show);
+    assert.equal(ep.rating, 4.5);
   },
 
   async 'diary lists the logged movies'({ page }) {
