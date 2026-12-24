@@ -377,7 +377,7 @@ body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
 .status-bar span { overflow: hidden; text-overflow: ellipsis; }
 .status-bar svg { flex: none; width: 11px; height: 11px; stroke-width: 3; }
 .s-watched { --sb: #7b8cff; }
-.s-rewatched { --sb: #c6f432; }
+.s-rewatched { --sb: #7b8cff; } /* watched too: the icon and ×2 tell them apart */
 .s-watchlist { --sb: #ffcb2e; }
 .s-progress { --sb: #45e0b0; }
 /* In progress: the bar fills up as you watch */
