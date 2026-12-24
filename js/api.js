@@ -4,6 +4,8 @@
 // - TMDB (themoviedb.org): movies + TV, needs a free personal API key.
 // - TVmaze (tvmaze.com): TV only, no key needed. Used for TV when no TMDB key.
 
+import { imdbMovieDetails } from './imdbmovies.js';
+
 const TMDB_API = 'https://api.themoviedb.org/3';
 const TMDB_IMG = 'https://image.tmdb.org/t/p/';
 const TVMAZE_API = 'https://api.tvmaze.com';
@@ -147,8 +149,25 @@ export async function searchShows(query) {
 
 // ---------- Details ----------
 
+/** What TMDB has for an IMDb id: { type, sourceId, ... } as a search result, or null. */
+export async function findByImdb(imdbId) {
+  const d = await tmdb(`/find/${imdbId}`, { external_source: 'imdb_id' });
+  const m = d.movie_results?.[0];
+  const s = d.tv_results?.[0];
+  if (m) return { ...listItemOf('movie')(m), overview: m.overview || '' };
+  return s ? { ...listItemOf('show')(s), overview: s.overview || '' } : null;
+}
+
 export async function getMovieDetails(sourceId) {
-  const id = sourceId.split(':')[1];
+  const [source, id] = sourceId.split(':');
+  if (source === 'imdb') {
+    // From the IMDb index, unless TMDB has it after all (poster, cast, plot).
+    const hit = hasTmdb() ? await findByImdb(id).catch(() => null) : null;
+    if (hit?.type === 'movie') return getMovieDetails(hit.sourceId);
+    const details = await imdbMovieDetails(id);
+    if (!details) throw new Error('This movie is no longer in the IMDb index.');
+    return details;
+  }
   const m = await tmdb(`/movie/${id}`, { append_to_response: 'credits,videos,recommendations' });
   const directorList = (m.credits?.crew || []).filter((c) => c.job === 'Director');
   const directors = directorList.map((c) => c.name);
@@ -296,6 +315,7 @@ async function tvmazeShow(id, sourceId) {
 /** Just the IMDb id of a title ("tt0816692"), or null. Cheap: used to fill in older library items. */
 export async function getImdbId(type, sourceId) {
   const [src, id] = sourceId.split(':');
+  if (src === 'imdb') return id;
   if (src === 'tvmaze') return (await getJSON(`${TVMAZE_API}/shows/${id}`)).externals?.imdb || null;
   return (await tmdb(`/${type === 'movie' ? 'movie' : 'tv'}/${id}/external_ids`)).imdb_id || null;
 }

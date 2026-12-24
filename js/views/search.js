@@ -1,6 +1,6 @@
 import { setTopbar, toast, icons, openSheet, emptyState } from '../ui.js';
 import { esc, debounce, todayISO } from '../utils.js';
-import { searchMovies, searchShows, hasTmdb, MissingKeyError, trending } from '../api.js';
+import { searchMovies, searchShows, findByImdb, hasTmdb, MissingKeyError, trending } from '../api.js';
 import { shelfHTML, bindShelf } from '../components/detail.js';
 import { qaButtonsHTML, bindQuickActions, statusOf, statusPillHTML, loadWatchCounts } from '../components/quick.js';
 import { addImdbScores } from '../imdb.js';
@@ -8,6 +8,7 @@ import { addFromSearch, newMovie, newShow, seasonsFromCounts, titleHref, inLibra
 import { scoreHTML } from '../components/rating.js';
 import * as db from '../db.js';
 import * as catalog from '../catalog.js';
+import { searchImdbMovies, notAmong, imdbIdIn, imdbMovieDetails } from '../imdbmovies.js';
 
 const STATE_KEY = 'search-state';
 
@@ -23,6 +24,7 @@ export async function render(root) {
   const state = { type: 'movie', query: '', ...loadState() };
   let results = [];
   let searchId = 0;
+  let imdbExtra = []; // movies from the IMDb index for the current search
 
   root.innerHTML = `
     <div class="segmented" id="type-toggle">
@@ -49,7 +51,9 @@ export async function render(root) {
 
   const libraryIds = async () => {
     const [movies, shows] = await Promise.all([db.getAll('movies'), db.getAll('shows')]);
-    return new Map([...movies, ...shows].filter((x) => x.sourceId).map((x) => [x.sourceId, x]));
+    const all = [...movies, ...shows].filter((x) => x.sourceId);
+    // Also by IMDb id, for results that come from the IMDb index
+    return new Map([...all.filter((x) => x.imdbId).map((x) => [`imdb:${x.imdbId}`, x]), ...all.map((x) => [x.sourceId, x])]);
   };
 
   function syncToggle() {
@@ -99,6 +103,7 @@ export async function render(root) {
     const id = ++searchId;
     showLibraryMatches(q);
     const hasCatalog = await catalog.isAvailable();
+    imdbExtra = [];
     if (id !== searchId) return;
     if (!q) {
       if (!navigator.onLine && hasCatalog) {
@@ -114,6 +119,8 @@ export async function render(root) {
     }
     // The offline catalog answers instantly; online results replace it when they arrive.
     const local = hasCatalog ? await catalog.search(state.type, q) : [];
+    const imdbId = imdbIdIn(q);
+    if (imdbId && navigator.onLine) { await showByImdbId(id, imdbId); return; }
     if (id !== searchId) return;
     const offline = !navigator.onLine;
     if (local.length || offline) await showList(id, local, offline ? offlineHint(hasCatalog, local.length) : '');
@@ -133,6 +140,7 @@ export async function render(root) {
       await showList(id, clean);
     } catch (err) {
       if (id !== searchId) return;
+      if (state.type === 'movie') showImdbMovies(id, q, clean);
       if (err.offline) {
         await showList(id, local, offlineHint(hasCatalog, local.length));
       } else if (local.length && err instanceof MissingKeyError) {
@@ -147,6 +155,26 @@ export async function render(root) {
 
   function offlineHint(hasCatalog, count) {
     if (!hasCatalog) return `<p class="hint offline-hint">You're offline. Download the offline catalog in <a class="link" href="#/settings/offline">Settings</a> to search without a connection.</p>`;
+  /** Movies TMDB doesn't have, below its results. */
+  async function showImdbMovies(id, q, list) {
+    try {
+      const extra = notAmong(list, await searchImdbMovies(q));
+      if (id !== searchId || !extra.length) return;
+      imdbExtra = extra;
+      await showList(id, list);
+    } catch { /* offline, or the index isn't published */ }
+  }
+
+  /** A pasted IMDb link (or id): that one title. */
+  async function showByImdbId(id, imdbId) {
+    try {
+      const hit = (hasTmdb() ? await findByImdb(imdbId) : null) || await imdbMovieDetails(imdbId).then((d) => d && { type: 'movie', ...d, overview: [d.genres.join(', '), d.directors.length ? `Directed by ${d.directors.join(', ')}` : ''].filter(Boolean).join(' · ') });
+      await showList(id, hit ? [hit] : [], hit ? '' : `<p class="hint">Nothing found for ${esc(imdbId)}${hasTmdb() ? '' : ' (titles that are on TMDB need a TMDB API key in Settings)'}. You can add it manually below.</p>`);
+    } catch (err) {
+      if (id === searchId) out.innerHTML = `<p class="hint error">${esc(err.message)}</p>`;
+    }
+  }
+
     return `<p class="hint offline-hint"><span class="stamp-mini">Offline</span> ${count ? 'Results from your downloaded catalog.' : 'Nothing in your downloaded catalog matches.'} Titles you add now get their full details once you're back online.</p>`;
   }
 
@@ -154,14 +182,16 @@ export async function render(root) {
     await loadWatchCounts().catch(() => {});
     const inLib = await libraryIds();
     if (id !== searchId) return;
-    results = list;
+    results = [...list, ...imdbExtra];
     lastLib = inLib;
     out.innerHTML = hint + (list.length
       ? `<ul class="result-list">${list.map((r, i) => resultRow(r, i, inLib.get(r.sourceId))).join('')}</ul>`
-      : hint ? '' : emptyState({ icon: icons.search, title: 'No results', text: 'Try a different spelling, or add it manually.' }));
+      : hint || imdbExtra.length ? '' : emptyState({ icon: icons.search, title: 'No results', text: 'Try a different spelling, paste its IMDb link, or add it manually.' }))
+      + (imdbExtra.length ? `<h2 class="mini-title">More from IMDb</h2>
+        <ul class="result-list">${imdbExtra.map((r, i) => resultRow(r, list.length + i, inLib.get(r.sourceId))).join('')}</ul>` : '');
     // IMDb scores arrive a moment later (one tiny file per few titles).
-    if (enrich && list.some((r) => r.imdbScore == null) && navigator.onLine) {
-      addImdbScores(list).then(() => { if (id === searchId) showList(id, list, hint, { enrich: false }); }).catch(() => {});
+    if (enrich && results.some((r) => r.imdbScore == null) && navigator.onLine) {
+      addImdbScores(results).then(() => { if (id === searchId) showList(id, list, hint, { enrich: false }); }).catch(() => {});
     }
   }
 

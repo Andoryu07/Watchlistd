@@ -190,7 +190,10 @@ export async function refreshShow(show) {
 
 /** Re-download details (public rating, runtime, ...) for a stored movie. */
 export async function refreshMovie(movie) {
-  applyMeta(movie, await withImdb(await getMovieDetails(movie.sourceId)));
+  const meta = await withImdb(await getMovieDetails(movie.sourceId));
+  // An IMDb-only movie that TMDB has by now moves over, unless you have that one too.
+  if (meta.sourceId !== movie.sourceId && await db.findBySource('movies', meta.sourceId)) meta.sourceId = movie.sourceId;
+  applyMeta(movie, meta);
   delete movie.pendingSync;
   await db.putRaw('movies', movie);
 }
@@ -242,6 +245,10 @@ export async function loadTitle(type, ref) {
   if (own) return own;
   if (hasPreview(ref)) return previews.get(ref);
   const details = await fetchDetails(type, ref);
+  if (details.sourceId !== ref) { // an IMDb movie TMDB turned out to have
+    const same = await db.findBySource(store, details.sourceId);
+    if (same) { previews.set(ref, same); return same; }
+  }
   const record = type === 'movie' ? newMovie(details) : newShow(details);
   record.preview = true;
   previews.set(ref, record);
@@ -279,6 +286,10 @@ export async function addFromSearch(result, extra = {}) {
     return existing;
   }
   const details = await fetchDetails(result.type, result.sourceId);
+  if (details.sourceId !== result.sourceId) {
+    const same = await db.findBySource(store, details.sourceId);
+    if (same) return Object.keys(extra).length ? db.put(store, Object.assign(same, extra)) : same;
+  }
   const record = result.type === 'movie' ? newMovie(details) : newShow(details);
   Object.assign(record, extra);
   return db.put(store, record);

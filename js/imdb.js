@@ -80,6 +80,9 @@ function saveIdMap(map) {
 
 /** Fill in `imdbScore` on result-like objects ({ type, sourceId }) that don't have one. */
 export async function addImdbScores(results) {
+  await Promise.all(results.filter((r) => r?.imdbScore == null && r.sourceId?.startsWith('imdb:')).map(async (r) => {
+    try { r.imdbScore = (await lookup(r.sourceId.slice(5)))?.value ?? null; } catch { /* offline */ }
+  }));
   const missing = results.filter((r) => r && r.imdbScore == null && r.sourceId?.startsWith('tmdb:'));
   const stillMissing = [];
   for (const type of ['movie', 'show']) {
@@ -135,15 +138,15 @@ export function applyEpisodes(show, data) {
 
 export const imdbUrl = (imdbId) => `https://www.imdb.com/title/${imdbId}/`;
 
-/** Add `imdbRating` to freshly fetched details. Never throws or waits long. */
-export async function withImdb(details, { seasonSplit } = {}) {
-  if (!details?.imdbId) return details;
 /** An episode's IMDb page, or its season's episode list when only the show is known. */
 export function episodeUrl(show, season, ep) {
   if (ep.imdbId) return imdbUrl(ep.imdbId);
   return show.imdbId ? `${imdbUrl(show.imdbId)}episodes/?season=${season.number}` : null;
 }
 
+/** Add `imdbRating` to freshly fetched details. Never throws or waits long. */
+export async function withImdb(details, { seasonSplit } = {}) {
+  if (!details?.imdbId) return details;
   const timeout = new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 5000));
   try {
     const [rating, episodes] = await Promise.race([Promise.all([

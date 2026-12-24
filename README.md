@@ -78,6 +78,20 @@ of critic you are. The last slide shares a story-sized image of it all.
 Open it from the Stats page (any year with at least 5 dated watches); from
 December to February it's also on the Diary, with a one-time reminder.
 
+## Seasons and movies from IMDb
+
+- **Seasons:** some databases file a whole anime under one season, or number
+  long-running shows by year. When IMDb's seasons fit the show, its episodes
+  are regrouped that way (js/seasons.js); what you watched, rated and picked
+  moves along. The show's ⋮ menu switches back to the database's own split.
+- **Movies only on IMDb:** search lists them under "More from IMDb", and
+  pasting an IMDb link finds that exact title. IMDb's datasets have the title,
+  year, runtime, genres, directors and rating, but no poster or plot; a movie
+  moves over to TMDB by itself once TMDB has it.
+
+Both come from files a daily GitHub Actions job builds from IMDb's official
+non-commercial datasets.
+
 ## Release notifications
 
 Tap **Notify me** on a movie that isn't out yet, or on a show with episodes
