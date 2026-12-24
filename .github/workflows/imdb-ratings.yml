@@ -1,7 +1,8 @@
 name: IMDb ratings
 
 # Once a day: download IMDb's official ratings and episode datasets, split them
-# into small per-title and per-show lookup files and publish them on the `imdb-ratings` branch, where
+# into small per-title and per-show lookup files, index the movies that aren't linked to TMDB,
+# and publish it all on the `imdb-ratings` branch, where
 # the app reads them through raw.githubusercontent.com. The branch is
 # replaced on every run, so it never grows a history.
 
@@ -13,6 +14,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/imdb-shards.mjs'
+      - 'scripts/imdb-movies.mjs'
+      - 'js/imdbindex.js'
       - '.github/workflows/imdb-ratings.yml'
 
 permissions:
@@ -69,6 +72,25 @@ jobs:
                 cp -r "$RUNNER_TEMP/prev/x/$t" "$RUNNER_TEMP/imdb/x/" || true
               fi
             done
+          fi
+
+      # Movies TMDB doesn't have, for search. Needs the TMDB links, to leave out what TMDB has.
+      - name: Index the movies that are only on IMDb
+        run: |
+          build() {
+            [ "$(wc -l < "$RUNNER_TEMP/wd-movie.tsv")" -gt 1000 ] || return 1
+            for f in title.basics title.crew name.basics; do
+              curl -sSfL --retry 3 -o "$RUNNER_TEMP/$f.tsv.gz" "https://datasets.imdbws.com/$f.tsv.gz" || return 1
+            done
+            node scripts/imdb-movies.mjs "$RUNNER_TEMP/imdb" --ratings "$RUNNER_TEMP/title.ratings.tsv.gz" \
+              --basics "$RUNNER_TEMP/title.basics.tsv.gz" --crew "$RUNNER_TEMP/title.crew.tsv.gz" \
+              --names "$RUNNER_TEMP/name.basics.tsv.gz" --linked "$RUNNER_TEMP/wd-movie.tsv"
+          }
+          # Something down today? Keep yesterday's index.
+          if ! build; then
+            rm -rf "$RUNNER_TEMP/imdb/m" "$RUNNER_TEMP/imdb/mi"
+            [ -d "$RUNNER_TEMP/prev" ] || git clone -q --depth 1 --branch imdb-ratings "https://github.com/${{ github.repository }}.git" "$RUNNER_TEMP/prev" || true
+            for d in m mi; do cp -r "$RUNNER_TEMP/prev/$d" "$RUNNER_TEMP/imdb/" || true; done
           fi
 
       - name: Publish to the imdb-ratings branch

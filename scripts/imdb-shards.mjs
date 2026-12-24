@@ -9,8 +9,10 @@
 //   { "816692": [8.7, 2412345] }   // [rating, votes]
 // With the episode dataset, every rated episode is also filed under its show
 // in e/NNN.json (the show's number mod 1000):
-//   { "903747": { "1": [[1, 9.0, 41000], [2, 8.6, 31000], ...], "2": [...] } }
-//   // season -> [[episode, rating, votes], ...]
+//   { "903747": { "1": [[1, 9.0, 41000, 959621], ...], "2": [...], "_": { "1": 7, "2": 13 } } }
+//   // season -> [[episode, rating, votes, the episode's own IMDb number], ...]
+//   // "_"    -> how many episodes each season has (rated or not), left out
+//   //           when IMDb's numbering has gaps
 // With TMDB -> IMDb id maps (Wikidata SPARQL results as TSV), the ratings are
 // also written keyed by TMDB id, one file per type, for the offline catalog:
 //   t/movie.json  { "157336": [8.7, 2412345], ... }
@@ -52,25 +54,47 @@ for await (const line of tsv(input)) {
   kept++;
 }
 
+/** { season: episode count }, or null unless seasons run 1..n and episodes 1..m without gaps. */
+function sizesOf(bySeason) {
+  const nums = Object.keys(bySeason || {}).map(Number).sort((a, b) => a - b);
+  if (!nums.length || nums.some((n, i) => n !== i + 1)) return null;
+  const out = {};
+  for (const n of nums) {
+    const eps = new Set(bySeason[n]);
+    let max = 0;
+    for (const e of eps) if (e > max) max = e;
+    if (max !== eps.size) return null;
+    out[n] = max;
+  }
+  return out;
+}
+
 // Episodes: group rated episodes by show and season.
 let episodes = 0;
-const shows = new Map(); // show id -> { season: [[ep, rating, votes]] }
+const shows = new Map(); // show id -> { season: [[ep, rating, votes, imdb number]] }
+const numbers = new Map(); // show id -> { season: [every episode number] }
 if (episodesInput) {
   for await (const line of tsv(episodesInput)) {
     if (!line.startsWith('tt')) continue;
     const [tconst, parent, season, episode] = line.split('\t');
     if (season === '\\N' || episode === '\\N') continue;
+    const showId = Number(parent.slice(2));
+    if (Number(season) >= 1 && Number(episode) >= 1) {
+      if (!numbers.has(showId)) numbers.set(showId, {});
+      (numbers.get(showId)[season] ||= []).push(Number(episode));
+    }
     const r = ratings.get(Number(tconst.slice(2)));
     if (!r) continue;
-    const showId = Number(parent.slice(2));
     if (!shows.has(showId)) shows.set(showId, {});
     const seasons = shows.get(showId);
-    (seasons[season] ||= []).push([Number(episode), r[0], r[1]]);
+    (seasons[season] ||= []).push([Number(episode), r[0], r[1], Number(tconst.slice(2))]);
     episodes++;
   }
   const eshards = Array.from({ length: 1000 }, () => []);
   for (const [showId, seasons] of shows) {
     for (const list of Object.values(seasons)) list.sort((a, b) => a[0] - b[0]);
+    const sizes = sizesOf(numbers.get(showId));
+    if (sizes) seasons._ = sizes;
     eshards[showId % 1000].push(`"${showId}":${JSON.stringify(seasons)}`);
   }
   mkdirSync(`${outDir}/e`, { recursive: true });
@@ -114,8 +138,11 @@ this branch is replaced on every run.
 \`{ "816692": [rating, votes] }\` (titles with at least ${MIN_VOTES} votes).
 
 \`e/NNN.json\` holds the rated episodes of every show whose IMDb number mod 1000
-is NNN, as \`{ "903747": { "season": [[episode, rating, votes], ...] } }\`
-(episodes with at least ${MIN_EPISODE_VOTES} votes).
+is NNN, as \`{ "903747": { "season": [[episode, rating, votes, IMDb number], ...], "_": { "season": size } } }\`
+(episodes with at least ${MIN_EPISODE_VOTES} votes; \`_\` counts all of them).
+
+\`m/NNN.json\` and \`mi/NNN.json\` index movies that aren't linked to TMDB, for
+search (see scripts/imdb-movies.mjs on the main branch).
 
 \`t/movie.json\` and \`t/show.json\` hold the same ratings keyed by TMDB id, as
 \`{ "157336": [rating, votes] }\`, using Wikidata's TMDB/IMDb links (CC0).
