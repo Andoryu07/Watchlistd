@@ -4,7 +4,7 @@ import * as db from '../db.js';
 import { createRatingInput, scoreHTML } from '../components/rating.js';
 import {
   heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, syncToggles,
-  reviewCardHTML, bindReview, openMoreMenu, backgroundRefresh, compareHTML, fitTitle, stillHTML,
+  reviewCardHTML, bindReview, openMoreMenu, backgroundRefresh, compareHTML, fitTitle, shortNames, stillHTML,
   factsHTML, trailerHTML, castHTML, recsHTML, bindRecs, previewGate, previewNoteHTML, watchPreviewSave,
 } from '../components/detail.js';
 import { releaseStripHTML, bindRelease, redrawStrip } from '../components/follow.js';
@@ -40,10 +40,10 @@ export async function render(root, id) {
   const epCount = show.seasons.reduce((n, s) => n + s.episodes.length, 0);
   const meta = [
     years,
-    show.network,
-    show.status,
+    shortNames(show.network?.split(', ')), // anime can list dozens of local stations
+    esc(show.status || ''),
     show.seasons.length ? `${show.seasons.length} season${show.seasons.length === 1 ? '' : 's'}, ${epCount} episodes` : '',
-  ].filter(Boolean).map(esc).join(' · ');
+  ].filter(Boolean).join(' · ');
 
   root.innerHTML = `
     ${heroHTML(show, meta)}

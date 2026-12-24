@@ -996,6 +996,13 @@ button.hero-ring:active { transform: scale(0.93); }
 
 /* Header text: titles are sized by fitTitle() in js/components/detail.js */
 .hero-title { text-wrap: balance; overflow-wrap: break-word; }
+/* Nothing in the header may grow without end: the title would be pushed off
+   the top of the screen. Details, further down, has everything in full. */
+.hero-title, .hero-meta, .hero-original, .hero-tagline { -webkit-box-orient: vertical; overflow: hidden; }
+.hero-title { display: -webkit-box; -webkit-line-clamp: 5; padding-right: 3px; }
+.hero-meta { display: -webkit-box; -webkit-line-clamp: 5; }
+.hero-original { display: -webkit-box; -webkit-line-clamp: 2; }
+@media (min-width: 900px) { .hero-tagline { display: -webkit-box; -webkit-line-clamp: 2; } }
 
 /* Pictures: a small blurred version right away, the sharp one fades in on top */
 .has-low::before { content: ''; position: absolute; inset: -24px; background: var(--low) center 25% / cover; filter: blur(14px); }

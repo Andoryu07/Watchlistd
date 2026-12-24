@@ -86,7 +86,7 @@ export async function renderTitleCard(item) {
   titleLines.forEach((l) => { fitText(ctx, l, textX, y, textW, 92); y += 86; });
   font(ctx, 34, { weight: 600, display: false });
   ctx.fillStyle = 'rgba(20,18,16,0.7)';
-  const meta = [item.year, item.type === 'movie' && item.directors?.length ? item.directors[0] : item.network].filter(Boolean).join(' · ');
+  const meta = [item.year, item.type === 'movie' && item.directors?.length ? item.directors[0] : item.network?.split(', ')[0]].filter(Boolean).join(' · ');
   if (meta) fitText(ctx, meta, textX, y - 20, textW, 34, { weight: 600, display: false });
 
   // Rating block

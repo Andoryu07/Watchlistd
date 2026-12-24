@@ -44,7 +44,7 @@ export function shortNames(names, max = 2) {
   return list.length <= max + 1 ? list.map(esc).join(', ') : `${list.slice(0, max).map(esc).join(', ')} <span class="faint">+${list.length - max}</span>`;
 }
 
-/** Shrink a long title so it takes two lines at most (three when it's a very long one). */
+/** Shrink a long title so it takes two lines at most (more only when it's very long). */
 export function fitTitle(root) {
   const el = root.querySelector('.hero-title');
   if (!el) return;
@@ -52,10 +52,10 @@ export function fitTitle(root) {
     el.style.fontSize = '';
     el.style.overflowWrap = 'normal'; // a word that's too wide should shrink, not break
     const start = parseFloat(getComputedStyle(el).fontSize);
-    const min = Math.min(start, 21);
+    const min = Math.min(start, 18);
     let size = start;
     const fits = (max) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight) * (max + 0.4);
-    while (size > min && !fits(size < 27 ? 3 : 2)) { size = Math.max(min, size - 1.5); el.style.fontSize = `${size}px`; }
+    while (size > min && !fits(size < 24 ? 3 : 2)) { size = Math.max(min, size - 1.5); el.style.fontSize = `${size}px`; }
     el.style.overflowWrap = '';
   };
   fit();
@@ -73,7 +73,7 @@ export function heroHTML(item, metaLine) {
         <div class="hero-text">
           <div class="hero-kicker">${item.type === 'movie' ? 'Movie' : 'TV show'}</div>
           <h1 class="hero-title">${esc(item.title)}</h1>
-          ${item.originalTitle ? `<div class="faint small">${esc(item.originalTitle)}</div>` : ''}
+          ${item.originalTitle ? `<div class="hero-original faint small">${esc(item.originalTitle)}</div>` : ''}
           <div class="hero-meta">${metaLine}</div>
           <div id="imdb-slot" class="score-chips score-chips-wide">${scoreChipsHTML(item)}</div>
           ${item.tagline ? `<div class="hero-tagline">${esc(item.tagline)}</div>` : ''}

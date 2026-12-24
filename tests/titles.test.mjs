@@ -103,6 +103,30 @@ export const tests = {
     assert.match(await text(page, '#view'), /Director Number11/, 'the full list is under Details');
   },
 
+  async 'nothing in the header pushes the title off the top'({ page }) {
+    const ids = await inApp(page, async ({ db, media }) => {
+      const long = (w, n) => Array.from({ length: n }, (_, i) => `${w} ${i}`).join(', ');
+      const show = media.newShow({ title: 'The Dangers in My Heart', originalTitle: long('Original', 30), tagline: long('Tag', 60), year: 2023, status: 'Returning Series', network: long('Asahi Broadcasting', 30), seasons: media.seasonsFromCounts([12, 13]) });
+      const movie = media.newMovie({ title: long('Very Long Title', 12), originalTitle: long('Original', 30), tagline: long('Tag', 60), year: 2020, runtime: 90, directors: Array.from({ length: 3 }, () => 'A Director With Quite A Long Name Indeed') });
+      await db.put('shows', show);
+      await db.put('movies', movie);
+      return { show: show.id, movie: movie.id };
+    });
+    for (const [w, h] of [[360, 740], [384, 860], [1400, 900]]) {
+      await page.setViewportSize({ width: w, height: h });
+      for (const [type, id] of Object.entries(ids)) {
+        await go(page, `#/${type}/${id}`, 700);
+        const m = await page.evaluate(() => {
+          const r = (s) => document.querySelector(s).getBoundingClientRect();
+          return { title: r('.hero-title').top, bar: r('#topbar').bottom, text: r('.hero-text').height, bottom: r('.hero-main').bottom, screen: innerHeight };
+        });
+        assert.ok(m.title >= m.bar && m.bottom < m.screen, `${type} at ${w}px: ${JSON.stringify(m)}`);
+      }
+    }
+    await go(page, `#/show/${ids.show}`, 700);
+    assert.match(await text(page, '.hero-meta'), /^2023– · Asahi Broadcasting 0, Asahi Broadcasting 1 \+28 · Returning Series · 2 seasons, 25 episodes$/);
+  },
+
   async 'a backdrop isn\'t left faded out by the previous page'({ page }) {
     const ids = await inApp(page, async ({ db, media }) => {
       const out = [];
