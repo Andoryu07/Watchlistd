@@ -8,6 +8,7 @@ import { reviewCount } from '../letterboxd.js';
 import { offlineCardHTML, bindOfflineCard } from '../components/offline.js';
 import { syncCardHTML, bindSyncCard } from '../components/synccard.js';
 import { isNative } from '../native.js';
+import * as updates from '../updates.js';
 import { THEMES, ACCENTS, getTheme, getAccent, setTheme, setAccent } from '../theme.js';
 import {
   FILE_MODES, getFileMode, setFileMode, lastFileBackup, exportToFile, listSnapshots,
@@ -154,6 +155,16 @@ export async function render(root, section = null) {
           ${ACCENTS.map((c) => `<button class="swatch ${c.value === getAccent() ? 'active' : ''}" style="--c:${c.value}" data-accent="${c.value}" aria-label="${c.name}" title="${c.name}"></button>`).join('')}
         </div>
       </div>
+    </section>
+
+    <section class="card" data-sec="updates">
+      <h2 class="card-title">${icons.download} Updates</h2>
+      <p class="small">Installed: <b id="up-version">…</b></p>
+      <label class="check"><input type="checkbox" id="auto-update" ${updates.autoUpdate() ? 'checked' : ''}> Update automatically</label>
+      <p class="faint small">${isNative
+        ? 'New versions download over Wi-Fi and install shortly after you leave the app. Android wants this allowed once, for Watchlistd as a source of apps (before Android 12 it also asks at every update). When this is off, a window tells you about new versions.'
+        : 'New versions load by themselves while the page is in the background. When this is off, a window asks first.'}</p>
+      <button class="btn" id="check-update">${icons.refresh} Check for updates</button>
     </section>
 
     ${syncCardHTML()}
@@ -306,6 +317,24 @@ export async function render(root, section = null) {
     } catch (err) {
       if (err.name !== 'AbortError') toast(`Export failed: ${err.message}`);
     }
+  };
+
+  updates.currentVersion().then((v) => { const el = root.querySelector('#up-version'); if (el) el.textContent = v || 'unknown'; }).catch(() => {});
+  root.querySelector('#auto-update').onchange = (e) => {
+    updates.setAutoUpdate(e.target.checked);
+    toast(e.target.checked ? 'Automatic updates on' : 'Automatic updates off');
+  };
+  root.querySelector('#check-update').onclick = async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const r = await updates.check({ manual: true });
+      if (r === 'current') toast('You have the newest version');
+      if (r === 'installing') toast('A new version is on its way');
+    } catch (err) {
+      toast(`Couldn't check: ${err.message}`);
+    }
+    btn.disabled = false;
   };
 
   root.querySelector('#file-mode').onchange = (e) => {

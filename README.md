@@ -92,6 +92,17 @@ December to February it's also on the Diary, with a one-time reminder.
 Both come from files a daily GitHub Actions job builds from IMDb's official
 non-commercial datasets.
 
+## Updates
+
+Settings → Updates shows the installed version, checks for a new one and has
+the *Update automatically* switch. When it's off, a window offers each new
+version with what's changed. The Android app downloads the APK from the GitHub
+release, checks it against the release's SHA-256 and hands it to Android's
+installer, which only accepts the same signing key; automatic updates download
+over Wi-Fi and install shortly after you leave the app. Android wants
+"Allow from this source" switched on once; before Android 12 it also asks at
+every update. The website reloads itself while in the background.
+
 ## Release notifications
 
 Tap **Notify me** on a movie that isn't out yet, or on a show with episodes

@@ -37,6 +37,10 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Updating itself from its GitHub releases (AppUpdatePlugin); automatic downloads wait for Wi-Fi -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Scanning the sync QR code from another device (asked for only when you tap "Scan QR code") -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Release notifications are scheduled as inexact alarms, so the local-notifications

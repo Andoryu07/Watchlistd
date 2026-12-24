@@ -36,6 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the history since the last release, for "What's new"
 
       - uses: actions/setup-node@v7
         with:
@@ -95,6 +97,31 @@ jobs:
           name: Watchlistd-${{ steps.version.outputs.name }}
           path: out/Watchlistd.apk
 
+      # Shown in the app's update window (js/updates.js) and on the release page
+      - name: List what's new
+        run: |
+          PREV=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          {
+            echo "## What's new"
+            git log --no-merges --format='- %s' ${PREV:+"$PREV"..}HEAD -- index.html css js icons android ':!android/**/*.gradle' | head -20
+            echo
+          } > notes.md
+          grep -q '^- ' notes.md || echo "- Small fixes" >> notes.md
+          cat >> notes.md <<'EOT'
+
+          ## Installing
+
+          Download **Watchlistd.apk** below and open it on your Android phone.
+          If the phone asks, allow installing apps from your browser or file manager.
+          From version 1.0.33 on, the app can also update itself: Settings → Updates.
+
+          The app keeps its own library, separate from the browser version. Connect both with
+          Settings → Sync, or move your data over with a backup file.
+          EOT
+          echo "
+          Built from ${{ github.sha }}." >> notes.md
+          cat notes.md
+
       - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
@@ -102,11 +129,4 @@ jobs:
           name: Watchlistd ${{ steps.version.outputs.name }}
           make_latest: true
           files: out/Watchlistd.apk
-          body: |
-            Download **Watchlistd.apk** below and open it on your Android phone to install.
-            If the phone asks, allow installing apps from your browser or file manager.
-
-            The app keeps its own library, separate from the browser version: move your data
-            over with Settings → Backup → Save backup (browser) and Import (app).
-
-            Built from ${{ github.sha }}.
+          body_path: notes.md

@@ -239,6 +239,8 @@ if (new Date().getMonth() === 11 && new Date().getDate() >= 12 || new Date().get
   }).catch(() => {}), 5000);
 }
 
+import('./updates.js').then((updates) => updates.startUpdates()).catch((err) => console.warn('Updates unavailable', err));
+
 // Release notifications: check followed titles, fill the inbox, schedule phone notifications.
 Promise.all([import('./notify.js'), import('./components/bell.js')]).then(([notify, bell]) => {
   notify.startNotifications();
@@ -347,16 +349,5 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
     // In the Android app the files ship inside the APK: the worker only caches images there.
     navigator.serviceWorker.register(isNative ? './sw.js?native=1' : './sw.js').catch((err) => console.warn('SW registration failed', err));
-  });
-  // A new version took over: offer to reload so all files match.
-  const hadController = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || isNative) return;
-    showBanner({
-      icon: icons.refresh,
-      title: 'Update installed',
-      text: 'A new version of the app is ready.',
-      actions: [{ label: 'Later' }, { label: 'Reload', primary: true, run: () => location.reload() }],
-    });
   });
 }
