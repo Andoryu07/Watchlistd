@@ -334,10 +334,12 @@ export function check({ refresh = true } = {}) {
     }
     const now = Date.now();
     const delivered = new Set(read(DELIVERED_KEY, []));
+    // Same title and day: already told, even if its episodes were renumbered since.
+    const told = new Set([...delivered].map((k) => k.split(':').slice(0, 2).join(':')));
     const box = inbox();
     let added = 0;
     for (const e of items.flatMap((item) => eventsOf(item).filter((ev) => ev.at.getTime() <= now && ev.at.getTime() >= Date.parse(item.notify.since) - 864e5 * 0.5))) {
-      if (delivered.has(e.key)) continue;
+      if (delivered.has(e.key) || (e.type === 'show' && told.has(`${e.itemId}:${e.date}`))) continue;
       // Don't flood the inbox with old releases (e.g. after a long time away).
       if (now - e.at.getTime() < 21 * 864e5) {
         box.unshift({ key: e.key, at: e.at.toISOString(), title: e.title, text: e.text, href: e.href, poster: e.poster, type: e.type, read: false });

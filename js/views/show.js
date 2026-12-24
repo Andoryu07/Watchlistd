@@ -1,5 +1,5 @@
 import { setTopbar, icons, emptyState, toast, openSheet } from '../ui.js';
-import { esc, average, formatDate, todayISO } from '../utils.js';
+import { esc, average, formatDate, formatRating, todayISO } from '../utils.js';
 import * as db from '../db.js';
 import { createRatingInput, scoreHTML } from '../components/rating.js';
 import {
@@ -9,7 +9,10 @@ import {
 } from '../components/detail.js';
 import { releaseStripHTML, bindRelease, redrawStrip } from '../components/follow.js';
 import { episodeNotifies, toggleEpisode } from '../notify.js';
-import { refreshShow, loadTitle } from '../media.js';
+import { refreshShow, loadTitle, setSeasonSplit } from '../media.js';
+import { isSplit } from '../seasons.js';
+import { episodeUrl } from '../imdb.js';
+import { bindRating } from '../components/rate.js';
 import { renderGraph } from '../components/graph.js';
 import { mountDiarySection, offerDiaryRatingSync } from '../components/log.js';
 import { pop, haptic } from '../motion.js';
@@ -268,6 +271,7 @@ export async function render(root, id) {
         const next = index + dir;
         if (next < 0 || next >= all.length) return;
         await persist();
+          ${episodeUrl(show, season, ep) ? `<a class="imdb-chip ep-imdb-link" href="${episodeUrl(show, season, ep)}" target="_blank" rel="noopener"><b>IMDb</b><span>${ep.imdb !== null && ep.imdb !== undefined ? formatRating(ep.imdb) : ep.imdbId ? 'Open episode' : `Season ${season.number}`}</span><small>↗</small></a>` : ''}
         index = next;
         draw(dir);
       };
@@ -365,6 +369,20 @@ export async function render(root, id) {
     promise.then(async () => {
       document.querySelectorAll('.sheet').forEach((el) => el.dispatchEvent(new Event('remove-listeners')));
       await persist();
+  // IMDb's season split differs from the database's: offer to switch.
+  if (isSplit(show) || show.seasonSplit === 'source') {
+    const own = show.seasonSplit === 'source';
+    extra.push({
+      label: own ? 'Split seasons like IMDb' : `Use ${source}'s seasons`, icon: icons.list,
+      run: async () => {
+        try {
+          await setSeasonSplit(show, !own);
+          toast(own ? 'Seasons split like on IMDb' : `Seasons as on ${source}`);
+          render(root, id);
+        } catch { toast('Couldn\'t reach the IMDb data, try again later'); }
+      },
+    });
+  }
     });
   }
 

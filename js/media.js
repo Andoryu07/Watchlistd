@@ -4,7 +4,8 @@ import * as db from './db.js';
 import { uid } from './utils.js';
 import { getMovieDetails, getShowDetails, MissingKeyError } from './api.js';
 import * as catalog from './catalog.js';
-import { withImdb } from './imdb.js';
+import { withImdb, lookupEpisodes, applyEpisodes, EPISODES_VERSION } from './imdb.js';
+import { srcOf, positions, movedBetween } from './seasons.js';
 
 /**
  * Full details from the database, or, when that can't be reached, the offline
@@ -12,7 +13,8 @@ import { withImdb } from './imdb.js';
  */
 async function fetchDetails(type, sourceId) {
   try {
-    return await withImdb(type === 'movie' ? await getMovieDetails(sourceId) : await getShowDetails(sourceId));
+    const { aligned, ...details } = await withImdb(type === 'movie' ? await getMovieDetails(sourceId) : await getShowDetails(sourceId));
+    return details;
   } catch (err) {
     if (err.offline || !navigator.onLine) {
       const offline = await catalog.details(type, sourceId);
@@ -23,13 +25,14 @@ async function fetchDetails(type, sourceId) {
 }
 
 // Episode fields that come from the metadata source (refreshed on update).
-const EPISODE_META = ['overview', 'still', 'runtime', 'public', 'publicVotes', 'imdb', 'imdbVotes'];
+const EPISODE_META = ['overview', 'still', 'runtime', 'public', 'publicVotes', 'imdb', 'imdbVotes', 'imdbId'];
 const metaOf = (e) => Object.fromEntries(EPISODE_META.map((k) => [k, e[k] ?? null]));
 
 const blankEpisode = (e) => ({
   number: e.number,
   title: e.title || '',
   airdate: e.airdate || '',
+  ...(e.src ? { src: e.src } : {}), // its number in the database, when IMDb's split is used
   ...metaOf(e),
   rating: null,
   watched: false,
@@ -84,39 +87,85 @@ export function newShow(details = {}) {
 
 /**
  * Merge a freshly fetched episode list into a stored show, keeping the
- * user's ratings and watched state. Returns the number of new episodes.
+ * user's ratings and watched state. Episodes are matched by their place in
+ * the database, as their season can differ (see seasons.js). Without
+ * `aligned` (IMDb couldn't be asked) known episodes stay in their season.
+ * Returns the number of new episodes.
  */
-export function mergeEpisodes(show, freshSeasons) {
+export function mergeEpisodes(show, freshSeasons, { aligned = true } = {}) {
+  const isTracked = (e) => e.rating !== null || e.watched || Boolean(e.note);
   const old = new Map();
-  for (const s of show.seasons) for (const e of s.episodes) old.set(`${s.number}x${e.number}`, e);
-  let added = 0;
-  const seasons = freshSeasons.map((s) => ({
-    number: s.number,
-    episodes: s.episodes.map((e) => {
-      const prev = old.get(`${s.number}x${e.number}`);
-      old.delete(`${s.number}x${e.number}`);
-      if (!prev) added++;
-      return prev
-        ? {
-          ...prev, title: e.title || prev.title, airdate: e.airdate || prev.airdate, ...metaOf(e),
-          // An IMDb lookup that failed this time leaves the stored ratings alone.
-          ...(e.imdb === undefined ? { imdb: prev.imdb ?? null, imdbVotes: prev.imdbVotes ?? null } : {}),
-        }
-        : blankEpisode(e);
-    }),
-  }));
-  // Keep episodes that disappeared upstream if the user already tracked them.
-  for (const [key, e] of old) {
-    if (e.rating === null && !e.watched) continue;
-    const num = Number(key.split('x')[0]);
-    let season = seasons.find((s) => s.number === num);
-    if (!season) seasons.push((season = { number: num, episodes: [] }));
-    season.episodes.push(e);
+  for (const s of show.seasons) {
+    for (const e of s.episodes) {
+      const key = srcOf(s, e).join('x');
+      if (!old.has(key) || (isTracked(e) && !isTracked(old.get(key).e))) old.set(key, { e, season: s.number });
+    }
   }
-  seasons.sort((a, b) => a.number - b.number);
-  seasons.forEach((s) => s.episodes.sort((a, b) => a.number - b.number));
-  show.seasons = seasons;
+  const split = !aligned && show.seasons.some((s) => s.episodes.some((e) => e.src));
+  let added = 0;
+  const bySeason = new Map();
+  const place = (n, e) => { if (!bySeason.has(n)) bySeason.set(n, []); bySeason.get(n).push(e); };
+  for (const s of freshSeasons) {
+    for (const e of s.episodes) {
+      const key = srcOf(s, e).join('x');
+      const prev = old.get(key);
+      old.delete(key);
+      if (!prev) {
+        added++;
+        const last = split ? show.seasons.at(-1) : null;
+        const n = last ? Math.max(...last.episodes.map((x) => x.number), ...(bySeason.get(last.number) || []).map((x) => x.number)) + 1 : e.number;
+        place(last ? last.number : s.number, blankEpisode(last ? { ...e, number: n, src: [s.number, e.number] } : e));
+        continue;
+      }
+      const { src, ...kept } = prev.e;
+      const at = split ? { number: prev.e.number, ...(src ? { src } : {}) } : { number: e.number, ...(e.src ? { src: e.src } : {}) };
+      place(split ? prev.season : s.number, {
+        ...kept, ...at, title: e.title || kept.title, airdate: e.airdate || kept.airdate, ...metaOf(e),
+        // An IMDb lookup that failed this time leaves the stored ratings alone.
+        ...(e.imdb === undefined ? { imdb: kept.imdb ?? null, imdbVotes: kept.imdbVotes ?? null, imdbId: kept.imdbId ?? null } : {}),
+      });
+    }
+  }
+  // Keep episodes that disappeared upstream if the user already tracked them.
+  for (const { e, season } of old.values()) if (isTracked(e)) place(season, e);
+  show.seasons = [...bySeason.entries()].sort((a, b) => a[0] - b[0])
+    .map(([number, episodes]) => ({ number, episodes: episodes.sort((a, b) => a.number - b.number) }));
   return added;
+}
+
+/**
+ * Run `change` (which may regroup a show's seasons), then move what refers to
+ * episodes by number along: picked / muted notifications and diary entries
+ * logged for a season.
+ */
+export async function carryOver(show, change) {
+  const before = positions(show.seasons);
+  const result = await change();
+  const moved = movedBetween(before, positions(show.seasons));
+  if (!moved.size) return result;
+  if (show.notify) {
+    for (const k of ['picked', 'muted']) if (show.notify[k]) show.notify[k] = show.notify[k].map((x) => moved.get(x) || x);
+  }
+  // An old season's entries go to the season its first episode is in now.
+  const seasonOf = new Map();
+  for (const at of before.values()) {
+    const [s, e] = at.split('x').map(Number);
+    if (!seasonOf.has(s) || e < seasonOf.get(s).e) seasonOf.set(s, { e, to: Number((moved.get(at) || at).split('x')[0]) });
+  }
+  for (const entry of await db.getByIndex('diary', 'mediaId', show.id)) {
+    const to = seasonOf.get(entry.season)?.to;
+    if (entry.season && to && to !== entry.season) await db.put('diary', { ...entry, season: to });
+  }
+  return result;
+}
+
+/** Switch a show between IMDb's season split and its database's own. */
+export async function setSeasonSplit(show, own) {
+  const data = await lookupEpisodes(show.imdbId);
+  if (own) show.seasonSplit = 'source';
+  else delete show.seasonSplit;
+  await carryOver(show, () => applyEpisodes(show, data));
+  await db.put('shows', show);
 }
 
 /**
@@ -131,11 +180,10 @@ function applyMeta(item, meta) {
 }
 
 export async function refreshShow(show) {
-  const details = await withImdb(await getShowDetails(show.sourceId));
-  const { seasons, ...meta } = details;
+  const { seasons, aligned, ...meta } = await withImdb(await getShowDetails(show.sourceId), { seasonSplit: show.seasonSplit });
   applyMeta(show, meta);
   delete show.pendingSync;
-  const added = mergeEpisodes(show, seasons);
+  const added = await carryOver(show, () => mergeEpisodes(show, seasons, { aligned: Boolean(aligned) }));
   await db.putRaw('shows', show);
   return added;
 }
@@ -155,7 +203,7 @@ export function isStale(item) {
   if (item.pendingSync) return true; // added offline from the catalog
   if (item.imdbId === undefined && !item.manual) return true; // saved before IMDb ratings
   if (item.imdbId && !item.imdbCheckedAt) return true; // IMDb rating never looked up
-  if (item.type === 'show' && item.imdbId && item.seasons?.[0]?.episodes?.[0] && item.seasons[0].episodes[0].imdb === undefined) return true; // before IMDb episode ratings
+  if (item.type === 'show' && item.imdbId && item.seasons?.length && item.epsVersion !== EPISODES_VERSION) return true; // before IMDb's seasons and episode ids
   if (item.cast === undefined) return true; // added before cast & recommendations existed
   if (item.cast?.length && item.cast[0].pid === undefined) return true; // cast saved before person links
   return !item.detailsFetchedAt || Date.now() - new Date(item.detailsFetchedAt).getTime() > STALE_MS;

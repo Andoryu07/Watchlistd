@@ -6,13 +6,15 @@
 
 import * as db from './db.js';
 import { getImdbId, MissingKeyError } from './api.js';
+import { alignSeasons } from './seasons.js';
+import { carryOver } from './media.js';
 
 const BASE = 'https://raw.githubusercontent.com/Andoryu07/Watchlistd/imdb-ratings/';
 const RECHECK_MS = 7 * 24 * 3600 * 1000;
-const SYNC_KEY = 'imdb-sync-v2-at'; // v2: episode ratings added
+const SYNC_KEY = 'imdb-sync-v3-at'; // v2: episode ratings added, v3: seasons and episode ids
 
 // "r/692" -> Promise<{ "816692": [rating, votes] }>
-// "e/747" -> Promise<{ "903747": { season: [[episode, rating, votes]] } }>
+// "e/747" -> Promise<{ "903747": { season: [[episode, rating, votes, imdb number]], _: { season: size } } }>
 const shards = new Map();
 
 const shardOf = (imdbId, kind = 'r') => `${kind}/${String(Number(imdbId.slice(2)) % 1000).padStart(3, '0')}`;
@@ -115,29 +117,33 @@ export async function addImdbScores(results) {
   return results;
 }
 
-/** A show's rated episodes: { season: [[episode, rating, votes]] } (empty if none). */
+/** A show's rated episodes: { season: [[episode, rating, votes, imdb number]], _: { season: size } } (empty if none). */
 export async function lookupEpisodes(imdbId) {
   if (!/^tt\d+$/.test(imdbId || '')) return {};
   return (await loadShard(shardOf(imdbId, 'e')))[keyOf(imdbId)] || {};
 }
 
-/** Copy IMDb episode ratings onto a show's seasons (`imdb`, `imdbVotes` on each episode). */
-export function applyEpisodeRatings(seasons, data) {
-  for (const s of seasons || []) {
-    const byEp = new Map((data[s.number] || []).map((row) => [row[0], row]));
-    for (const e of s.episodes) {
-      const row = byEp.get(e.number);
-      e.imdb = row ? row[1] : null;
-      e.imdbVotes = row ? row[2] : null;
-    }
-  }
+export const EPISODES_VERSION = 2; // 2: IMDb's season split and episode ids
+/** False for files published before episode ids were in them. */
+const upToDate = (data) => { const row = Object.values(data).find(Array.isArray)?.[0]; return !row || row.length > 3; };
+
+/** Line a show's seasons up with IMDb and put its episode ratings on. */
+export function applyEpisodes(show, data) {
+  show.seasons = alignSeasons(show.seasons, data, { keep: show.seasonSplit === 'source' });
+  if (upToDate(data)) show.epsVersion = EPISODES_VERSION;
 }
 
 export const imdbUrl = (imdbId) => `https://www.imdb.com/title/${imdbId}/`;
 
 /** Add `imdbRating` to freshly fetched details. Never throws or waits long. */
-export async function withImdb(details) {
+export async function withImdb(details, { seasonSplit } = {}) {
   if (!details?.imdbId) return details;
+/** An episode's IMDb page, or its season's episode list when only the show is known. */
+export function episodeUrl(show, season, ep) {
+  if (ep.imdbId) return imdbUrl(ep.imdbId);
+  return show.imdbId ? `${imdbUrl(show.imdbId)}episodes/?season=${season.number}` : null;
+}
+
   const timeout = new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 5000));
   try {
     const [rating, episodes] = await Promise.race([Promise.all([
@@ -145,7 +151,13 @@ export async function withImdb(details) {
       details.seasons ? lookupEpisodes(details.imdbId) : null,
     ]), timeout]);
     details.imdbRating = rating;
-    if (episodes) applyEpisodeRatings(details.seasons, episodes);
+    if (episodes) {
+      const show = { seasons: details.seasons, seasonSplit };
+      applyEpisodes(show, episodes);
+      details.seasons = show.seasons;
+      details.epsVersion = show.epsVersion;
+      details.aligned = true;
+    }
     details.imdbCheckedAt = new Date().toISOString();
   } catch { /* keep whatever the item had */ }
   return details;
@@ -191,7 +203,7 @@ export function syncImdb({ force = false } = {}) {
     });
 
     // 2. Ratings, one download per file
-    const noEpisodes = (x) => x.type === 'show' && x.seasons?.[0]?.episodes?.[0] && x.seasons[0].episodes[0].imdb === undefined;
+    const noEpisodes = (x) => x.type === 'show' && x.seasons?.[0]?.episodes?.[0] && x.epsVersion !== EPISODES_VERSION;
     const due = items.filter((x) => x.imdbId && (!x.imdbCheckedAt || noEpisodes(x) || Date.now() - Date.parse(x.imdbCheckedAt) > RECHECK_MS));
     const byShard = new Map();
     const add = (shard, x) => {
@@ -208,7 +220,7 @@ export function syncImdb({ force = false } = {}) {
       try {
         const data = await loadShard(s);
         for (const x of byShard.get(s)) {
-          if (s.startsWith('e/')) applyEpisodeRatings(x.seasons, data[keyOf(x.imdbId)] || {});
+          if (s.startsWith('e/')) await carryOver(x, () => applyEpisodes(x, data[keyOf(x.imdbId)] || {}));
           else {
             const row = data[keyOf(x.imdbId)];
             x.imdbRating = row ? { value: row[0], votes: row[1] } : null;
