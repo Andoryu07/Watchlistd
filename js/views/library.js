@@ -5,6 +5,7 @@ import * as db from '../db.js';
 import { scoreHTML, starsHTML } from '../components/rating.js';
 import { mountContinueWatching } from '../components/continue.js';
 import { inLibrary } from '../media.js';
+import { episodeEntries, episodeCode } from '../components/episodelog.js';
 import { bellHTML, updateBell } from '../components/bell.js';
 import {
   SORTS, sortItems, buildContext, applyAdvanced, activeCount, activeChips, removeChip,
@@ -242,9 +243,10 @@ function asideHTML(movies, shows, diary) {
   const events = collectWatches({ movies, shows, diary }).filter((e) => inPeriod(e, { mode: 'month', key: month }));
   const s = summarize(events);
   const media = new Map([...movies, ...shows].map((m) => [m.id, m]));
-  const recent = diary
+  const recent = [...diary, ...episodeEntries(shows)]
     .filter((e) => media.has(e.mediaId))
     .sort((a, b) => b.date.localeCompare(a.date) || (b.addedAt || '').localeCompare(a.addedAt || ''))
+    .filter((e, i, all) => !e.episode || all.findIndex((x) => x.episode && x.mediaId === e.mediaId) === i) // one line per show
     .slice(0, 5);
   const wl = [...movies, ...shows].filter((x) => x.watchlist).sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || '')).slice(0, 6);
   const monthName = new Date().toLocaleDateString(undefined, { month: 'long' });
@@ -267,7 +269,7 @@ function asideHTML(movies, shows, diary) {
           const item = media.get(e.mediaId);
           return `<li><a class="top-row" href="#/${item.type}/${item.id}" data-id="${item.id}">${thumb(item)}
             <div class="top-body"><div class="top-title">${esc(item.title)}</div>
-            <div class="faint small">${formatDate(e.date, { day: 'numeric', month: 'short' })} ${e.rating !== null ? starsHTML(e.rating) : ''}</div></div></a></li>`;
+            <div class="faint small">${formatDate(e.date, { day: 'numeric', month: 'short' })}${e.episode ? ` · ${episodeCode(e.season, e.episode)}` : ''} ${e.rating !== null ? starsHTML(e.rating) : ''}</div></div></a></li>`;
         }).join('')}</ul>
       </section>` : ''}
       ${wl.length ? `

@@ -4,12 +4,14 @@ import { esc, parseISODate, todayISO } from '../utils.js';
 import * as db from '../db.js';
 import { starsHTML } from '../components/rating.js';
 import { openLogSheet, compareEntries } from '../components/log.js';
+import { episodeEntries, episodeCode, findEpisode, openEpisodeLog } from '../components/episodelog.js';
 import { countUp } from '../motion.js';
 import { activityHTML, scrollActivityToEnd } from '../components/activity.js';
 import { collectWatches } from '../stats.js';
 import { scoreHTML } from '../components/rating.js';
 
 const STATE_KEY = 'diary-state';
+const FOLD_FROM = 4; // this many episodes of a show in a day become one row that unfolds
 
 const LISTS_BUTTON = `
     <a class="lists-button" href="#/lists">
@@ -28,17 +30,20 @@ export async function render(root) {
   const media = new Map([...movies, ...shows].map((m) => [m.id, m]));
   const valid = entries.filter((e) => media.has(e.mediaId));
 
-  if (!valid.length) {
+  const episodes = episodeEntries(shows);
+  const logged = [...valid, ...episodes];
+
+  if (!logged.length) {
     root.innerHTML = LISTS_BUTTON + emptyState({
       icon: icons.calendar,
       title: 'Your diary is empty',
-      text: 'Open a movie or show and tap “Log” to record when you watched it.',
+      text: 'Log a movie, a show or single episodes and they appear here by date.',
       action: `<a class="btn btn-primary" href="#/library">Go to library</a>`,
     });
     return;
   }
 
-  const years = [...new Set(valid.map((e) => e.date.slice(0, 4)))].sort().reverse();
+  const years = [...new Set(logged.map((e) => e.date.slice(0, 4)))].sort().reverse();
   if (state.year !== 'all' && !years.includes(state.year)) state.year = 'all';
   const thisYear = todayISO().slice(0, 4);
 
@@ -48,8 +53,8 @@ export async function render(root) {
     <div class="diary-layout">
     <div class="narrow">
     <div class="diary-stats">
-      <div><span class="big" data-count>${valid.length}</span><span class="label">Entries</span></div>
-      <div><span class="big" data-count>${valid.filter((e) => e.date.startsWith(thisYear)).length}</span><span class="label">In ${thisYear}</span></div>
+      <div><span class="big" data-count>${logged.filter((e) => e.date.startsWith(thisYear)).length}</span><span class="label">In ${thisYear}</span></div>
+      <div><span class="big" data-count>${episodes.length}</span><span class="label">Episodes</span></div>
       <div><span class="big" data-count>${valid.filter((e) => e.mediaType === 'movie').length}</span><span class="label">Movies</span></div>
     </div>
     ${LISTS_BUTTON}
@@ -129,10 +134,10 @@ export async function render(root) {
     const words = query.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/).filter(Boolean);
     const haystack = (e) => {
       const item = media.get(e.mediaId);
-      return [item.title, item.originalTitle, e.note, item.year, item.directors?.join(' '), e.season ? `season ${e.season}` : '']
+      return [item.title, item.originalTitle, e.note, item.year, item.directors?.join(' '), e.season ? `season ${e.season}` : '', e.episode ? `${episodeCode(e.season, e.episode)} ${e.title || ''}` : '']
         .filter(Boolean).join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     };
-    const shown = valid
+    const shown = logged
       .filter((e) => state.type === 'all' || e.mediaType === state.type)
       .filter((e) => state.year === 'all' || e.date.startsWith(state.year))
       .filter((e) => !words.length || words.every((w) => haystack(e).includes(w)))
@@ -158,9 +163,47 @@ export async function render(root) {
       return `
         <section class="diary-month">
           <h2 class="diary-month-title"><span>${esc(label)}</span><span class="faint">${g.items.length}</span></h2>
-          <ul class="diary-list">${g.items.map((e) => rowHTML(e, media.get(e.mediaId))).join('')}</ul>
+          <ul class="diary-list">${foldEpisodes(g.items).map((x) => (Array.isArray(x) ? foldHTML(x) : rowHTML(x, media.get(x.mediaId)))).join('')}</ul>
         </section>`;
     }, { size: 80, weight: (g) => g.items.length });
+  }
+
+  /** Several episodes of one show on one day, as an array in the place of the first. */
+  function foldEpisodes(items) {
+    const groups = new Map();
+    const out = [];
+    for (const e of items) {
+      const key = e.episode ? `${e.date}|${e.mediaId}` : e.id;
+      if (!groups.has(key)) { groups.set(key, []); out.push(groups.get(key)); }
+      groups.get(key).push(e);
+    }
+    return out.flatMap((g) => (g.length >= FOLD_FROM ? [g] : g));
+  }
+
+  function foldHTML(eps) {
+    const item = media.get(eps[0].mediaId);
+    const d = parseISODate(eps[0].date);
+    const order = [...eps].sort((a, b) => a.season - b.season || a.episode - b.episode);
+    const code = (e) => episodeCode(e.season, e.episode);
+    const rated = eps.filter((e) => e.rating !== null).map((e) => e.rating);
+    const avg = rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : null;
+    return `
+      <li class="diary-fold">
+        <details>
+          <summary class="diary-row" data-id="${item.id}">
+            <div class="diary-day"><span class="day-num">${d.getDate()}</span><span class="day-name">${d.toLocaleDateString(undefined, { weekday: 'short' })}</span></div>
+            <div class="poster poster-xs">${item.poster ? `<img src="${esc(item.poster)}" alt="" loading="lazy">` : icons.tv}</div>
+            <div class="diary-body">
+              <div class="diary-title">${esc(item.title)}</div>
+              <div class="diary-meta"><span class="tag">${eps.length} episodes</span><span class="faint small">${code(order[0])}–${code(order.at(-1))}</span>
+                ${avg !== null ? `<span class="diary-score">avg ${avg.toFixed(1)}</span>` : ''}</div>
+            </div>
+            <svg class="fold-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          <ul class="diary-eps">${eps.map((e) => `
+            <li data-entry="${esc(e.id)}"><b>${code(e)}</b><span>${esc(e.title || `Episode ${e.episode}`)}</span>${scoreHTML(e.rating)}</li>`).join('')}</ul>
+        </details>
+      </li>`;
   }
 
   function rowHTML(e, item) {
@@ -176,8 +219,8 @@ export async function render(root) {
         <div class="diary-body">
           <div class="diary-title">${esc(item.title)} ${item.year ? `<span class="faint">${item.year}</span>` : ''}</div>
           <div class="diary-meta">
-            ${e.season ? `<span class="tag">Season ${e.season}</span>` : (item.type === 'show' ? '<span class="tag">TV</span>' : '')}
-            ${e.rating !== null ? starsHTML(e.rating) : ''}
+            ${e.episode ? `<span class="tag">${episodeCode(e.season, e.episode)}</span>${e.title ? `<span class="diary-ep">${esc(e.title)}</span>` : ''}` : e.season ? `<span class="tag">Season ${e.season}</span>` : (item.type === 'show' ? '<span class="tag">TV</span>' : '')}
+            ${e.rating !== null && !e.episode ? starsHTML(e.rating) : ''}
             ${e.rating !== null ? `<span class="diary-score">${e.rating.toFixed(1)}</span>` : ''}
           </div>
         </div>
@@ -201,7 +244,13 @@ export async function render(root) {
   list.addEventListener('click', async (ev) => {
     const row = ev.target.closest('[data-entry]');
     if (!row) return;
-    const entry = valid.find((x) => x.id === row.dataset.entry);
+    const entry = logged.find((x) => x.id === row.dataset.entry);
+    if (entry.episode) {
+      const show = await db.get('shows', entry.mediaId);
+      const found = findEpisode(show, entry.season, entry.episode);
+      if (found && (await openEpisodeLog(show, found.season, found.ep, { openLink: true })) && location.hash === '#/diary') render(root);
+      return;
+    }
     const res = await openLogSheet(media.get(entry.mediaId), entry, { openLink: true });
     if (res && location.hash === '#/diary') render(root);
   });

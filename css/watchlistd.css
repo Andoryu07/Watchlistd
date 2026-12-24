@@ -1016,3 +1016,25 @@ button.hero-ring:active { transform: scale(0.93); }
 .search-head { position: sticky; top: calc(var(--topbar-h) + var(--safe-top)); z-index: 6; margin: 0 -16px 10px; padding: 8px 16px 4px; background: var(--paper); }
 .search-head .search-box { margin-bottom: 6px; }
 @media (min-width: 600px) { .search-head { margin-left: -24px; margin-right: -24px; padding-left: 24px; padding-right: 24px; } }
+
+/* Diary: single episodes, and a day's binge folded into one row */
+.diary-meta { flex-wrap: wrap; }
+.diary-ep { overflow: hidden; max-width: 100%; font-size: 0.8rem; color: var(--text-dim); text-overflow: ellipsis; white-space: nowrap; }
+.diary-fold { list-style: none; }
+.diary-fold + .diary-row, .diary-row + .diary-fold, .diary-fold + .diary-fold { border-top: 2px dashed var(--border); }
+.diary-fold summary { list-style: none; cursor: pointer; }
+.diary-fold summary::-webkit-details-marker { display: none; }
+.fold-chev { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; transition: transform 0.2s; }
+.diary-fold details[open] .fold-chev { transform: rotate(180deg); }
+.diary-eps { list-style: none; margin: 0 0 10px; padding: 0 10px; }
+.diary-eps li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 0.85rem; cursor: pointer; }
+.diary-eps b { font: 700 0.75rem var(--mono); }
+.diary-eps span:not(.score) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Update window */
+.update-changes { margin: 6px 0 14px; padding-left: 18px; font-size: 0.88rem; }
+.update-changes li + li { margin-top: 4px; }
+.update-progress { margin: 12px 0; }
+.update-note { margin: 0 0 12px; }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.sheet .btn-block + .btn-block { margin-top: 10px; }
