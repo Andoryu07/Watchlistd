@@ -174,6 +174,10 @@ function onScroll() {
   // turned solid. It now fades out on the way, gone by the time the bar shows.
   if (document.body.classList.contains('overlay-top')) {
     document.documentElement.style.setProperty('--bd-fade', Math.max(0, Math.min(1, (solid - y) / 180)).toFixed(3));
+  } else {
+    // Don't carry the last page's fade over: the next backdrop would stay
+    // invisible until you scroll.
+    document.documentElement.style.removeProperty('--bd-fade');
   }
   document.documentElement.style.setProperty('--sy', String(Math.min(y, 600)));
 }
