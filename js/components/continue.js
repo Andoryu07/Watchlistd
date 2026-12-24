@@ -2,11 +2,9 @@
 
 import * as db from '../db.js';
 import { esc, todayISO } from '../utils.js';
-import { icons, toast } from '../ui.js';
-import { pop, haptic } from '../motion.js';
-
-const isSeen = (e) => e.watched || e.rating !== null;
-const code = (s, e) => `S${String(s).padStart(2, '0')}E${String(e).padStart(2, '0')}`;
+import { icons } from '../ui.js';
+import { pop } from '../motion.js';
+import { openEpisodeLog, findEpisode, isSeen, episodeCode as code } from './episodelog.js';
 
 /** In-progress shows with their next unwatched (already aired) episode. */
 export function inProgress(shows) {
@@ -39,7 +37,7 @@ function cardHTML({ show, next, seen, total }, i) {
           <div class="cw-count faint small">${seen}/${total} watched</div>
         </div>
       </a>
-      <button class="cw-check" data-check aria-label="Mark ${code(next.s, next.e.number)} watched" title="Mark watched">${icons.check}</button>
+      <button class="cw-check" data-check aria-label="Log ${code(next.s, next.e.number)}" title="Log this episode">${icons.check}</button>
     </article>`;
 }
 
@@ -57,15 +55,13 @@ export function mountContinueWatching(container, shows) {
     const btn = e.target.closest('[data-check]');
     if (!btn) return;
     e.preventDefault();
-    const card = btn.closest('.cw-card');
-    const entry = list[Number(card.dataset.i)];
-    entry.next.e.watched = true;
-    entry.next.e.watchedAt = todayISO();
-    entry.show.watched = true;
-    await db.put('shows', entry.show);
-    haptic();
+    const { show, next } = list[Number(btn.closest('.cw-card').dataset.i)];
+    // Work on what's stored now; this list may be a while old.
+    const fresh = await db.get('shows', show.id);
+    const found = findEpisode(fresh, next.s, next.e.number);
+    if (!found || (await openEpisodeLog(fresh, found.season, found.ep)) !== 'saved') return;
     pop(btn);
-    toast(`${code(entry.next.s, entry.next.e.number)} marked as watched`);
+    shows.splice(shows.findIndex((x) => x.id === fresh.id), 1, fresh);
     setTimeout(() => {
       list = inProgress(shows);
       draw();

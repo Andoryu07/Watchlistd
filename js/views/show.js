@@ -16,9 +16,8 @@ import { bindRating } from '../components/rate.js';
 import { renderGraph } from '../components/graph.js';
 import { mountDiarySection } from '../components/log.js';
 import { pop, haptic } from '../motion.js';
+import { openEpisodeLog, isSeen, episodeCode as epCode } from '../components/episodelog.js';
 
-const isSeen = (e) => e.watched || e.rating !== null;
-const epCode = (s, e) => `S${String(s).padStart(2, '0')}E${String(e).padStart(2, '0')}`;
 
 export async function render(root, id) {
   if (await previewGate(root, 'show', id, () => render(root, id))) return undefined;
@@ -213,12 +212,16 @@ export async function render(root, id) {
       return;
     }
     if (e.target.closest('[data-check]')) {
-      ep.watched = !isSeen(ep);
-      if (!ep.watched) ep.rating = null;
-      ep.watchedAt = ep.watched ? (ep.watchedAt || todayISO()) : null;
-      await save();
+      if (!isSeen(ep)) {
+        // Watched: rate it right away
+        if ((await openEpisodeLog(show, season, ep)) !== 'saved') return;
+        syncToggles(root, show);
+      } else {
+        Object.assign(ep, { watched: false, rating: null, watchedAt: null, watchedTime: '' });
+        await save();
+        haptic();
+      }
       changed();
-      haptic();
       if (ep.watched) pop(seasonsEl.querySelector(`.episode[data-s="${season.number}"][data-e="${ep.number}"] .ep-check`));
     } else {
       openEpisode(season, ep);
@@ -300,10 +303,10 @@ export async function render(root, id) {
             rating = v;
             if (v !== null) { watched.checked = true; dateField.hidden = false; }
             drawCompare();
+            persist(); // saved and shown at once, not only when the sheet closes
           },
         }));
         drawCompare();
-            persist(); // saved and shown at once, not only when the sheet closes
         const ov = $('.ep-overview');
         if (ov) ov.onclick = () => ov.classList.toggle('clamped');
 
@@ -312,10 +315,10 @@ export async function render(root, id) {
           ep.rating = rating;
           ep.watched = watched.checked || rating !== null;
           ep.watchedAt = ep.watched ? ($('.ep-date').value || ep.watchedAt || todayISO()) : null;
+          if (ep.watched && !ep.watchedTime && ep.watchedAt === todayISO()) ep.watchedTime = new Date().toTimeString().slice(0, 5);
           ep.note = $('.ep-note').value.trim();
           return before !== JSON.stringify([ep.rating, isSeen(ep), ep.watchedAt, ep.note || '']);
         };
-          if (ep.watched && !ep.watchedTime && ep.watchedAt === todayISO()) ep.watchedTime = new Date().toTimeString().slice(0, 5);
 
         pane.querySelectorAll('[data-nav]').forEach((b) => { b.onclick = () => go(Number(b.dataset.nav)); });
         $('.ep-save').onclick = async () => {
