@@ -215,17 +215,19 @@ export function watchPreviewSave(root, item, onSaved = () => {}) {
 /**
  * Fetch fresh details (public rating, episode info) in the background when
  * they're stale. Re-renders the page if the user hasn't touched it yet,
- * otherwise only updates the public score.
+ * otherwise only updates the public score (and calls `onUpdate`).
  */
-export function backgroundRefresh(root, item, rerender) {
+export function backgroundRefresh(root, item, rerender, onUpdate = () => {}) {
   let touched = false;
   const mark = () => { touched = true; };
   root.addEventListener('pointerdown', mark, { once: true });
   root.addEventListener('input', mark, { once: true });
   refreshIfStale(item).then((updated) => {
     if (!updated || !location.hash.endsWith(`/${item.id}`)) return;
-    if (touched || document.querySelector('.sheet-backdrop')) updatePublic(root, item);
-    else rerender();
+    if (touched || document.querySelector('.sheet-backdrop')) {
+      updatePublic(root, item);
+      onUpdate();
+    } else rerender();
   });
 }
 

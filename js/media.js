@@ -117,13 +117,19 @@ export function mergeEpisodes(show, freshSeasons, { aligned = true } = {}) {
         place(last ? last.number : s.number, blankEpisode(last ? { ...e, number: n, src: [s.number, e.number] } : e));
         continue;
       }
-      const { src, ...kept } = prev.e;
-      const at = split ? { number: prev.e.number, ...(src ? { src } : {}) } : { number: e.number, ...(e.src ? { src: e.src } : {}) };
-      place(split ? prev.season : s.number, {
-        ...kept, ...at, title: e.title || kept.title, airdate: e.airdate || kept.airdate, ...metaOf(e),
-        // An IMDb lookup that failed this time leaves the stored ratings alone.
-        ...(e.imdb === undefined ? { imdb: kept.imdb ?? null, imdbVotes: kept.imdbVotes ?? null, imdbId: kept.imdbId ?? null } : {}),
-      });
+      // Updated in place: an open episode sheet holds on to this very object,
+      // and a rating entered there must not end up on a discarded copy.
+      const kept = prev.e;
+      if (!split) {
+        kept.number = e.number;
+        if (e.src) kept.src = e.src;
+        else delete kept.src;
+      }
+      const { imdb = null, imdbVotes = null, imdbId = null } = kept;
+      Object.assign(kept, { title: e.title || kept.title, airdate: e.airdate || kept.airdate }, metaOf(e));
+      // An IMDb lookup that failed this time leaves the stored ratings alone.
+      if (e.imdb === undefined) Object.assign(kept, { imdb, imdbVotes, imdbId });
+      place(split ? prev.season : s.number, kept);
     }
   }
   // Keep episodes that disappeared upstream if the user already tracked them.
@@ -179,8 +185,22 @@ function applyMeta(item, meta) {
   for (const [k, v] of Object.entries(meta)) if (!locked.has(k)) item[k] = v;
 }
 
+/**
+ * Downloading details takes a while, and the title may have been edited
+ * elsewhere (another page, sync) in the meantime: pick those edits up, so
+ * saving the fresh details doesn't undo them.
+ */
+async function catchUp(store, item) {
+  const stored = await db.get(store, item.id);
+  if (stored && (stored.updatedAt || '') > (item.updatedAt || '')) {
+    for (const k of Object.keys(item)) if (!(k in stored)) delete item[k];
+    Object.assign(item, stored);
+  }
+}
+
 export async function refreshShow(show) {
   const { seasons, aligned, ...meta } = await withImdb(await getShowDetails(show.sourceId), { seasonSplit: show.seasonSplit });
+  await catchUp('shows', show);
   applyMeta(show, meta);
   delete show.pendingSync;
   const added = await carryOver(show, () => mergeEpisodes(show, seasons, { aligned: Boolean(aligned) }));
@@ -191,6 +211,7 @@ export async function refreshShow(show) {
 /** Re-download details (public rating, runtime, ...) for a stored movie. */
 export async function refreshMovie(movie) {
   const meta = await withImdb(await getMovieDetails(movie.sourceId));
+  await catchUp('movies', movie);
   // An IMDb-only movie that TMDB has by now moves over, unless you have that one too.
   if (meta.sourceId !== movie.sourceId && await db.findBySource('movies', meta.sourceId)) meta.sourceId = movie.sourceId;
   applyMeta(movie, meta);

@@ -238,7 +238,7 @@ export async function render(root, id) {
       if (pending && pending()) {
         if (all[index].ep.watched && !show.watched) show.watched = true;
         await save();
-        if (location.hash.endsWith(`/${show.id}`)) { // still on this page
+        if (seasonsEl.isConnected) { // still on this page
           changed();
           syncToggles(root, show);
         }
@@ -287,7 +287,7 @@ export async function render(root, id) {
         $('.ep-date').value = ep.watchedAt || todayISO();
         $('.ep-note').value = ep.note || '';
         dateField.hidden = !watched.checked;
-        watched.onchange = () => { dateField.hidden = !watched.checked; };
+        watched.onchange = () => { dateField.hidden = !watched.checked; if (watched.checked || rating === null) persist(); };
 
         const drawCompare = () => {
           $('.ep-compare').innerHTML = compareHTML(ep.public, rating, source, ep.publicVotes)
@@ -303,6 +303,7 @@ export async function render(root, id) {
           },
         }));
         drawCompare();
+            persist(); // saved and shown at once, not only when the sheet closes
         const ov = $('.ep-overview');
         if (ov) ov.onclick = () => ov.classList.toggle('clamped');
 
@@ -314,6 +315,7 @@ export async function render(root, id) {
           ep.note = $('.ep-note').value.trim();
           return before !== JSON.stringify([ep.rating, isSeen(ep), ep.watchedAt, ep.note || '']);
         };
+          if (ep.watched && !ep.watchedTime && ep.watchedAt === todayISO()) ep.watchedTime = new Date().toTimeString().slice(0, 5);
 
         pane.querySelectorAll('[data-nav]').forEach((b) => { b.onclick = () => go(Number(b.dataset.nav)); });
         $('.ep-save').onclick = async () => {
@@ -414,7 +416,7 @@ export async function render(root, id) {
   drawGraph();
   diaryCard = await mountDiarySection(root, show, () => render(root, id));
   bindRecs(root, show, library);
-  backgroundRefresh(root, show, () => render(root, id));
+  backgroundRefresh(root, show, () => render(root, id), changed);
 
   const stopWatching = watchPreviewSave(root, show);
   return () => { flushReview(); stopWatching(); };

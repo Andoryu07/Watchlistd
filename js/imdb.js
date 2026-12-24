@@ -218,16 +218,13 @@ export function syncImdb({ force = false } = {}) {
       if (x.type === 'show') add(shardOf(x.imdbId, 'e'), x);
     }
     const ok = new Set(); // items whose files all loaded
+    const found = new Map(); // item -> its rows, by kind of file
     const failed = new Set();
     await pool([...byShard.keys()], 4, async (s) => {
       try {
         const data = await loadShard(s);
         for (const x of byShard.get(s)) {
-          if (s.startsWith('e/')) await carryOver(x, () => applyEpisodes(x, data[keyOf(x.imdbId)] || {}));
-          else {
-            const row = data[keyOf(x.imdbId)];
-            x.imdbRating = row ? { value: row[0], votes: row[1] } : null;
-          }
+          found.set(x, { ...found.get(x), [s[0]]: data[keyOf(x.imdbId)] || null });
           ok.add(x);
         }
       } catch {
@@ -235,12 +232,23 @@ export function syncImdb({ force = false } = {}) {
       }
     });
     for (const x of ok) {
-      if (failed.has(x)) continue;
-      x.imdbCheckedAt = new Date().toISOString();
-      changed.add(x);
+      if (!failed.has(x)) changed.add(x);
     }
 
-    for (const x of changed) await db.putRaw(x.type === 'movie' ? 'movies' : 'shows', x);
+    // Onto what's stored by now: you may have rated something meanwhile.
+    for (const x of changed) {
+      const store = x.type === 'movie' ? 'movies' : 'shows';
+      const item = await db.get(store, x.id);
+      if (!item) continue; // deleted in the meantime
+      item.imdbId = x.imdbId;
+      const rows = failed.has(x) ? null : found.get(x);
+      if (rows) {
+        item.imdbRating = rows.r ? { value: rows.r[0], votes: rows.r[1] } : null;
+        if (x.type === 'show') await carryOver(item, () => applyEpisodes(item, rows.e || {}));
+        item.imdbCheckedAt = new Date().toISOString();
+      }
+      await db.putRaw(store, item);
+    }
     try { localStorage.setItem(SYNC_KEY, String(Date.now())); } catch { /* ignore */ }
     if (changed.size) window.dispatchEvent(new CustomEvent('library-synced', { detail: { updated: changed.size } }));
     return changed.size;
