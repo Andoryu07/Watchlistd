@@ -125,7 +125,9 @@ for (const [type, file] of Object.entries(tmdbMaps)) {
 mkdirSync(`${outDir}/r`, { recursive: true });
 shards.forEach((rows, i) => writeFileSync(`${outDir}/r/${String(i).padStart(3, '0')}.json`, `{${rows.join(',')}}`));
 writeFileSync(`${outDir}/meta.json`, JSON.stringify({
-  updatedAt: new Date().toISOString(), titles: kept, minVotes: MIN_VOTES, shows: shows.size, episodes, minEpisodeVotes: MIN_EPISODE_VOTES, tmdb: tmdbCounts,
+  updatedAt: new Date().toISOString(),
+  dataAt: process.env.DATA_AT || null, // when IMDb made its files
+  titles: kept, minVotes: MIN_VOTES, shows: shows.size, episodes, minEpisodeVotes: MIN_EPISODE_VOTES, tmdb: tmdbCounts,
   source: 'https://datasets.imdbws.com/',
 }));
 writeFileSync(`${outDir}/README.md`, `# IMDb ratings for Watchlistd

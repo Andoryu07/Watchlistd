@@ -1,14 +1,16 @@
 name: IMDb ratings
 
-# Once a day: download IMDb's official ratings and episode datasets, split them
+# When IMDb has published new files (once a day, around 01:00 UTC): download IMDb's official ratings and episode datasets, split them
 # into small per-title and per-show lookup files, index the movies that aren't linked to TMDB,
 # and publish it all on the `imdb-ratings` branch, where
 # the app reads them through raw.githubusercontent.com. The branch is
 # replaced on every run, so it never grows a history.
 
 on:
+  # Looks every two hours, as GitHub can start scheduled runs hours late, and
+  # stops right away when there's nothing new.
   schedule:
-    - cron: '23 7 * * *'
+    - cron: '17 */2 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -26,7 +28,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      data: ${{ steps.data.outputs.at }}
+      new: ${{ steps.data.outputs.new }}
+    steps:
+      - name: Has IMDb published new ratings?
+        id: data
+        run: |
+          MODIFIED=$(curl -sSfI --retry 3 https://datasets.imdbws.com/title.ratings.tsv.gz | tr -d '\r' | sed -n 's/^last-modified: //Ip')
+          AT=$(date -u -d "$MODIFIED" +%Y-%m-%dT%H:%M:%SZ)
+          HAVE=$(curl -sSf "https://raw.githubusercontent.com/${{ github.repository }}/imdb-ratings/meta.json" | jq -r '.dataAt // ""' || true)
+          echo "IMDb: $AT, published here: ${HAVE:-unknown}"
+          echo "at=$AT" >> "$GITHUB_OUTPUT"
+          if [ "$AT" != "$HAVE" ] || [ "${{ github.event_name }}" != "schedule" ]; then echo "new=true" >> "$GITHUB_OUTPUT"; fi
+
   publish:
+    needs: check
+    if: needs.check.outputs.new == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -55,6 +75,8 @@ jobs:
           links P4983 "$RUNNER_TEMP/wd-show.tsv"
 
       - name: Split into lookup files
+        env:
+          DATA_AT: ${{ needs.check.outputs.data }}
         run: |
           ARGS=(--episodes "$RUNNER_TEMP/title.episode.tsv.gz")
           for t in movie show; do
