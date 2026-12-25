@@ -7,7 +7,7 @@ import { openLogSheet, compareEntries } from '../components/log.js';
 import { episodeEntries, episodeCode, findEpisode, openEpisodeLog } from '../components/episodelog.js';
 import { countUp } from '../motion.js';
 import { activityHTML, scrollActivityToEnd } from '../components/activity.js';
-import { collectWatches } from '../stats.js';
+import { collectWatches, topMovies, topRatedShows } from '../stats.js';
 import { scoreHTML } from '../components/rating.js';
 
 const STATE_KEY = 'diary-state';
@@ -102,23 +102,28 @@ export async function render(root) {
 
   function drawAside() {
     const inYear = (e) => state.year === 'all' || e.date.startsWith(state.year);
-    const ofType = (e) => state.type === 'all' || e.mediaType === state.type;
-    const best = [...new Map(valid.filter((e) => inYear(e) && ofType(e) && e.rating !== null)
-      .sort((a, b) => b.rating - a.rating).map((e) => [e.mediaId, e])).values()].slice(0, 5);
+    const events = watches.filter((w) => (w.date ? inYear(w) : state.year === 'all'));
+    const loggedShows = new Set(valid.filter((e) => e.mediaType === 'show' && inYear(e)).map((e) => e.mediaId));
+    const when = state.year === 'all' ? 'ever' : `in ${esc(state.year)}`;
+    const best = [
+      ['movie', 'movies', topMovies(events)],
+      ['show', 'shows', topRatedShows(events, shows.filter((s) => s.rating !== null && (state.year === 'all' || loggedShows.has(s.id))))],
+    ].filter(([type, , list]) => list.length && (state.type === 'all' || state.type === type));
     const md = todayISO().slice(5);
     const onThisDay = valid.filter((e) => e.date.slice(5) === md && e.date.slice(0, 4) !== thisYear);
     const row = (e, sub) => {
       const item = media.get(e.mediaId);
-      return `<li><a class="top-row" href="#/${item.type}/${item.id}" data-id="${item.id}">
+      return bestRow(item, e.rating, sub);
+    };
+    const bestRow = (item, rating, sub) => `<li><a class="top-row" href="#/${item.type}/${item.id}" data-id="${item.id}">
         <div class="poster poster-xs">${item.poster ? `<img src="${esc(item.poster)}" alt="" loading="lazy">` : icons[item.type === 'movie' ? 'film' : 'tv']}</div>
         <div class="top-body"><div class="top-title">${esc(item.title)}</div><div class="faint small">${sub}</div></div>
-        ${e.rating !== null ? scoreHTML(e.rating) : ''}</a></li>`;
-    };
+        ${rating !== null ? scoreHTML(rating) : ''}</a></li>`;
     root.querySelector('#d-aside').innerHTML = `
-      ${best.length ? `<section class="card">
-        <h2 class="card-title">Highest rated ${state.year === 'all' ? 'ever' : `in ${esc(state.year)}`}</h2>
-        <ul class="aside-list">${best.map((e) => row(e, esc(media.get(e.mediaId).year || ''))).join('')}</ul>
-      </section>` : ''}
+      ${best.map(([, name, list]) => `<section class="card">
+        <h2 class="card-title">Highest rated ${name} ${when}</h2>
+        <ul class="aside-list">${list.map((x) => bestRow(x.item, x.rating, x.episodes ? `average of ${x.episodes} episodes` : esc(x.item.year || ''))).join('')}</ul>
+      </section>`).join('')}
       <section class="card">
         <h2 class="card-title">On this day</h2>
         ${onThisDay.length

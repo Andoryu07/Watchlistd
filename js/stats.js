@@ -144,6 +144,25 @@ export function topMovies(events, limit = 5) {
   return [...map.values()].sort((a, b) => b.rating - a.rating).slice(0, limit);
 }
 
+/**
+ * Highest-rated shows in the events: by your score for the show or, if you
+ * only rate episodes, their average (from three on). `also` adds rated shows
+ * without watched episodes in the events.
+ */
+export function topRatedShows(events, also = [], limit = 5) {
+  const map = new Map(also.map((item) => [item.id, { item, ratings: [] }]));
+  for (const e of events) {
+    if (e.kind !== 'episode') continue;
+    if (!map.has(e.item.id)) map.set(e.item.id, { item: e.item, ratings: [] });
+    if (e.rating !== null && e.rating !== undefined) map.get(e.item.id).ratings.push(e.rating);
+  }
+  return [...map.values()]
+    .map(({ item, ratings }) => ({ item, rating: item.rating ?? (ratings.length >= 3 ? average(ratings) : null), episodes: item.rating === null ? ratings.length : 0 }))
+    .filter((x) => x.rating !== null)
+    .sort((a, b) => b.rating - a.rating || a.item.title.localeCompare(b.item.title))
+    .slice(0, limit);
+}
+
 /** Count of ratings per whole star (1–10). */
 export function ratingDistribution(events) {
   const counts = Array(10).fill(0);

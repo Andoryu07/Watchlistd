@@ -7,7 +7,7 @@ import { renderStackedBars } from '../components/barchart.js';
 import { refreshMovie, refreshShow } from '../media.js';
 import { countUp } from '../motion.js';
 import {
-  collectWatches, inPeriod, summarize, buckets, topGenres, topShows, topMovies,
+  collectWatches, inPeriod, summarize, buckets, topGenres, topShows, topMovies, topRatedShows,
   ratingDistribution, formatMinutes,
   topPeople, hotTakes, habits, genresByYear,
 } from '../stats.js';
@@ -128,7 +128,7 @@ export async function render(root) {
 
       <div class="stats-cols">
         ${genreCard(events)}
-        ${topCard(events)}
+        ${topCard(events, period.mode === 'all' ? shows.filter((x) => x.rating !== null) : [])}
         ${ratingsCard(events, s)}
         ${hotTakesCard(events)}
         ${peopleCard(events)}
@@ -198,10 +198,11 @@ function genreCard(events) {
     </section>`;
 }
 
-function topCard(events) {
+function topCard(events, ratedShows) {
   const movies = topMovies(events);
+  const best = topRatedShows(events, ratedShows);
   const showsList = topShows(events);
-  if (!movies.length && !showsList.length) return '';
+  if (!movies.length && !showsList.length && !best.length) return '';
   const row = (item, sub, right) => `
     <li>
       <a href="#/${item.type}/${item.id}" class="top-row" data-id="${item.id}">
@@ -215,8 +216,11 @@ function topCard(events) {
       ${movies.length ? `
         <h2 class="card-title">Highest rated movies</h2>
         <ul class="top-list">${movies.map((m) => row(m.item, m.item.year || '', scoreHTML(m.rating))).join('')}</ul>` : ''}
+      ${best.length ? `
+        <h2 class="card-title" ${movies.length ? 'style="margin-top:18px"' : ''}>Highest rated shows</h2>
+        <ul class="top-list">${best.map((x) => row(x.item, x.episodes ? `average of ${x.episodes} episodes` : x.item.year || '', scoreHTML(x.rating))).join('')}</ul>` : ''}
       ${showsList.length ? `
-        <h2 class="card-title" ${movies.length ? 'style="margin-top:18px"' : ''}>Most watched shows</h2>
+        <h2 class="card-title" ${movies.length || best.length ? 'style="margin-top:18px"' : ''}>Most watched shows</h2>
         <ul class="top-list">${showsList.map((x) => row(x.item, `${pluralize(x.episodes, 'episode')}${x.minutes ? ` · ${formatMinutes(x.minutes)}` : ''}`, '')).join('')}</ul>` : ''}
     </section>`;
 }
