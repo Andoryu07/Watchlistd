@@ -290,6 +290,8 @@ async function push(conf, doc, sha) {
 
 const STORES = db.STORES;
 const stamp = (r) => r?.updatedAt || r?.addedAt || '';
+/** When a title's details and scores were last downloaded (not an edit of yours). */
+const detailsAt = (r) => [r?.detailsFetchedAt || '', r?.imdbCheckedAt || ''].sort().at(-1);
 
 async function localDoc() {
   const stores = {};
@@ -353,7 +355,8 @@ export function merge(local, remote) {
     for (const id of new Set([...mine.keys(), ...theirs.keys()])) {
       const a = mine.get(id);
       const b = theirs.get(id);
-      let win = !b || (a && stamp(a) >= stamp(b)) ? a : b;
+      const same = a && b && stamp(a) === stamp(b); // same edit: the fresher details and scores win
+      let win = !b || (a && (same ? detailsAt(a) >= detailsAt(b) : stamp(a) > stamp(b))) ? a : b;
       const t = tombs.get(`${s}:${id}`);
       if (t && t.at >= stamp(win)) win = null;
       if (win) out[s].set(id, win);
@@ -390,14 +393,22 @@ export function merge(local, remote) {
   const merged = { stores: {}, tombstones: [...tombs.values()] };
   const localOps = {};
   let remoteBehind = !remote;
+  let detailsBehind = false; // only downloaded details differ
   for (const s of STORES) {
     const mine = new Map(local.stores[s].map((r) => [r.id, r]));
     const theirs = new Map((remote?.stores?.[s] || []).map((r) => [r.id, r]));
     merged.stores[s] = [...out[s].values()];
-    const ops = { puts: [], dels: [] };
+    const ops = { puts: [], dels: [], details: 0 }; // details: puts that are only fresher details
     for (const [id, r] of out[s]) {
-      if (!sameRecord(r, mine.get(id))) ops.puts.push(r);
-      if (!sameRecord(r, theirs.get(id))) remoteBehind = true;
+      const own = mine.get(id);
+      if (!sameRecord(r, own)) {
+        ops.puts.push(r);
+        if (own && stamp(own) === stamp(r)) ops.details++;
+      }
+      const other = theirs.get(id);
+      if (sameRecord(r, other)) continue;
+      if (other && stamp(other) === stamp(r)) detailsBehind = true;
+      else remoteBehind = true;
     }
     for (const id of mine.keys()) if (!out[s].has(id)) ops.dels.push(id);
     for (const id of theirs.keys()) if (!out[s].has(id)) remoteBehind = true;
@@ -409,7 +420,7 @@ export function merge(local, remote) {
   merged.listsAt = remoteListsNewer ? remote.listsAt : local.listsAt;
   if (!remoteListsNewer && (local.listsAt || '') !== (remote?.listsAt || '')) remoteBehind = true;
   if (merged.tombstones.length !== (remote?.tombstones || []).length) remoteBehind = true;
-  return { merged, localOps, remoteListsNewer, remoteBehind };
+  return { merged, localOps, remoteListsNewer, remoteBehind, detailsBehind };
 }
 
 async function applyLocal({ localOps, remoteListsNewer, merged }) {
@@ -417,6 +428,7 @@ async function applyLocal({ localOps, remoteListsNewer, merged }) {
   for (const s of STORES) {
     for (const rec of localOps[s].puts) { await db.putRaw(s, rec); n++; }
     for (const id of localOps[s].dels) { await db.delRaw(s, id); n++; }
+    n -= localOps[s].details; // not something you changed: no "synced" message
   }
   db.saveTombstones(merged.tombstones);
   if (remoteListsNewer) { replaceCustomLists(merged.lists, merged.listsAt); n++; }
@@ -465,7 +477,9 @@ export function syncNow({ reason = 'manual' } = {}) {
           if (tokenExpiry && !sameAsShared) result.remoteBehind = true;
           const pulled = await applyLocal(result);
           let pushed = false;
-          if (result.remoteBehind) {
+          // Fresher scores alone go along at most about once a day.
+          const lastPush = Date.parse(remote?.updatedAt || '') || 0;
+          if (result.remoteBehind || (result.detailsBehind && Date.now() - lastPush > 20 * 3600e3)) {
             const doc = {
               app: 'watchlistd-sync',
               v: 1,
