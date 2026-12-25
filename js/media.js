@@ -222,7 +222,8 @@ export async function refreshMovie(movie) {
 }
 
 const HOUR = 3600e3;
-const STALE_MS = 12 * HOUR; // a title you open
+const STALE_MS = 12 * HOUR; // a title you open...
+const STALE_ACTIVE_MS = HOUR; // ...or a new or running one: TMDB and TVmaze count votes live
 const ACTIVE_MS = 20 * HOUR; // in the background: new and running titles about daily...
 const SETTLED_MS = 14 * 24 * HOUR; // ...the rest every two weeks, their scores hardly move
 const RECENT_DAYS = 120;
@@ -279,7 +280,7 @@ export function isStale(item) {
   if (item.type === 'show' && item.imdbId && item.seasons?.length && item.epsVersion !== EPISODES_VERSION) return true; // before IMDb's seasons and episode ids
   if (item.cast === undefined) return true; // added before cast & recommendations existed
   if (item.cast?.length && item.cast[0].pid === undefined) return true; // cast saved before person links
-  return !item.detailsFetchedAt || Date.now() - new Date(item.detailsFetchedAt).getTime() > STALE_MS;
+  return !item.detailsFetchedAt || age(item.detailsFetchedAt) > (isActive(item) ? STALE_ACTIVE_MS : STALE_MS);
 }
 
 /**

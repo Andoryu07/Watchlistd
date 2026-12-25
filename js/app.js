@@ -299,6 +299,7 @@ async function updateRatings() {
   try {
     const { syncImdb } = await import('./imdb.js');
     const updated = await syncImdb() + await refreshLibrary();
+    if (updated) window.dispatchEvent(new Event('ratings-updated')); // an open title page shows them
     // Show the new scores if you're looking at a list of titles
     const busy = document.querySelector('.sheet-backdrop') || document.activeElement?.matches?.('input, textarea, select');
     if (updated && !busy && /^#\/(library|watchlist|list\/|genre\/)/.test(location.hash)) router({ refresh: true });

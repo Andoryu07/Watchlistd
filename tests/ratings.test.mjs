@@ -10,13 +10,15 @@ async function databases(context, scores) {
   await context.route('https://api.themoviedb.org/**', (route) => {
     const id = Number(new URL(route.request().url()).pathname.split('/').pop());
     asked.push(id);
-    json(route, { id, title: `Movie ${id}`, release_date: '1999-01-01', imdb_id: `tt000000${id}`, vote_average: scores.tmdb, vote_count: 50, genres: [] });
+    json(route, { id, title: `Movie ${id}`, release_date: id === 2 ? new Date().toISOString().slice(0, 10) : '1999-01-01', imdb_id: `tt000000${id}`, vote_average: scores.tmdb, vote_count: 50, genres: [] });
   });
   await context.route('https://api.tvmaze.com/**', (route) => json(route, { id: 7, name: 'Running Show', premiered: '2025-01-01', status: 'Running', rating: { average: scores.tvmaze }, externals: { imdb: 'tt0000007' }, genres: [], _embedded: { episodes: [{ season: 1, number: 1, name: 'One', airdate: '2025-01-01', rating: { average: 7 } }] } }));
   await context.route('https://raw.githubusercontent.com/**', (route) => {
-    const [kind, file] = new URL(route.request().url()).pathname.split('/imdb-ratings/')[1].split('/');
+    const path = new URL(route.request().url()).pathname.split('/imdb-ratings/')[1];
+    if (path === 'meta.json') return json(route, { updatedAt: scores.published || new Date(Date.now() - 864e5).toISOString(), dataAt: '2026-12-25T00:48:04Z' });
+    const [kind, file] = path.split('/');
     const id = Number(file.replace('.json', ''));
-    json(route, kind === 'r' ? { [id]: [scores.imdb, 1000] } : { [id]: { 1: [[1, scores.imdb, 90, 70001]], _: { 1: 1 } } });
+    return json(route, kind === 'r' ? { [id]: [scores.imdb, 1000] } : { [id]: { 1: [[1, scores.imdb, 90, 70001]], _: { 1: 1 } } });
   });
   return asked;
 }
@@ -48,6 +50,26 @@ export const tests = {
     assert.deepEqual(await scoresOf(page, ids), { settled: [5, 5], fresh: [8.6, 8.2], show: [8.6, 8.4] });
     assert.equal(await update(page), 0, 'nothing is due right after');
     assert.deepEqual(asked, [2]);
+  },
+
+  async 'IMDb scores follow each new file, and an open page shows them'({ page, context }) {
+    const scores = { tmdb: 7, tvmaze: 7, imdb: 5.6, published: new Date(Date.now() - 5 * 3600e3).toISOString() };
+    await databases(context, scores);
+    const ids = await addOld(page, 0.25); // checked 6 hours ago, a new file came 5 hours ago
+    const sync = () => page.evaluate(async () => (await import('/js/imdb.js')).syncImdb());
+    assert.equal(await sync(), 2, 'the new movie and the running show');
+    assert.equal(await sync(), 0, 'nothing newer published');
+    await go(page, `#/movie/${ids.fresh}`, 1200);
+    assert.match(await text(page, '.facts'), /IMDb figures from ?December 25, 2026|IMDb figures from ?25 December 2026/);
+    Object.assign(scores, { imdb: 5.9, published: new Date().toISOString() });
+    await page.evaluate(async () => {
+      const m = await import('/js/imdb.js');
+      m.forgetFiles();
+      await m.syncImdb();
+      window.dispatchEvent(new Event('ratings-updated'));
+    });
+    await page.waitForTimeout(300);
+    assert.match(await text(page, '.score-chips'), /IMDb ?5\.9/);
   },
 
   async 'after weeks everything updates, and a rating given meanwhile is kept'({ page, context }) {

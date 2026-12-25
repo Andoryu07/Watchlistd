@@ -4,7 +4,7 @@ import { esc, debounce, formatRating, placeholderPosterHTML } from '../utils.js'
 import { icons, openSheet, confirmSheet, toast } from '../ui.js';
 import { scoreRingHTML } from './rating.js';
 import { refreshIfStale, hasPreview, loadTitle, titleHref } from '../media.js';
-import { imdbUrl } from '../imdb.js';
+import { imdbUrl, imdbDataAt } from '../imdb.js';
 import { pop, haptic } from '../motion.js';
 import { qaButtonsHTML, statusBarHTML, bindQuickActions, refreshTile, loadWatchCounts } from './quick.js';
 import { stickersHTML } from './stickers.js';
@@ -222,6 +222,16 @@ export function backgroundRefresh(root, item, rerender, onUpdate = () => {}) {
   const mark = () => { touched = true; };
   root.addEventListener('pointerdown', mark, { once: true });
   root.addEventListener('input', mark, { once: true });
+  // The library's background update may bring newer scores for this title
+  const page = root.firstElementChild;
+  const onRatings = async () => {
+    if (!page?.isConnected) { window.removeEventListener('ratings-updated', onRatings); return; }
+    const stored = await db.get(item.type === 'movie' ? 'movies' : 'shows', item.id);
+    if (!stored) return;
+    for (const k of ['imdbRating', 'publicRating', 'imdbCheckedAt', 'detailsFetchedAt']) if (stored[k] !== undefined) item[k] = stored[k];
+    updatePublic(root, item);
+  };
+  window.addEventListener('ratings-updated', onRatings);
   refreshIfStale(item).then((updated) => {
     if (!updated || !location.hash.endsWith(`/${item.id}`)) return;
     if (touched || document.querySelector('.sheet-backdrop')) {
@@ -462,6 +472,7 @@ export function factsHTML(item) {
     const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(checked).setHours(0, 0, 0, 0)) / 864e5);
     add('Ratings checked', days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days ago`);
   }
+  if (item.imdbRating && imdbDataAt()) add('IMDb figures from', date(imdbDataAt().slice(0, 10)));
   if (!rows.length) return '';
   return `
     <section class="card facts-card">

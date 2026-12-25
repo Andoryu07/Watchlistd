@@ -11,7 +11,6 @@ import { carryOver, isActive } from './media.js';
 
 const BASE = 'https://raw.githubusercontent.com/Andoryu07/Watchlistd/imdb-ratings/';
 const RECHECK_MS = 7 * 24 * 3600 * 1000;
-const RECHECK_ACTIVE_MS = 20 * 3600 * 1000; // new releases and running shows
 
 // "r/692" -> Promise<{ "816692": [rating, votes] }>
 // "e/747" -> Promise<{ "903747": { season: [[episode, rating, votes, imdb number]], _: { season: size } } }>
@@ -32,6 +31,27 @@ function loadShard(shard) {
   file.catch(() => shards.delete(shard)); // retry next time
   shards.set(shard, { file, at: Date.now() });
   return file;
+}
+
+/**
+ * When a file was downloaded, for `imdbCheckedAt`. Ten minutes early, because
+ * the server can hand out the previous version for a few minutes.
+ */
+const downloadedAt = (shard) => new Date((shards.get(shard)?.at || Date.now()) - 600e3).toISOString();
+
+const DATA_KEY = 'imdb-data-at';
+/** The day IMDb made the figures in use ("2026-12-25T00:48:04Z"), or ''. */
+export const imdbDataAt = () => { try { return localStorage.getItem(DATA_KEY) || ''; } catch { return ''; } };
+
+/** When the files were last published, or '' if that can't be told. */
+async function publishedAt() {
+  try {
+    const meta = await loadShard('meta');
+    if (meta.dataAt) localStorage.setItem(DATA_KEY, meta.dataAt);
+    return meta.updatedAt || '';
+  } catch {
+    return '';
+  }
 }
 
 /** Download IMDb's files anew the next time they're needed. */
@@ -166,7 +186,7 @@ export async function withImdb(details, { seasonSplit } = {}) {
       details.epsVersion = show.epsVersion;
       details.aligned = true;
     }
-    details.imdbCheckedAt = new Date().toISOString();
+    details.imdbCheckedAt = downloadedAt(shardOf(details.imdbId));
   } catch { /* keep whatever the item had */ }
   return details;
 }
@@ -182,8 +202,8 @@ let running = null;
 
 /**
  * Fill in IMDb ratings for the library: looks up missing IMDb ids, then
- * re-checks ratings, about daily for new and running titles and weekly for
- * the rest. Resolves the number of items updated.
+ * re-checks ratings: whenever there are new files for new and running titles,
+ * weekly for the rest. Resolves the number of items updated.
  */
 export function syncImdb() {
   if (running) return running;
@@ -207,7 +227,9 @@ export function syncImdb() {
 
     // 2. Ratings, one download per file
     const noEpisodes = (x) => x.type === 'show' && x.seasons?.[0]?.episodes?.[0] && x.epsVersion !== EPISODES_VERSION;
-    const due = items.filter((x) => x.imdbId && (!x.imdbCheckedAt || noEpisodes(x) || Date.now() - Date.parse(x.imdbCheckedAt) > (isActive(x) ? RECHECK_ACTIVE_MS : RECHECK_MS)));
+    const published = await publishedAt();
+    const due = items.filter((x) => x.imdbId && (!x.imdbCheckedAt || noEpisodes(x)
+      || (isActive(x) && published > x.imdbCheckedAt) || Date.now() - Date.parse(x.imdbCheckedAt) > RECHECK_MS));
     const byShard = new Map();
     const add = (shard, x) => {
       if (!byShard.has(shard)) byShard.set(shard, []);
@@ -245,7 +267,7 @@ export function syncImdb() {
       if (rows) {
         item.imdbRating = rows.r ? { value: rows.r[0], votes: rows.r[1] } : null;
         if (x.type === 'show') await carryOver(item, () => applyEpisodes(item, rows.e || {}));
-        item.imdbCheckedAt = new Date().toISOString();
+        item.imdbCheckedAt = downloadedAt(shardOf(x.imdbId));
       }
       await db.putRaw(store, item);
     }
