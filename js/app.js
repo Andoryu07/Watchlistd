@@ -3,7 +3,7 @@
 import { setTopbar, emptyState, icons, showBanner, toast } from './ui.js';
 import { runDailyBackup, exportToFile, snoozeReminder } from './backup.js';
 import { requestPersistence } from './db.js';
-import { syncPending } from './media.js';
+import { syncPending, refreshLibrary } from './media.js';
 import { refreshIfDue as refreshCatalog } from './catalog.js';
 import { applyTheme } from './theme.js';
 import { isNative, setupBackButton, setupShortcuts } from './native.js';
@@ -286,8 +286,28 @@ function onConnectivity() {
   // Titles added offline get their full details; the catalog gets new releases.
   syncPending().then((n) => { if (n) toast(`Updated ${n} title${n === 1 ? '' : 's'} added offline`); }).catch(() => {});
   refreshCatalog().catch(() => {});
-  import('./imdb.js').then((m) => m.syncImdb()).catch(() => {});
+  updateRatings();
 }
+
+// Scores from IMDb, TMDB and TVmaze for the whole library: when the app
+// opens, comes back to the front (it can stay in memory for days) or hourly
+// while it's open. Each run only takes the titles that are due.
+let ratingsAt = 0;
+async function updateRatings() {
+  if (!navigator.onLine || Date.now() - ratingsAt < 3600e3) return;
+  ratingsAt = Date.now();
+  try {
+    const { syncImdb } = await import('./imdb.js');
+    const updated = await syncImdb() + await refreshLibrary();
+    // Show the new scores if you're looking at a list of titles
+    const busy = document.querySelector('.sheet-backdrop') || document.activeElement?.matches?.('input, textarea, select');
+    if (updated && !busy && /^#\/(library|watchlist|list\/|genre\/)/.test(location.hash)) router({ refresh: true });
+  } catch (err) {
+    console.warn('Updating ratings failed', err);
+  }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') updateRatings(); });
+setInterval(updateRatings, 15 * 60e3);
 window.addEventListener('online', () => setTimeout(onConnectivity, 1500));
 window.addEventListener('offline', onConnectivity);
 document.body.classList.toggle('is-offline', !navigator.onLine);

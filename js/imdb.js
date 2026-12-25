@@ -7,11 +7,11 @@
 import * as db from './db.js';
 import { getImdbId, MissingKeyError } from './api.js';
 import { alignSeasons } from './seasons.js';
-import { carryOver } from './media.js';
+import { carryOver, isActive } from './media.js';
 
 const BASE = 'https://raw.githubusercontent.com/Andoryu07/Watchlistd/imdb-ratings/';
 const RECHECK_MS = 7 * 24 * 3600 * 1000;
-const SYNC_KEY = 'imdb-sync-v3-at'; // v2: episode ratings added, v3: seasons and episode ids
+const RECHECK_ACTIVE_MS = 20 * 3600 * 1000; // new releases and running shows
 
 // "r/692" -> Promise<{ "816692": [rating, votes] }>
 // "e/747" -> Promise<{ "903747": { season: [[episode, rating, votes, imdb number]], _: { season: size } } }>
@@ -20,17 +20,22 @@ const shards = new Map();
 const shardOf = (imdbId, kind = 'r') => `${kind}/${String(Number(imdbId.slice(2)) % 1000).padStart(3, '0')}`;
 const keyOf = (imdbId) => String(Number(imdbId.slice(2)));
 
+const KEEP_MS = 3600e3; // the files change daily, and the app can stay open for days
+
 function loadShard(shard) {
-  if (!shards.has(shard)) {
-    const p = fetch(`${BASE}${shard}.json`).then((res) => {
-      if (!res.ok) throw new Error(`IMDb ratings unavailable (${res.status})`);
-      return res.json();
-    });
-    p.catch(() => shards.delete(shard)); // retry next time
-    shards.set(shard, p);
-  }
-  return shards.get(shard);
+  const have = shards.get(shard);
+  if (have && Date.now() - have.at < KEEP_MS) return have.file;
+  const file = fetch(`${BASE}${shard}.json`).then((res) => {
+    if (!res.ok) throw new Error(`IMDb ratings unavailable (${res.status})`);
+    return res.json();
+  });
+  file.catch(() => shards.delete(shard)); // retry next time
+  shards.set(shard, { file, at: Date.now() });
+  return file;
 }
+
+/** Download IMDb's files anew the next time they're needed. */
+export const forgetFiles = () => shards.clear();
 
 /** { value, votes } for an IMDb id like "tt0816692"; null if IMDb has no rating. Throws when offline. */
 export async function lookup(imdbId) {
@@ -177,20 +182,15 @@ let running = null;
 
 /**
  * Fill in IMDb ratings for the library: looks up missing IMDb ids, then
- * refreshes ratings older than a week. Runs at most once a day, online.
- * Resolves the number of items updated.
+ * re-checks ratings, about daily for new and running titles and weekly for
+ * the rest. Resolves the number of items updated.
  */
-export function syncImdb({ force = false } = {}) {
+export function syncImdb() {
   if (running) return running;
   if (!navigator.onLine) return Promise.resolve(0);
-  const recentlyDone = () => Date.now() - Number(localStorage.getItem(SYNC_KEY) || 0) < 24 * 3600 * 1000;
   running = (async () => {
     const [movies, shows] = await Promise.all([db.getAll('movies'), db.getAll('shows')]);
     const items = [...movies, ...shows].filter((x) => x.sourceId && !x.manual);
-    // Titles that were never looked up are always handled; the once-a-day
-    // limit only holds back the weekly re-checks.
-    const neverChecked = items.some((x) => x.imdbId === undefined || (x.imdbId && !x.imdbCheckedAt));
-    if (!force && !neverChecked && recentlyDone()) return 0;
     const changed = new Set();
 
     // 1. IMDb ids for items saved before ratings existed
@@ -207,7 +207,7 @@ export function syncImdb({ force = false } = {}) {
 
     // 2. Ratings, one download per file
     const noEpisodes = (x) => x.type === 'show' && x.seasons?.[0]?.episodes?.[0] && x.epsVersion !== EPISODES_VERSION;
-    const due = items.filter((x) => x.imdbId && (!x.imdbCheckedAt || noEpisodes(x) || Date.now() - Date.parse(x.imdbCheckedAt) > RECHECK_MS));
+    const due = items.filter((x) => x.imdbId && (!x.imdbCheckedAt || noEpisodes(x) || Date.now() - Date.parse(x.imdbCheckedAt) > (isActive(x) ? RECHECK_ACTIVE_MS : RECHECK_MS)));
     const byShard = new Map();
     const add = (shard, x) => {
       if (!byShard.has(shard)) byShard.set(shard, []);
@@ -249,8 +249,6 @@ export function syncImdb({ force = false } = {}) {
       }
       await db.putRaw(store, item);
     }
-    try { localStorage.setItem(SYNC_KEY, String(Date.now())); } catch { /* ignore */ }
-    if (changed.size) window.dispatchEvent(new CustomEvent('library-synced', { detail: { updated: changed.size } }));
     return changed.size;
   })().finally(() => { running = null; });
   return running;

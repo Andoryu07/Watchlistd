@@ -9,7 +9,7 @@ import {
 } from '../components/detail.js';
 import { releaseStripHTML, bindRelease, redrawStrip } from '../components/follow.js';
 import { episodeNotifies, toggleEpisode } from '../notify.js';
-import { refreshShow, loadTitle, setSeasonSplit } from '../media.js';
+import { updateNow, loadTitle, setSeasonSplit } from '../media.js';
 import { isSplit } from '../seasons.js';
 import { episodeUrl } from '../imdb.js';
 import { bindRating } from '../components/rate.js';
@@ -152,7 +152,7 @@ export async function render(root, id) {
   function drawSeasons() {
     seasonsEl.innerHTML = show.seasons.length
       ? show.seasons.map(seasonHTML).join('')
-      : `<p class="hint">No episodes yet.${show.sourceId ? ' Use “Refresh episodes” from the ⋮ menu.' : ' Add a season from the ⋮ menu.'}</p>`;
+      : `<p class="hint">No episodes yet.${show.sourceId ? ' Use “Update episodes & ratings” from the ⋮ menu.' : ' Add a season from the ⋮ menu.'}</p>`;
   }
 
   function drawGraph() {
@@ -363,12 +363,12 @@ export async function render(root, id) {
   const extra = [];
   if (show.sourceId) {
     extra.push({
-      label: 'Refresh episodes', icon: icons.refresh,
+      label: 'Update episodes & ratings', icon: icons.refresh,
       run: async () => {
-        toast('Checking for new episodes…');
+        toast('Updating…');
         try {
-          const added = await refreshShow(show);
-          toast(added ? `${added} new episode${added === 1 ? '' : 's'} added` : 'Already up to date');
+          const added = await updateNow(show);
+          toast(added ? `${added} new episode${added === 1 ? '' : 's'} added` : 'Episodes and ratings are up to date');
           render(root, id);
         } catch (err) { toast(err.message); }
       },

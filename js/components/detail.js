@@ -456,6 +456,12 @@ export function factsHTML(item) {
     add(`${item.publicRating.source} rating`, `${formatRating(item.publicRating.value)} / 10${item.publicRating.votes ? ` · ${formatVotes(item.publicRating.votes)}` : ''}`);
   }
   if (item.imdbRating) add('IMDb rating', `${formatRating(item.imdbRating.value)} / 10 · ${formatVotes(item.imdbRating.votes)}`);
+  // The older of the two checks: "both are at least this fresh"
+  const checked = [item.detailsFetchedAt, item.imdbId ? item.imdbCheckedAt : null].filter(Boolean).sort()[0];
+  if (checked && (item.publicRating || item.imdbRating)) {
+    const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(checked).setHours(0, 0, 0, 0)) / 864e5);
+    add('Ratings checked', days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days ago`);
+  }
   if (!rows.length) return '';
   return `
     <section class="card facts-card">

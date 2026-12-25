@@ -4,7 +4,7 @@ import * as db from './db.js';
 import { uid } from './utils.js';
 import { getMovieDetails, getShowDetails, MissingKeyError } from './api.js';
 import * as catalog from './catalog.js';
-import { withImdb, lookupEpisodes, applyEpisodes, EPISODES_VERSION } from './imdb.js';
+import { withImdb, lookupEpisodes, forgetFiles, applyEpisodes, EPISODES_VERSION } from './imdb.js';
 import { srcOf, positions, movedBetween } from './seasons.js';
 
 /**
@@ -188,19 +188,21 @@ function applyMeta(item, meta) {
 /**
  * Downloading details takes a while, and the title may have been edited
  * elsewhere (another page, sync) in the meantime: pick those edits up, so
- * saving the fresh details doesn't undo them.
+ * saving the fresh details doesn't undo them. False when it was deleted.
  */
 async function catchUp(store, item) {
   const stored = await db.get(store, item.id);
+  if (!stored && !item.preview) return false;
   if (stored && (stored.updatedAt || '') > (item.updatedAt || '')) {
     for (const k of Object.keys(item)) if (!(k in stored)) delete item[k];
     Object.assign(item, stored);
   }
+  return true;
 }
 
 export async function refreshShow(show) {
   const { seasons, aligned, ...meta } = await withImdb(await getShowDetails(show.sourceId), { seasonSplit: show.seasonSplit });
-  await catchUp('shows', show);
+  if (!(await catchUp('shows', show))) return 0;
   applyMeta(show, meta);
   delete show.pendingSync;
   const added = await carryOver(show, () => mergeEpisodes(show, seasons, { aligned: Boolean(aligned) }));
@@ -211,7 +213,7 @@ export async function refreshShow(show) {
 /** Re-download details (public rating, runtime, ...) for a stored movie. */
 export async function refreshMovie(movie) {
   const meta = await withImdb(await getMovieDetails(movie.sourceId));
-  await catchUp('movies', movie);
+  if (!(await catchUp('movies', movie))) return;
   // An IMDb-only movie that TMDB has by now moves over, unless you have that one too.
   if (meta.sourceId !== movie.sourceId && await db.findBySource('movies', meta.sourceId)) meta.sourceId = movie.sourceId;
   applyMeta(movie, meta);
@@ -219,7 +221,54 @@ export async function refreshMovie(movie) {
   await db.putRaw('movies', movie);
 }
 
-const STALE_MS = 3 * 24 * 60 * 60 * 1000;
+const HOUR = 3600e3;
+const STALE_MS = 12 * HOUR; // a title you open
+const ACTIVE_MS = 20 * HOUR; // in the background: new and running titles about daily...
+const SETTLED_MS = 14 * 24 * HOUR; // ...the rest every two weeks, their scores hardly move
+const RECENT_DAYS = 120;
+
+/** New releases, upcoming titles and running shows: their scores still change daily. */
+export function isActive(item) {
+  const since = new Date(Date.now() - RECENT_DAYS * 24 * HOUR).toISOString().slice(0, 10);
+  if (item.type === 'movie') return item.releaseDate ? item.releaseDate >= since : (item.year || 0) >= new Date().getFullYear();
+  return !/^(ended|canceled|cancelled)$/i.test(item.status || '') || (item.lastAired || '') >= since;
+}
+
+const age = (iso) => (iso ? Date.now() - Date.parse(iso) : Infinity);
+
+let refreshing = null;
+/**
+ * Keep the TMDB / TVmaze details and scores of the whole library fresh, a
+ * batch at a time, those waiting longest first. Resolves the number updated.
+ */
+export function refreshLibrary({ limit = 60, pause = 500 } = {}) {
+  if (refreshing) return refreshing;
+  if (!navigator.onLine) return Promise.resolve(0);
+  refreshing = (async () => {
+    const [movies, shows] = await Promise.all([db.getAll('movies'), db.getAll('shows')]);
+    const due = [...movies, ...shows]
+      .filter((x) => x.sourceId && !x.manual && age(x.detailsFetchedAt) > (isActive(x) ? ACTIVE_MS : SETTLED_MS))
+      .sort((a, b) => (a.detailsFetchedAt || '').localeCompare(b.detailsFetchedAt || ''));
+    let updated = 0;
+    let noKey = false;
+    for (const item of due) {
+      if (updated >= limit || !navigator.onLine) break;
+      if (noKey && item.sourceId.startsWith('tmdb:')) continue;
+      try {
+        if (item.type === 'movie') await refreshMovie(item);
+        else await refreshShow(item);
+        updated++;
+      } catch (err) {
+        if (err instanceof MissingKeyError) noKey = true;
+        else if (err.offline || err.status === 429 || err.status === 401) break; // try again next time
+        continue; // this one can't be found right now, carry on
+      }
+      await new Promise((r) => setTimeout(r, pause)); // the databases limit requests per second
+    }
+    return updated;
+  })().finally(() => { refreshing = null; });
+  return refreshing;
+}
 
 /** True when an item from a database hasn't had its details refreshed lately. */
 export function isStale(item) {
@@ -247,6 +296,14 @@ export async function refreshIfStale(item) {
     if (!(err instanceof MissingKeyError)) console.warn('Background refresh failed', err);
     return false;
   }
+}
+
+/** Asked for by hand: everything anew, IMDb's files too. Resolves the number of new episodes. */
+export async function updateNow(item) {
+  forgetFiles();
+  if (item.type === 'show') return refreshShow(item);
+  await refreshMovie(item);
+  return 0;
 }
 
 // ---------- Previews ----------

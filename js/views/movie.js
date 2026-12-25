@@ -1,8 +1,8 @@
-import { setTopbar, icons, emptyState } from '../ui.js';
+import { setTopbar, icons, emptyState, toast } from '../ui.js';
 import * as db from '../db.js';
 import { bindRating } from '../components/rate.js';
 import { mountDiarySection } from '../components/log.js';
-import { loadTitle } from '../media.js';
+import { loadTitle, updateNow } from '../media.js';
 import {
   heroHTML, overviewHTML, clampOverview, toggleButtonsHTML, bindToggles, shortNames, fitTitle,
   reviewCardHTML, bindReview, openMoreMenu, backgroundRefresh,
@@ -57,7 +57,19 @@ export async function render(root, id) {
   bindRating(root, movie, 'movies', () => diaryCard?.refresh());
 
   document.getElementById('more').onclick = async () => {
-    if ((await openMoreMenu(movie, 'movies')) === 'saved') render(root, id);
+    const extra = !movie.sourceId ? [] : [{
+      label: 'Update details & ratings',
+      icon: icons.refresh,
+      run: async () => {
+        toast('Updating…');
+        try {
+          await updateNow(movie);
+          toast('Details and ratings are up to date');
+          render(root, id);
+        } catch (err) { toast(err.message); }
+      },
+    }];
+    if ((await openMoreMenu(movie, 'movies', extra)) === 'saved') render(root, id);
   };
 
   diaryCard = await mountDiarySection(root, movie, () => render(root, id));
