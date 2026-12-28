@@ -1,16 +1,17 @@
 name: IMDb ratings
 
-# When IMDb has published new files (once a day, around 01:00 UTC): download IMDb's official ratings and episode datasets, split them
+# When IMDb has published new files (once a day; made around 01:00 UTC, out some hours later): download IMDb's official ratings and episode datasets, split them
 # into small per-title and per-show lookup files, index the movies that aren't linked to TMDB,
 # and publish it all on the `imdb-ratings` branch, where
 # the app reads them through raw.githubusercontent.com. The branch is
 # replaced on every run, so it never grows a history.
 
 on:
-  # Looks every two hours, as GitHub can start scheduled runs hours late, and
-  # stops right away when there's nothing new.
+  # Looks twice an hour: GitHub skips most scheduled runs (every two hours
+  # became every five or six), and IMDb's servers give out the previous file
+  # for hours after a new one is made. Stops right away when nothing is new.
   schedule:
-    - cron: '17 */2 * * *'
+    - cron: '17,47 * * * *'
   workflow_dispatch:
   push:
     branches: [main]

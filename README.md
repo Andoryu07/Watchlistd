@@ -96,7 +96,7 @@ non-commercial datasets.
 
 IMDb figures come from IMDb's official data files, which it makes once a day,
 so they run about a day behind imdb.com (a new movie's vote count can differ
-a lot). A GitHub Actions job looks for a new file every two hours, and the app
+a lot). A GitHub Actions job looks for a new file around the clock, and the app
 updates new and running titles as soon as there is one. TMDB and TVmaze scores
 are live: refreshed when you open a title, and in the background.
 
