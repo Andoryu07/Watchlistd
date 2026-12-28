@@ -55,7 +55,7 @@ async function cinemaCity(only, pause) {
   for (const c of cinemas) {
     const id = `cc-${c.id}`;
     if (only && !only.includes(id)) continue;
-    const info = { id, chain: 'Cinema City', name: clean(c.displayName.split(',')[0]), city: clean(c.addressInfo?.city), lat: c.latitude, lon: c.longitude, buy: 'https://tickets.cinemacity.cz/api/order/{id}?lang=cs' };
+    const info = { id, chain: 'Cinema City', name: clean(c.displayName.split(',')[0]), city: clean(c.addressInfo?.city), lat: c.latitude, lon: c.longitude, buy: `https://www.cinemacity.cz/cz/booking-router/launch/${c.id}/{id}?lang=cs` };
     try {
       const films = new Map();
       const { dates } = await body(`dates/in-cinema/${c.id}/until/${until}?attr=&lang=cs_CZ`);
