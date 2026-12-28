@@ -151,6 +151,24 @@ function withExtras(key, items) {
   return [...items, ...extra.filter((x) => !have.has(x.sourceId))].sort(byDate);
 }
 
+// ---------- Planner settings ----------
+//
+// Your cinemas and ticket prices are kept with the lists, as that's what
+// syncs between devices besides the titles.
+
+const PLANNER = '__planner';
+
+/** { cinemas: [{ id, chain, name }], usual: { std, '3d', imax, … }, club, reduced, inApp } */
+export const plannerPrefs = () => customLists({ all: true }).find((l) => l.key === PLANNER)?.prefs || {};
+
+export function savePlannerPrefs(change) {
+  const all = customLists({ all: true });
+  let rec = all.find((l) => l.key === PLANNER);
+  if (!rec) all.push((rec = { key: PLANNER, hidden: true, prefs: {} }));
+  rec.prefs = { ...rec.prefs, ...change };
+  saveCustom(all);
+}
+
 // ---------- Hand-made lists ----------
 
 /** A new, empty list you fill yourself. Returns it. */
