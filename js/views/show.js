@@ -8,6 +8,7 @@ import {
   factsHTML, trailerHTML, castHTML, recsHTML, bindRecs, previewGate, previewNoteHTML, watchPreviewSave,
 } from '../components/detail.js';
 import { releaseStripHTML, bindRelease, redrawStrip } from '../components/follow.js';
+import { planStripHTML, bindPlanStrip } from '../components/plan.js';
 import { episodeNotifies, toggleEpisode } from '../notify.js';
 import { updateNow, loadTitle, setSeasonSplit } from '../media.js';
 import { isSplit } from '../seasons.js';
@@ -53,6 +54,7 @@ export async function render(root, id) {
       <aside class="detail-side">
         ${toggleButtonsHTML(show)}
         ${releaseStripHTML(show)}
+        ${planStripHTML(show)}
         ${previewNoteHTML(show)}
         ${overviewHTML(show)}
         <section class="card" id="progress-card" hidden>
@@ -81,6 +83,7 @@ export async function render(root, id) {
   bindToggles(root, show, 'shows');
   root.__followChange = () => drawSeasons(); // episode bells follow the show's setting
   bindRelease(root, show, root.__followChange);
+  bindPlanStrip(root, show);
   const flushReview = bindReview(root, show, 'shows');
   let diaryCard = null;
 

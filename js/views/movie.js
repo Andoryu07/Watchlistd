@@ -9,6 +9,7 @@ import {
   factsHTML, trailerHTML, castHTML, recsHTML, bindRecs, previewGate, previewNoteHTML, watchPreviewSave,
 } from '../components/detail.js';
 import { releaseStripHTML, bindRelease } from '../components/follow.js';
+import { planStripHTML, bindPlanStrip } from '../components/plan.js';
 
 export async function render(root, id) {
   if (await previewGate(root, 'movie', id, () => render(root, id))) return undefined;
@@ -34,6 +35,7 @@ export async function render(root, id) {
       <aside class="detail-side">
         ${toggleButtonsHTML(movie)}
         ${releaseStripHTML(movie)}
+        ${planStripHTML(movie)}
         ${previewNoteHTML(movie)}
         ${overviewHTML(movie)}
         ${trailerHTML(movie)}
@@ -51,6 +53,7 @@ export async function render(root, id) {
   clampOverview(root);
   bindToggles(root, movie, 'movies');
   bindRelease(root, movie);
+  bindPlanStrip(root, movie);
   const flushReview = bindReview(root, movie, 'movies');
   let diaryCard = null;
 

@@ -322,6 +322,29 @@ export async function getImdbId(type, sourceId) {
   return (await tmdb(`/${type === 'movie' ? 'movie' : 'tv'}/${id}/external_ids`)).imdb_id || null;
 }
 
+/**
+ * For the cinema planner: { title, date, collection } — the Czech title, the
+ * day it comes to Czech cinemas ('' if not announced) and the series it
+ * belongs to ({ id, name } or null).
+ */
+export async function getCinemaInfo(sourceId) {
+  const m = await tmdb(`/movie/${sourceId.split(':')[1]}`, { language: 'cs-CZ', append_to_response: 'release_dates' });
+  const czech = (m.release_dates?.results || []).find((r) => r.iso_3166_1 === 'CZ')?.release_dates || [];
+  const on = (type) => czech.filter((r) => r.type === type).map((r) => r.release_date.slice(0, 10)).sort()[0];
+  return {
+    title: m.title || '',
+    date: on(3) || on(2) || '', // 3 = in cinemas, 2 = in a few cinemas
+    collection: m.belongs_to_collection ? { id: m.belongs_to_collection.id, name: m.belongs_to_collection.name } : null,
+  };
+}
+
+/** Movies coming to Czech cinemas soon, or there now. */
+export async function upcomingMovies() {
+  const pages = await Promise.all([1, 2].map((page) => tmdb('/movie/upcoming', { region: 'CZ', page })));
+  const seen = new Set();
+  return pages.flatMap((p) => p.results || []).filter((m) => !seen.has(m.id) && seen.add(m.id)).map(listItemOf('movie'));
+}
+
 // ---------- Trending ----------
 
 /** This week's trending movies or shows (TMDB, needs a key). */

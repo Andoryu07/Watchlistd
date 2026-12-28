@@ -158,6 +158,7 @@ export async function carryOver(show, change) {
     const [s, e] = at.split('x').map(Number);
     if (!seasonOf.has(s) || e < seasonOf.get(s).e) seasonOf.set(s, { e, to: Number((moved.get(at) || at).split('x')[0]) });
   }
+  if (show.plan?.season) show.plan.season = seasonOf.get(show.plan.season)?.to || show.plan.season;
   for (const entry of await db.getByIndex('diary', 'mediaId', show.id)) {
     const to = seasonOf.get(entry.season)?.to;
     if (entry.season && to && to !== entry.season) await db.put('diary', { ...entry, season: to });

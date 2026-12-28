@@ -22,6 +22,7 @@ const routes = [
   { pattern: /^\/diary$/, tab: 'diary', load: () => import('./views/diary.js') },
   { pattern: /^\/search$/, tab: 'search', load: () => import('./views/search.js') },
   { pattern: /^\/watchlist$/, tab: 'watchlist', load: () => import('./views/watchlist.js') },
+  { pattern: /^\/planner$/, tab: 'watchlist', load: () => import('./views/planner.js') },
   { pattern: /^\/settings$/, tab: 'settings', load: () => import('./views/settings.js') },
   { pattern: /^\/settings\/(\w+)$/, tab: 'settings', load: () => import('./views/settings.js') },
   { pattern: /^\/stats$/, tab: null, load: () => import('./views/stats.js') },
@@ -49,7 +50,7 @@ function placeholder(rootEl, tab) {
   rootEl.innerHTML = emptyState({ icon: icons.film, title: 'Coming soon' });
 }
 
-const depthOf = (h) => (/^#\/(movie\/|show\/|person\/|genre\/|import\/|stats|achievements)/.test(h) ? 1 : 0);
+const depthOf = (h) => (/^#\/(movie\/|show\/|person\/|genre\/|import\/|stats|achievements|planner)/.test(h) ? 1 : 0);
 
 let swipeFrom = 0; // set by a swipe between tabs: +1 = next tab comes in from the right
 

@@ -12,6 +12,8 @@ import { openLogSheet, watchedBefore } from './log.js';
 import { openAddToList } from './addtolist.js';
 import { openFollowSheet } from './follow.js';
 import * as notify from '../notify.js';
+import { canPlan } from '../planner.js';
+import { planIt, unplan, offerPlan } from './plan.js';
 
 const storeOf = (type) => (type === 'movie' ? 'movies' : 'shows');
 const isWatched = (x) => Boolean(x && (x.watched || x.rating !== null || x.seasons?.some((s) => s.episodes.some((e) => e.watched || e.rating !== null))));
@@ -106,6 +108,7 @@ async function doWatchlist(entry) {
     toast(`Added “${entry.result.title}” to watchlist`);
   }
   haptic();
+  if (entry.own.watchlist) await offerPlan(entry.own);
   return true;
 }
 
@@ -141,6 +144,7 @@ async function openMenu(entry) {
         <button class="menu-item" data-a="watchlist">${icons.bookmark}<span>${entry.own?.watchlist ? 'Remove from watchlist' : 'Add to watchlist'}</span></button>
         <button class="menu-item" data-a="favorite">${icons.heart}<span>${entry.own?.favorite ? 'Remove from favorites' : 'Add to favorites'}</span></button>
         ${canNotify ? `<button class="menu-item" data-a="notify">${follows && r.type === 'movie' ? icons.bellOff : icons.bell}<span>${notifyLabel}</span></button>` : ''}
+        ${r.sourceId && canPlan(target) ? `<button class="menu-item" data-a="plan">${icons.ticket}<span>${entry.own?.plan ? 'Remove from planner' : 'Add to cinema planner'}</span></button>` : ''}
         <button class="menu-item" data-a="lists">${icons.list}<span>Add to a list…</span></button>
         <button class="menu-item" data-a="open">${icons.film}<span>Open</span></button>
       </div>`);
@@ -148,6 +152,19 @@ async function openMenu(entry) {
   });
   if (action === 'open') { location.hash = titleHref(r, entry.own); return false; }
   if (action === 'lists') { await openAddToList(entry.own || r); return false; }
+  if (action === 'plan') {
+    try {
+      if (entry.own?.plan) { await unplan(entry.own); return true; }
+      // A show is only saved once a season is picked
+      const item = entry.own || (r.type === 'movie' ? await addFromSearch(r) : await loadTitle('show', r.sourceId));
+      if (!await planIt(item)) return false;
+      entry.own = item;
+      return true;
+    } catch (err) {
+      toast(err.message);
+      return false;
+    }
+  }
   if (action === 'notify') {
     try {
       if (follows && r.type === 'show') { await openFollowSheet(entry.own); return true; }

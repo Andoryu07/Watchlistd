@@ -313,6 +313,7 @@ function combine(win, other, now) {
   if (!(out.review || '').trim()) out.review = other.review || '';
   if (out.watched) out.watchlist = false;
   else out.watchlist = Boolean(win.watchlist || other.watchlist);
+  if (!out.plan && other.plan) out.plan = other.plan; // on the cinema planner
   if (win.seasons && other.seasons) {
     const theirs = new Map(other.seasons.flatMap((s) => s.episodes.map((e) => [`${s.number}x${e.number}`, e])));
     out.seasons = win.seasons.map((s) => ({

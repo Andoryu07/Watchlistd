@@ -4,6 +4,8 @@ import * as db from '../db.js';
 import { posterCard } from './library.js';
 import { bindQuickActions } from '../components/quick.js';
 import { shelfHTML, bindShelf } from '../components/detail.js';
+import { planned, whenOf, countdown } from '../planner.js';
+import { dayLabel } from '../components/plan.js';
 
 /**
  * Suggestions built from the stored recommendations of titles you rated 8+
@@ -35,6 +37,19 @@ const SORTS = {
   year: { label: 'Year', fn: (a, b) => (b.year ?? 0) - (a.year ?? 0) },
 };
 
+/** The way to the planner: the next thing on it, or what it's for. */
+async function plannerCardHTML() {
+  const { next } = await planned();
+  const x = next[0];
+  const w = x && whenOf(x);
+  return `
+    <a class="pl-link" href="#/planner">
+      <span class="pl-link-art">${next.slice(0, 3).reverse().map((y) => (y.poster ? `<img src="${esc(y.poster)}" alt="">` : `<i>${icons.film}</i>`)).join('') || `<i>${icons.ticket}</i>`}</span>
+      <span class="pl-link-body"><b>Cinema planner</b><span>${x ? `${esc(x.title)}${x.plan.season ? ` S${x.plan.season}` : ''}${w.date ? ` · ${esc(dayLabel(w.date))}${w.time ? ` ${esc(w.time)}` : ''}, ${esc(countdown(w.date))}` : ''}` : 'Plan movies and new seasons, with showtimes'}</span></span>
+      <span class="pl-link-n">${next.length || icons.next}</span>
+    </a>`;
+}
+
 export async function render(root) {
   setTopbar({ title: 'Watchlist', actions: `<button class="icon-btn" id="shuffle" aria-label="Pick something at random">${icons.repeat}</button>` });
   let state = { type: 'all', sort: 'added' };
@@ -57,7 +72,7 @@ export async function render(root) {
 
   if (!all.length) {
     document.getElementById('shuffle').hidden = true;
-    root.innerHTML = emptyState({
+    root.innerHTML = await plannerCardHTML() + emptyState({
       icon: icons.bookmark,
       title: 'Your watchlist is empty',
       text: 'Tap the bookmark next to a search result, or the Watchlist button on a title, to save it for later.',
@@ -68,6 +83,7 @@ export async function render(root) {
   }
 
   root.innerHTML = `
+    ${await plannerCardHTML()}
     <div class="toolbar diary-toolbar">
       <div class="chips" id="w-type">
         <button class="chip" data-type="all">All <span class="count">${all.length}</span></button>

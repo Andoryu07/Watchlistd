@@ -12,6 +12,7 @@ import { openAddToList } from './addtolist.js';
 import { shareTitleCard } from './sharecard.js';
 import { addImdbScores } from '../imdb.js';
 import { showTime, formatMinutes } from '../stats.js';
+import { offerPlan, redrawPlanStrip } from './plan.js';
 import * as db from '../db.js';
 
 const TMDB_IMAGE = /^(https:\/\/image\.tmdb\.org\/t\/p\/)w\d+(\/.+)$/;
@@ -303,6 +304,7 @@ export function bindToggles(root, item, store, onChange = () => {}) {
       }[key];
       toast(msg);
       onChange(key);
+      if (key === 'watchlist' && item.watchlist && await offerPlan(item)) redrawPlanStrip(root, item);
     });
   });
 }
