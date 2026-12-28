@@ -232,7 +232,7 @@ const RECENT_DAYS = 120;
 /** New releases, upcoming titles and running shows: their scores still change daily. */
 export function isActive(item) {
   const since = new Date(Date.now() - RECENT_DAYS * 24 * HOUR).toISOString().slice(0, 10);
-  if (item.type === 'movie') return item.releaseDate ? item.releaseDate >= since : (item.year || 0) >= new Date().getFullYear();
+  if (item.type === 'movie') return item.releaseDate ? item.releaseDate >= since : !item.year || item.year >= new Date().getFullYear();
   return !/^(ended|canceled|cancelled)$/i.test(item.status || '') || (item.lastAired || '') >= since;
 }
 

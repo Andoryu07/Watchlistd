@@ -54,7 +54,7 @@ const releaseOf = (x) => x.releaseDate || x.date || x.raw?.release_date || '';
 /** A movie that isn't out yet (or has no date yet). */
 export function isUnreleased(movie) {
   const d = releaseOf(movie);
-  return d ? d > todayISO() : Boolean(movie.sourceId) && !movie.year;
+  return d ? d > todayISO() : Boolean(movie.sourceId) && (!movie.year || movie.year > new Date().getFullYear());
 }
 
 /** Episodes still to air: [{ season, number, title, airdate }], earliest first. */

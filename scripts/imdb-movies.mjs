@@ -1,5 +1,5 @@
 // An index of movies on IMDb that aren't linked to TMDB, so the app can also
-// find films TMDB doesn't have. Built from IMDb's official datasets
+// find films TMDB doesn't have, also ones still in the making. Built from IMDb's official datasets
 // (https://datasets.imdbws.com) by .github/workflows/imdb-ratings.yml.
 //
 //   node scripts/imdb-movies.mjs out/ --basics F --ratings F [--crew F --names F] [--linked wd-movie.tsv]
@@ -25,6 +25,12 @@ if (!files.basics || !files.ratings) {
 
 /** Fewest votes a title needs to be listed, per IMDb type. */
 const MIN_VOTES = { movie: 5, tvMovie: 5, tvSpecial: 10, video: 10, short: 30, tvShort: 30 };
+/**
+ * Movies in the making have no votes yet: those without a year or from this
+ * year on are listed too.
+ */
+const THIS_YEAR = new Date().getUTCFullYear();
+const inTheMaking = (type, year) => type === 'movie' && (year === '\\N' || Number(year) >= THIS_YEAR);
 const lines = (file) => createInterface({ input: createReadStream(file).pipe(createGunzip()), crlfDelay: Infinity });
 
 const linked = new Set();
@@ -45,7 +51,7 @@ for await (const line of lines(files.basics)) {
   if (!min || adult !== '0') continue;
   const id = Number(tconst.slice(2));
   const v = votes.get(id) || 0;
-  if (v < min || linked.has(id)) continue;
+  if ((v < min && !inTheMaking(type, year)) || linked.has(id)) continue;
   movies.set(id, {
     title, original: original === title ? '' : original, votes: v,
     year: Number(year) || null, minutes: Number(minutes) || null, genres: genres === '\\N' ? '' : genres, directors: '',
