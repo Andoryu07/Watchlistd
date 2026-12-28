@@ -19,26 +19,44 @@ import { todayISO } from './utils.js';
 import { isUnreleased, hasMoreToCome, upcomingEpisodes } from './notify.js';
 
 const SERIES_MS = 14 * 864e5;
-const IN_CINEMAS_DAYS = 100; // how long after its release a movie can still be planned
+const RECENT_DAYS = 35; // how long after it came out something can still be planned
 const storeOf = (item) => (item.type === 'movie' ? 'movies' : 'shows');
 const daysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
 const epSeen = (e) => e.watched || e.rating !== null;
 
-/** Can it go on the planner? Upcoming and recent movies, shows with more to come. */
+// Movies that are out elsewhere but come to Czech cinemas later: id -> true / false, once looked up
+const czechLater = new Map();
+
+/** A movie that came out more than about a month ago. */
+function longOut(movie) {
+  const date = movie.releaseDate || movie.date || '';
+  return date ? date < daysAgo(RECENT_DAYS) : Boolean(movie.year) && movie.year < new Date().getFullYear();
+}
+
+/** Can it go on the planner? Movies to come or out for a month at most, shows with more to come. */
 export function canPlan(item) {
   if (item.plan) return true;
   if (!item.sourceId) return false;
   if (item.type === 'show') return !item.seasons || hasMoreToCome(item);
-  return isUnreleased(item) || (item.releaseDate || item.date || item.raw?.release_date || '') >= daysAgo(IN_CINEMAS_DAYS);
+  return !longOut(item) || czechLater.get(item.sourceId) === true;
 }
 
-/** Seasons you can plan: [{ number, date }]; the next one even if nothing is announced yet. */
+/** Same, but first looks up when a movie that's out elsewhere comes to Czech cinemas. */
+export async function checkCanPlan(item) {
+  if (canPlan(item) || item.type !== 'movie' || czechLater.has(item.sourceId)) return canPlan(item);
+  const date = item.releaseDate || item.date || '';
+  if (date < daysAgo(400) || !item.sourceId?.startsWith('tmdb:') || !hasTmdb()) return false;
+  try { czechLater.set(item.sourceId, (await getCinemaInfo(item.sourceId)).date >= daysAgo(RECENT_DAYS)); } catch { /* offline */ }
+  return canPlan(item);
+}
+
+/** Seasons you can plan, to come or out for a month at most: [{ number, date }]; the next one even if nothing is announced yet. */
 export function plannableSeasons(show) {
-  const today = todayISO();
-  const out = (show.seasons || [])
-    .map((s) => ({ number: s.number, date: s.episodes.map((e) => e.airdate).filter(Boolean).sort()[0] || '', done: s.episodes.length > 0 && s.episodes.every((e) => e.airdate && e.airdate <= today) }))
-    .filter((s) => !s.done || !show.seasons.find((x) => x.number === s.number).episodes.every(epSeen));
-  if (!upcomingEpisodes(show).length && hasMoreToCome(show)) out.push({ number: Math.max(0, ...(show.seasons || []).map((s) => s.number)) + 1, date: '', done: false });
+  const out = (show.seasons || []).map((s) => {
+    const dates = s.episodes.map((e) => e.airdate).filter(Boolean).sort();
+    return { number: s.number, date: dates[0] || '', last: dates.at(-1) || '', seen: s.episodes.length > 0 && s.episodes.every(epSeen) };
+  }).filter((s) => !s.seen && (!s.last || s.last >= daysAgo(RECENT_DAYS)));
+  if (!upcomingEpisodes(show).length && hasMoreToCome(show)) out.push({ number: Math.max(0, ...(show.seasons || []).map((s) => s.number)) + 1, date: '' });
   return out;
 }
 

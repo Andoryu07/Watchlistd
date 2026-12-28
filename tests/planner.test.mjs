@@ -1,5 +1,12 @@
 // The cinema planner: planning, the ring, "see before", showtimes and prices.
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { gzipSync } from 'node:zlib';
+import { bucketOf, pad3 } from '../js/imdbindex.js';
 import { go, inApp, text, sleep } from './helpers.mjs';
 import { ccVersion, csVersion, pageData, priceList } from '../scripts/cinema.mjs';
 
@@ -228,6 +235,78 @@ export const tests = {
     assert.equal(await page.evaluate(async () => (await import('/js/notify.js')).inbox()[0].title), 'Saga Three');
     await inApp(page, async () => (await import('/js/lists.js')).savePlannerPrefs({ alerts: false }));
     assert.deepEqual((await look()).watch, { cinemas: [], movies: [] });
+  },
+
+  async 'tickets by month: every month with a movie, also without prices'({ page, context }) {
+    await outside(context, () => false);
+    const names = await inApp(page, async ({ db, media }) => {
+      const { addPlan } = await import('/js/planner.js');
+      (await import('/js/lists.js')).savePlannerPrefs({ cinemas: [{ id: 'cc-1', chain: 'Cinema City', name: 'Flora' }] }); // no price known
+      const out = [];
+      const now = new Date();
+      for (let i = -1; i < 8; i++) { // last month to seven months from now, two movies each
+        const day = new Date(Date.UTC(now.getFullYear(), now.getMonth() + i, 28)).toISOString().slice(0, 10);
+        out.push(new Date(`${day}T12:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }));
+        for (const n of [1, 2]) { const m = media.newMovie({ title: `M${i} ${n}`, sourceId: null, releaseDate: day, year: Number(day.slice(0, 4)) }); await db.put('movies', m); await addPlan(m); }
+      }
+      return out;
+    });
+    await go(page, '#/planner', 900);
+    const rows = () => page.$$eval('#pl-total dt', (d) => d.map((x) => `${x.textContent}: ${x.nextElementSibling.textContent}`));
+    assert.deepEqual(await rows(), names.map((n) => `${n}: 2 movies`));
+    await page.click('#pl-usual');
+    await page.fill('[data-usual="std"]', '210');
+    await page.press('[data-usual="std"]', 'Tab');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+    assert.deepEqual(await rows(), names.map((n) => `${n}: 2 movies · about 420 Kč`));
+  },
+
+  async 'only new and upcoming titles can be planned, also ones just on IMDb'({ page, context }) {
+    await outside(context);
+    await context.route('https://api.themoviedb.org/3/search/movie**', (route) => json(route, { results: [
+      { id: 50, title: 'Saga Origins', release_date: '2015-05-05' }, { id: 51, title: 'Saga Abroad', release_date: inDays(-120) },
+      { id: 52, title: 'Saga Fresh', release_date: inDays(-20) }, { id: 53, title: 'Saga Later', release_date: '' }] }));
+    await context.route('https://api.themoviedb.org/3/movie/51?**', (route) => json(route, { id: 51, title: 'Saga Abroad', release_date: inDays(-120), release_dates: { results: [{ iso_3166_1: 'CZ', release_dates: [{ type: 3, release_date: `${inDays(8)}T00:00:00.000Z` }] }] } }));
+    await context.route('https://raw.githubusercontent.com/**/imdb-ratings/**', (route) => {
+      const url = route.request().url();
+      if (url.includes('/mi/')) return json(route, { 900: ['Saga Untold', null, null, 'Action', 'Someone', ''] });
+      return url.includes('/m/') ? json(route, [[900, 'Saga Untold', null, 0], [901, 'Saga Later', new Date().getFullYear() + 2, 0], [902, 'Saga of Old', 1950, 80]]) : json(route, {});
+    });
+    await inApp(page, () => localStorage.setItem('tmdbKey', 'test'));
+    await go(page, '#/planner', 600);
+    await page.click('#pl-first');
+    await page.fill('#pt-q', 'saga');
+    await page.waitForSelector('#pt-results li');
+    await page.waitForTimeout(400);
+    const list = await page.$$eval('#pt-results li', (l) => l.map((x) => `${x.querySelector('b').textContent}: ${x.lastElementChild.textContent.trim()}`));
+    assert.deepEqual(list, ['Saga Abroad: Add', 'Saga Fresh: Add', 'Saga Later: Add', 'Saga Untold: Add', 'Saga Origins: Already out', 'Saga of Old: Already out']);
+    await page.click('[data-add="3"]');
+    await page.waitForTimeout(500);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(700);
+    assert.equal(await text(page, '.pl-title'), 'Saga Untold');
+    assert.match(await text(page, '.pl-facts'), /No date announced yet/);
+    // Seasons that aired long ago neither
+    const seasons = await inApp(page, async ({ media }, soon) => {
+      const { plannableSeasons } = await import('/js/planner.js');
+      const show = (status, ...dates) => ({ type: 'show', status, seasons: dates.map((d, i) => ({ number: i + 1, episodes: [{ number: 1, airdate: d, watched: false, rating: null }] })) });
+      return [show('Ended', '2010-01-01', '2011-01-01'), show('Running', '2010-01-01'), show('Running', '2010-01-01', soon)].map((s) => plannableSeasons(s).map((x) => x.number));
+    }, inDays(9));
+    assert.deepEqual(seasons, [[], [2], [2]]);
+  },
+
+  async 'the IMDb index has movies in the making'() {
+    const dir = await mkdtemp(join(tmpdir(), 'imdb-'));
+    const year = new Date().getUTCFullYear();
+    const row = (id, type, title, y, adult = 0) => ['tt' + id, type, title, title, adult, y, '\\N', '\\N', 'Drama'].join('\t');
+    await writeFile(join(dir, 'b.gz'), gzipSync(['tconst', row('0000001', 'movie', 'Zorro Next', '\\N'), row('0000002', 'movie', 'Zorro Soon', year + 1), row('0000003', 'movie', 'Zorro Obscure', 1990), row('0000004', 'movie', 'Zorro Known', 1990), row('0000005', 'short', 'Zorro Short', year + 1), row('0000006', 'movie', 'Zorro Linked', year + 1)].join('\n')));
+    await writeFile(join(dir, 'r.gz'), gzipSync('tconst\ntt0000004\t6.1\t50\n'));
+    await writeFile(join(dir, 'l.tsv'), 'tt0000006\t1');
+    await promisify(execFile)(process.execPath, ['scripts/imdb-movies.mjs', join(dir, 'out'), '--basics', join(dir, 'b.gz'), '--ratings', join(dir, 'r.gz'), '--linked', join(dir, 'l.tsv')], { cwd: new URL('..', import.meta.url) });
+    const found = JSON.parse(await readFile(join(dir, 'out', 'm', `${pad3(bucketOf('zorro'))}.json`), 'utf8'));
+    assert.deepEqual(found.map((r) => [r[1], r[2], r[3]]), [['Zorro Next', null, 0], ['Zorro Soon', year + 1, 0], ['Zorro Known', 1990, 50]]);
+    await rm(dir, { recursive: true });
   },
 
   async 'plans sync, also for a title added on both devices'({ page }) {

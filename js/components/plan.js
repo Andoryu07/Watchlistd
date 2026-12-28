@@ -6,7 +6,7 @@ import { openSheet, toast, icons } from '../ui.js';
 import { esc, formatDate, todayISO, parseISODate } from '../utils.js';
 import { haptic } from '../motion.js';
 import { plannerPrefs, savePlannerPrefs } from '../lists.js';
-import { canPlan, addPlan, removePlan, updatePlan, plannableSeasons, whenOf } from '../planner.js';
+import { canPlan, checkCanPlan, addPlan, removePlan, updatePlan, plannableSeasons, whenOf } from '../planner.js';
 import { allCinemas, myCinemas, showingsOf, LANGS, FORMATS, USUAL, czk } from '../cinema.js';
 import { isUnreleased, ensurePermission } from '../notify.js';
 
@@ -28,7 +28,11 @@ export function planStripHTML(item) {
 
 export function bindPlanStrip(root, item) {
   const btn = root.querySelector('#plan-btn');
-  if (!btn) return;
+  if (!btn) {
+    // Out elsewhere, but maybe not in Czech cinemas yet
+    if (!canPlan(item)) checkCanPlan(item).then((ok) => { if (ok) redrawPlanStrip(root, item); });
+    return;
+  }
   btn.onclick = async () => {
     if (await planIt(item)) redrawPlanStrip(root, item);
   };
@@ -44,6 +48,7 @@ export function redrawPlanStrip(root, item) {
 /** Put a saved title or a preview on the planner, asking which season if needed. Resolves true when added. */
 export async function planIt(item) {
   let season = null;
+  if (!await checkCanPlan(item)) { toast(item.type === 'movie' ? 'It came out more than a month ago' : 'This show has ended'); return false; }
   if (item.type === 'show') {
     const seasons = plannableSeasons(item);
     if (!seasons.length) { toast('No season left to plan'); return false; }

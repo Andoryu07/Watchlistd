@@ -7,7 +7,7 @@ import * as db from '../db.js';
 import { haptic } from '../motion.js';
 import { addFromSearch, titleHref, loadTitle } from '../media.js';
 import { upcomingMovies } from '../api.js';
-import { planned, whenOf, countdown, seeBefore, hiddenCount, updatePlan, enrich } from '../planner.js';
+import { planned, whenOf, countdown, seeBefore, checkCanPlan, hiddenCount, updatePlan, enrich } from '../planner.js';
 import { myCinemas, showingsOf, roughPrice, czk } from '../cinema.js';
 import { planIt, unplan, openShowings, openOwnShowing, openCinemas, openPrices, tagsHTML, dayLabel } from '../components/plan.js';
 import { savePlannerPrefs } from '../lists.js';
@@ -248,6 +248,7 @@ export async function render(root, id = null) {
       suggest: () => (upcoming ||= upcomingMovies()),
       suggestLabel: 'Coming to Czech cinemas',
       has: (r) => Boolean(data.library.get(r.sourceId)?.plan),
+      allowed: checkCanPlan,
       onPick: async (r) => {
         try {
           const item = await db.findBySource(r.type === 'movie' ? 'movies' : 'shows', r.sourceId) || (r.type === 'movie' ? await addFromSearch(r) : await loadTitle('show', r.sourceId));
