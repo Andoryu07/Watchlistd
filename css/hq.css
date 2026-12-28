@@ -15,7 +15,6 @@
   --ink-soft: #a59d8f;
   --line: #f3eee3;
   --shadow: #f3eee3;
-  --dot: rgba(243, 238, 227, 0.08);
   --stamp: #ff6a45;
   --hatch: rgba(0, 0, 0, 0.22);
   --hard: #141210;            /* always-dark ink for text on bright fills */
@@ -70,7 +69,6 @@
   --ink-soft: #6a6356;
   --line: #141210;
   --shadow: #141210;
-  --dot: rgba(20, 18, 16, 0.13);
   --stamp: #e0412b;
   --hatch: rgba(20, 18, 16, 0.16);
   --bg-elev-3: #ddd5c2;
@@ -87,9 +85,6 @@
 /* ---------- Base ---------- */
 html, body { background-color: var(--paper); }
 body {
-  background-image: radial-gradient(var(--dot) 1.1px, transparent 1.4px);
-  background-size: 18px 18px;
-  background-attachment: scroll;
   font-family: var(--font);
 }
 :focus-visible { outline: 3px dashed var(--stamp); outline-offset: 3px; }

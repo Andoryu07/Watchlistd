@@ -69,11 +69,9 @@ export async function renderWrappedImage(w) {
   const ctx = canvas.getContext('2d');
   ctx.textBaseline = 'alphabetic';
 
-  // Background: lime with a dot grid
+  // Background: lime
   ctx.fillStyle = LIME;
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = 'rgba(20,18,16,0.12)';
-  for (let y = 20; y < H; y += 40) for (let x = 20; x < W; x += 40) { ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill(); }
 
   // Header
   ctx.fillStyle = INK;

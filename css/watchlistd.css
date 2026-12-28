@@ -15,8 +15,8 @@
 :root[data-theme="light"] { --marker: color-mix(in srgb, var(--accent) 62%, transparent); }
 
 body {
-  background-image: var(--grain), radial-gradient(var(--dot) 1.1px, transparent 1.4px);
-  background-size: 180px 180px, 18px 18px;
+  background-image: var(--grain);
+  background-size: 180px 180px;
 }
 /* Let the grain show through the top bar until the page scrolls under it */
 body:not(.scrolled):not(.overlay-top) .topbar { background: transparent; }
@@ -800,7 +800,6 @@ body.story-mode .topbar, body.story-mode .tabbar { visibility: hidden; }
 .wr-slide {
   position: absolute; inset: 0; display: none; flex-direction: column; justify-content: center; gap: 14px;
   padding: calc(var(--safe-top, 0px) + 70px) max(24px, calc(50% - 300px)) calc(env(safe-area-inset-bottom, 0px) + 40px);
-  background-image: radial-gradient(var(--wr-dot) 1.6px, transparent 1.7px); background-size: 22px 22px;
   overflow-y: auto;
 }
 .wr-slide.active { display: flex; }
@@ -813,12 +812,12 @@ body.story-mode .topbar, body.story-mode .tabbar { visibility: hidden; }
 @keyframes wr-in { from { opacity: 0; transform: translateY(26px) scale(0.97); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .wr-slide.active > * { animation: none; } }
 
-.wr-lime { background-color: #c6f432; color: #141210; --wr-dot: rgba(20,18,16,.12); --wr-card: #f3eee3; }
-.wr-ink { background-color: #141210; color: #f3eee3; --wr-dot: rgba(243,238,227,.08); --wr-card: #201e1a; }
-.wr-paper { background-color: #f3eee3; color: #141210; --wr-dot: rgba(20,18,16,.08); --wr-card: #fffdf8; }
-.wr-blue { background-color: #4257e8; color: #fff; --wr-dot: rgba(255,255,255,.12); --wr-card: #2f42c4; }
-.wr-stamp { background-color: #e0412b; color: #fff; --wr-dot: rgba(255,255,255,.12); --wr-card: #b9311f; }
-.wr-pink { background-color: #ff8fc7; color: #141210; --wr-dot: rgba(20,18,16,.1); --wr-card: #ffd2e8; }
+.wr-lime { background-color: #c6f432; color: #141210; --wr-card: #f3eee3; }
+.wr-ink { background-color: #141210; color: #f3eee3; --wr-card: #201e1a; }
+.wr-paper { background-color: #f3eee3; color: #141210; --wr-card: #fffdf8; }
+.wr-blue { background-color: #4257e8; color: #fff; --wr-card: #2f42c4; }
+.wr-stamp { background-color: #e0412b; color: #fff; --wr-card: #b9311f; }
+.wr-pink { background-color: #ff8fc7; color: #141210; --wr-card: #ffd2e8; }
 
 .wr-progress { position: absolute; z-index: 2; top: calc(var(--safe-top, 0px) + 14px); left: 16px; right: 64px; display: flex; gap: 5px; }
 .wr-progress span { flex: 1; height: 5px; border-radius: 3px; background: rgba(128,128,128,.35); overflow: hidden; }

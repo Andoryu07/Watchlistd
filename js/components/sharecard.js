@@ -63,8 +63,6 @@ export async function renderTitleCard(item) {
     ctx.drawImage(backdrop, (W - backdrop.width * sc) / 2, (H - backdrop.height * sc) / 2, backdrop.width * sc, backdrop.height * sc);
     ctx.restore();
   }
-  ctx.fillStyle = 'rgba(243,238,227,0.08)';
-  for (let y = 20; y < H; y += 40) for (let x = 20; x < W; x += 40) { ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill(); }
 
   box(ctx, 60, 60, W - 120, H - 120, { fill: PAPER, r: 40, shadow: 14, line: 8 });
 
