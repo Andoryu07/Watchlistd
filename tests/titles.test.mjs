@@ -127,6 +127,25 @@ export const tests = {
     assert.match(await text(page, '.hero-meta'), /^2023– · Asahi Broadcasting 0, Asahi Broadcasting 1 \+28 · Returning Series · 2 seasons, 25 episodes$/);
   },
 
+  async 'shows say how long they take to watch'({ page }) {
+    const r = await page.evaluate(async () => {
+      const { showTime } = await import('/js/stats.js');
+      const ep = (runtime, o = {}) => ({ number: 1, airdate: '2020-01-01', runtime, rating: null, watched: false, ...o });
+      const show = (episodes, runtime = null) => ({ runtime, seasons: [{ number: 1, episodes }] });
+      return [
+        showTime(show([ep(60), ep(30, { watched: true }), ep(45, { airdate: '2999-01-01' })])),
+        showTime(show([ep(60), ep(null), ep(30, { rating: 8 })])),
+        showTime(show([ep(null), ep(null)], 24)), showTime(show([ep(null)])), showTime(show([])),
+      ];
+    });
+    assert.deepEqual(r, [{ total: 90, left: 60, about: false }, { total: 135, left: 105, about: true }, { total: 48, left: 48, about: true }, null, null]);
+    const ids = await seed(page);
+    await go(page, `#/show/${ids.show}`, 900);
+    assert.match(await text(page, '.hero-meta'), /2 seasons, 20 episodes · about 15h 40m total$/);
+    assert.match(await text(page, '#ep-summary'), /Time left ?2h 21m\/16h/);
+    assert.match(await text(page, '.facts'), /Watch it all in ?About 15h 40m/);
+  },
+
   async 'a backdrop isn\'t left faded out by the previous page'({ page }) {
     const ids = await inApp(page, async ({ db, media }) => {
       const out = [];

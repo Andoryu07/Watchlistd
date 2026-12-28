@@ -173,6 +173,19 @@ export function ratingDistribution(events) {
   return counts;
 }
 
+/**
+ * How long a show takes to watch: { total, left, about } in minutes, for the
+ * episodes that have aired. Episodes of unknown length count as the show's
+ * usual length (`about` is true then). Null when no length is known at all.
+ */
+export function showTime(show, today = new Date().toISOString().slice(0, 10)) {
+  const aired = (show.seasons || []).flatMap((s) => s.episodes).filter((e) => !e.airdate || e.airdate <= today);
+  const usual = average(aired.map((e) => e.runtime || null)) ?? show.runtime ?? null;
+  if (!aired.length || !usual) return null;
+  const sum = (list) => Math.round(list.reduce((n, e) => n + (e.runtime || usual), 0));
+  return { total: sum(aired), left: sum(aired.filter((e) => !e.watched && e.rating === null)), about: aired.some((e) => !e.runtime) };
+}
+
 export function formatMinutes(min) {
   const m = Math.round(min);
   if (m < 60) return `${m}m`;

@@ -11,6 +11,7 @@ import { releaseStripHTML, bindRelease, redrawStrip } from '../components/follow
 import { episodeNotifies, toggleEpisode } from '../notify.js';
 import { updateNow, loadTitle, setSeasonSplit } from '../media.js';
 import { isSplit } from '../seasons.js';
+import { showTime, formatMinutes } from '../stats.js';
 import { episodeUrl } from '../imdb.js';
 import { bindRating } from '../components/rate.js';
 import { renderGraph } from '../components/graph.js';
@@ -37,11 +38,13 @@ export async function render(root, id) {
 
   const years = show.year ? (show.endYear && show.endYear !== show.year ? `${show.year}–${show.endYear}` : `${show.year}${show.endYear ? '' : '–'}`) : '';
   const epCount = show.seasons.reduce((n, s) => n + s.episodes.length, 0);
+  const time = showTime(show, todayISO());
   const meta = [
     years,
     shortNames(show.network?.split(', ')), // anime can list dozens of local stations
     esc(show.status || ''),
     show.seasons.length ? `${show.seasons.length} season${show.seasons.length === 1 ? '' : 's'}, ${epCount} episodes` : '',
+    time ? `${time.about ? 'about ' : ''}${formatMinutes(time.total)} total` : '',
   ].filter(Boolean).join(' · ');
 
   root.innerHTML = `
@@ -86,6 +89,15 @@ export async function render(root, id) {
   const source = show.publicRating?.source || (show.sourceId?.startsWith('tvmaze') ? 'TVmaze' : 'TMDB');
 
   // ---------- Summary ----------
+  /** Hours left while you're watching it, the whole length otherwise. */
+  function timeCell() {
+    const t = showTime(show, todayISO());
+    if (!t) return '';
+    const short = (min) => (min < 600 ? formatMinutes(min) : `${Math.round(min / 60)}h`);
+    const going = t.left > 0 && t.left < t.total;
+    return `<div><span class="label">${going ? 'Time left' : 'Watch time'}</span><div class="big">${short(going ? t.left : t.total)}${going ? `<span class="faint">/${short(t.total)}</span>` : ''}</div></div>`;
+  }
+
   function drawSummary() {
     const all = show.seasons.flatMap((s) => s.episodes);
     const rated = all.filter((e) => e.rating !== null);
@@ -98,7 +110,8 @@ export async function render(root, id) {
       ${pubAvg !== null ? `<div><span class="label">${esc(source)} avg</span><div class="big">${scoreHTML(pubAvg)}</div></div>` : ''}
       ${imdbAvg !== null ? `<div><span class="label">IMDb avg</span><div class="big">${scoreHTML(imdbAvg)}</div></div>` : ''}
       <div><span class="label">Rated</span><div class="big">${rated.length}<span class="faint">/${all.length}</span></div></div>
-      <div><span class="label">Watched</span><div class="big">${seen}<span class="faint">/${all.length}</span></div></div>` : '';
+      <div><span class="label">Watched</span><div class="big">${seen}<span class="faint">/${all.length}</span></div></div>
+      ${timeCell()}` : '';
     const bar = root.querySelector('#ep-progress');
     root.querySelector('#progress-card').hidden = !all.length;
     bar.querySelector('i').style.width = all.length ? `${(seen / all.length) * 100}%` : '0%';

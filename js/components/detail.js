@@ -11,6 +11,7 @@ import { stickersHTML } from './stickers.js';
 import { openAddToList } from './addtolist.js';
 import { shareTitleCard } from './sharecard.js';
 import { addImdbScores } from '../imdb.js';
+import { showTime, formatMinutes } from '../stats.js';
 import * as db from '../db.js';
 
 const TMDB_IMAGE = /^(https:\/\/image\.tmdb\.org\/t\/p\/)w\d+(\/.+)$/;
@@ -460,6 +461,11 @@ export function factsHTML(item) {
     add('Created by', (item.createdBy || []).join(', '), 'Creator');
     add('Seasons', item.seasons?.length ? `${item.seasons.length} · ${eps} episodes` : '');
     add('Episode length', hm(item.runtime));
+    const time = showTime(item);
+    if (time) {
+      const days = time.total / 1440;
+      add('Watch it all in', `${time.about ? 'About ' : ''}${formatMinutes(time.total)}${days >= 1 ? ` (${days.toFixed(1)} days non-stop)` : ''}`);
+    }
     add('Language', item.language);
   }
   if (item.publicRating) {
