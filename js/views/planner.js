@@ -206,25 +206,34 @@ export async function render(root, id = null) {
     }
   }
 
-  /** Tickets per month: picked showings with their price, the rest roughly. */
+  /**
+   * Tickets per month: picked showings with their price, the rest roughly.
+   * Every month with a movie still to see is listed, also without a price;
+   * ones you've seen count along in those months and in this one.
+   */
   async function total() {
     rough ??= await roughPrice();
     const box = root.querySelector('#pl-total');
     if (!box) return;
     const months = new Map();
-    for (const x of data.next.filter((y) => y.type === 'movie')) {
-      const { date } = whenOf(x);
-      if (!date) continue;
-      const key = (date < todayISO() ? todayISO() : date).slice(0, 7);
+    const count = (x, todo) => {
+      const key = whenOf(x).date.slice(0, 7);
+      if (!todo && !months.has(key) && key !== todayISO().slice(0, 7)) return;
       const price = x.plan.showing?.price || rough;
-      const m = months.get(key) || { n: 0, sum: 0, all: true };
-      months.set(key, { n: m.n + 1, sum: m.sum + (price?.value || 0), all: m.all && Boolean(price) });
-    }
-    const rows = [...months].sort((a, b) => a[0].localeCompare(b[0])).filter(([, m]) => m.sum).slice(0, 6);
+      const m = months.get(key) || { n: 0, sum: 0, unpriced: 0 };
+      months.set(key, { n: m.n + 1, sum: m.sum + (price?.value || 0), unpriced: m.unpriced + (price ? 0 : 1) });
+    };
+    const movies = (list) => list.filter((x) => x.type === 'movie');
+    movies(data.next).forEach((x) => count(x, true));
+    movies(data.done).forEach((x) => count(x, false));
+    const rows = [...months].sort((a, b) => (a[0] || '9').localeCompare(b[0] || '9'));
+    const name = (key) => (key ? parseISODate(`${key}-01`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'No date yet');
     box.innerHTML = rows.length ? `
       <section class="card"><h2 class="card-title">Tickets by month</h2>
-        <dl class="facts">${rows.map(([k, m]) => `<dt>${esc(parseISODate(`${k}-01`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</dt><dd>${m.n} movie${m.n === 1 ? '' : 's'} · ${m.all ? 'about' : 'at least'} ${esc(czk(m.sum))}</dd>`).join('')}</dl>
+        <dl class="facts">${rows.map(([k, m]) => `<dt>${esc(name(k))}</dt><dd>${m.n} movie${m.n === 1 ? '' : 's'}${m.sum ? ` · ${m.unpriced ? 'at least' : 'about'} ${esc(czk(m.sum))}` : ''}</dd>`).join('')}</dl>
+        ${rows.some(([, m]) => m.unpriced) ? `<p class="small faint">Some movies have no price yet. Enter what you usually pay to see the cost.</p><button class="btn btn-sm" id="pl-usual">${icons.ticket} Ticket prices</button>` : ''}
       </section>` : '';
+    box.querySelector('#pl-usual')?.addEventListener('click', async () => { await openPrices(); rough = null; if (!gone) total(); });
   }
 
   // ---------- Adding ----------
