@@ -11,7 +11,7 @@ on:
     - cron: '41 */3 * * *'
   push:
     branches: [main]
-    paths: [scripts/cinema.mjs, .github/workflows/cinema.yml]
+    paths: [scripts/cinema.mjs, js/imdbindex.js, .github/workflows/cinema.yml]
   workflow_dispatch:
 
 permissions:

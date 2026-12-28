@@ -3,8 +3,10 @@
 // (.github/workflows/cinema.yml) publishes a small file per cinema a few
 // times a day; the format is described in scripts/cinema.mjs.
 
-import { plain } from './imdbindex.js';
+import { bareTitle } from './imdbindex.js';
 import { plannerPrefs } from './lists.js';
+
+export { bareTitle };
 
 const BASE = 'https://raw.githubusercontent.com/Andoryu07/Watchlistd/cinema/';
 const KEEP_MS = 30 * 60e3;
@@ -32,6 +34,9 @@ function load(path) {
   return file;
 }
 
+/** Download the programmes anew the next time they're needed. */
+export const forgetProgrammes = () => files.clear();
+
 /** All cinemas: [{ id, chain, name, city, buy, prices }]. */
 export const allCinemas = async () => (await load('index.json')).cinemas;
 
@@ -39,14 +44,6 @@ export const allCinemas = async () => (await load('index.json')).cinemas;
 export const myCinemas = () => plannerPrefs().cinemas || [];
 
 // ---------- Finding a movie in a programme ----------
-
-// Extra words cinemas put after a title: versions have their own entries.
-const VERSION = /\s+(ukr|ua|ua zneni|3d|2d|imax|4dx|dabing|titulky|infinity vision|predpremiera|specialni projekce|extended|prodlouzena verze)$/;
-export function bareTitle(t) {
-  let s = plain(t);
-  for (let next; (next = s.replace(VERSION, '')) !== s && next;) s = next;
-  return s;
-}
 
 /** The programme's entries for a movie: same title (English, original or Czech), about the same time. */
 export function findFilms(films, movie) {

@@ -1,7 +1,7 @@
 // Programmes of the Czech cinemas for the planner, as small files:
 //
 //   index.json       { updatedAt, cinemas: [{ id, chain, name, city, lat, lon, buy, prices }] }
-//   c/<id>.json      { updatedAt, prices, films: [{ t: [titles], d: premiere, len, url, s: [[start, id, language, formats]] }] }
+//   c/<id>.json      { updatedAt, prices, films: [{ t: [titles], k: [plain titles], d: premiere, len, url, s: [[start, id, language, formats]] }] }
 //
 //   node scripts/cinema.mjs <output folder> [--previous <folder>] [--only cc-1035,cs-hradec]
 //
@@ -14,6 +14,7 @@
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { bareTitle } from '../js/imdbindex.js';
 
 const CC = 'https://www.cinemacity.cz/cz/data-api-service/v1/quickbook/10101';
 const CS = 'https://cinestar.cz';
@@ -211,7 +212,7 @@ async function main() {
       if (!doc) continue;
     } else {
       for (const f of films) f.s.sort((a, b) => a[0].localeCompare(b[0]));
-      doc = { updatedAt: new Date().toISOString(), prices: prices || (await old(file))?.prices || null, films: films.filter((f) => f.s.length) };
+      doc = { updatedAt: new Date().toISOString(), prices: prices || (await old(file))?.prices || null, films: films.filter((f) => f.s.length).map((f) => ({ ...f, k: [...new Set(f.t.map(bareTitle))] })) };
       fresh++;
       console.log(`${info.id} ${info.name}: ${doc.films.length} films, ${doc.films.reduce((n, f) => n + f.s.length, 0)} showings${prices ? `, adult ${prices.basic.adult.std.join('/')} CZK` : ''}`);
     }
