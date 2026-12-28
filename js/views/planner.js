@@ -10,6 +10,9 @@ import { upcomingMovies } from '../api.js';
 import { planned, whenOf, countdown, seeBefore, hiddenCount, updatePlan, enrich } from '../planner.js';
 import { myCinemas, showingsOf, roughPrice, czk } from '../cinema.js';
 import { planIt, unplan, openShowings, openOwnShowing, openCinemas, openPrices, tagsHTML, dayLabel } from '../components/plan.js';
+import { savePlannerPrefs } from '../lists.js';
+import { ensurePermission } from '../notify.js';
+import { alertsOn } from '../cinemawatch.js';
 import { openPickTitle } from '../components/picktitle.js';
 import { openLogSheet } from '../components/log.js';
 import { mountRing } from '../components/ring.js';
@@ -20,7 +23,9 @@ const KIND = { premiere: 'In Czech cinemas', release: 'Comes out', season: 'Star
 /** Short label on the card's stub. */
 const stubDate = (w) => (w.date ? dayLabel(w.date) : 'No date yet');
 
-export async function render(root) {
+/** `id`: the title to put in front (from a notification). */
+export async function render(root, id = null) {
+  if (id) sessionStorage.setItem(FRONT_KEY, id);
   setTopbar({ title: 'Planner', back: true, actions: `<button class="icon-btn" id="pl-settings" aria-label="Cinemas and prices">${icons.pin}</button><button class="icon-btn" id="pl-add" aria-label="Add to planner">${icons.plus}</button>` });
   let data = await planned();
   let ring = null;
@@ -197,7 +202,7 @@ export async function render(root) {
       el.innerHTML = `<b>${showings.length} showing${showings.length === 1 ? '' : 's'}</b>${places > 1 ? ` at ${places} cinemas` : ` at ${esc(first.chain)} ${esc(first.name)}`}, first ${esc(dayLabel(first.at.slice(0, 10)))} ${esc(first.at.slice(11))}${cheapest ? `. Tickets ${cheapest.source === 'list' ? 'from' : 'about'} ${esc(czk(cheapest.value))}` : ''}.`;
       root.querySelector('#pl-ticket').classList.add('on-sale');
     } else {
-      el.textContent = failed ? 'The showtimes couldn\'t be loaded right now.' : 'Not on the programme at your cinemas yet.';
+      el.textContent = failed ? 'The showtimes couldn\'t be loaded right now.' : `Not on the programme at your cinemas yet.${alertsOn() ? ' You\'ll be told when it is.' : ''}`;
     }
   }
 
@@ -249,7 +254,9 @@ export async function render(root) {
     const what = await openSheet((sheet, close) => {
       sheet.insertAdjacentHTML('beforeend', `<h2>Planner</h2><div class="menu">
         <button class="menu-item" data-a="cinemas">${icons.pin}<span>My cinemas</span></button>
-        <button class="menu-item" data-a="prices">${icons.ticket}<span>Ticket prices</span></button></div>`);
+        <button class="menu-item" data-a="prices">${icons.ticket}<span>Ticket prices</span></button></div>
+        <label class="check pl-alerts"><input type="checkbox" id="pl-alerts" ${alertsOn() ? 'checked' : ''}><span><b>Tell me when showtimes are out</b><br><small class="faint">When a planned movie first appears at your cinemas</small></span></label>`);
+      sheet.querySelector('#pl-alerts').onchange = (e) => { savePlannerPrefs({ alerts: e.target.checked }); if (e.target.checked) ensurePermission(); };
       sheet.querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => close(b.dataset.a); });
     });
     if (!what) return;

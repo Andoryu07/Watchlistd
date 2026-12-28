@@ -8,7 +8,7 @@ import { haptic } from '../motion.js';
 import { plannerPrefs, savePlannerPrefs } from '../lists.js';
 import { canPlan, addPlan, removePlan, updatePlan, plannableSeasons, whenOf } from '../planner.js';
 import { allCinemas, myCinemas, showingsOf, LANGS, FORMATS, USUAL, czk } from '../cinema.js';
-import { isUnreleased } from '../notify.js';
+import { isUnreleased, ensurePermission } from '../notify.js';
 
 /** "Thu 17 Dec" (with the year if it isn't this one). */
 export const dayLabel = (date) => formatDate(date, { weekday: 'short', day: 'numeric', month: 'short', year: parseISODate(date).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
@@ -203,6 +203,7 @@ export function openCinemas() {
     sheet.querySelectorAll('[data-id]').forEach((box) => {
       box.onchange = () => {
         if (box.checked) picked.add(box.dataset.id); else picked.delete(box.dataset.id);
+        if (box.checked) ensurePermission(); // for "showtimes are out"
         savePlannerPrefs({ cinemas: all.filter((c) => picked.has(c.id)).map(({ id, chain, name }) => ({ id, chain, name })) });
       };
     });

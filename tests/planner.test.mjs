@@ -9,7 +9,7 @@ const inDays = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10
 const PRICES = { basic: { adult: { std: [199, 239], deluxe: [279, 319] }, reduced: { std: [169, 209] } }, club: { adult: { std: [179, 219] } }, hit: 20, d3: 30, event: 50 };
 
 /** TMDB (a series of three, the third not out yet) and two cinemas. */
-async function outside(context) {
+async function outside(context, on = () => true) {
   await context.route('https://api.themoviedb.org/**', (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.includes('/collection/')) return json(route, { id: 9, name: 'Saga', parts: [['Saga Three', inDays(10), 3], ['Saga One', '2010-01-01', 1], ['Saga Two', '2015-01-01', 2], ['Saga Four', '', 4]].map(([title, release_date, id]) => ({ id, title, release_date })) });
@@ -24,7 +24,7 @@ async function outside(context) {
     const s = file.includes('cs-a')
       ? [[`${inDays(5)}T18:00`, '11', 'dub', '3d hit'], [`${inDays(5)}T20:30`, '12', 'sub', ''], [`${inDays(-3)}T20:30`, '13', 'sub', '']]
       : [[`${inDays(6)}T19:00`, '21', 'sub', 'imax']];
-    return json(route, { prices: file.includes('cs-a') ? PRICES : null, films: [{ t: ['Sága: část třetí'], d: inDays(5), len: 120, url: '', s }, { t: ['Saga One'], d: inDays(5), len: 90, url: '', s: [[`${inDays(5)}T10:00`, '99', 'dub', '']] }] });
+    return json(route, { prices: file.includes('cs-a') ? PRICES : null, films: !on(file) ? [] : [{ t: ['Sága: část třetí'], d: inDays(5), len: 120, url: '', s }, { t: ['Saga One'], d: inDays(5), len: 90, url: '', s: [[`${inDays(5)}T10:00`, '99', 'dub', '']] }] });
   });
 }
 
@@ -168,6 +168,66 @@ export const tests = {
     // Club member buying in the app
     const value = await inApp(page, async (_, p) => { const c = await import('/js/cinema.js'); return [c.priceOf(p, ['hit'], { club: true, inApp: true }).value, c.priceOf(p, [], { reduced: true }).value, c.priceOf(null, ['3d'], {})]; }, PRICES);
     assert.deepEqual(value, [199, 209, null]);
+  },
+
+  async 'showtimes that come out later are news, ones already on are not'({ page, context }) {
+    const programme = { 'c/cs-a.json': false, 'c/cc-1.json': false };
+    await outside(context, (file) => programme[file]);
+    const ids = await add(page);
+    const look = () => page.evaluate(async () => { const c = await import('/js/cinema.js'); c.forgetProgrammes(); return (await import('/js/cinemawatch.js')).checkShowtimes(); });
+    const inbox = () => page.evaluate(async () => (await import('/js/notify.js')).inbox());
+    const prefs = (p) => inApp(page, async (_, x) => (await import('/js/lists.js')).savePlannerPrefs(x), p);
+    await prefs({ cinemas: [{ id: 'cs-a', chain: 'CineStar', name: 'Anděl' }, { id: 'cc-1', chain: 'Cinema City', name: 'Flora' }] });
+    assert.equal(await look(), 0, 'nothing on yet');
+    programme['c/cs-a.json'] = programme['c/cc-1.json'] = true;
+    assert.equal(await look(), 1);
+    const [news] = await inbox();
+    assert.equal(news.title, 'Saga Three');
+    assert.match(news.text, /^Showtimes are out at CineStar Anděl and 1 more cinema\. First one: .*, 18:00$/);
+    assert.equal(await look(), 0, 'only once');
+    // Tapping it: the planner with that movie in front
+    await inApp(page, async ({ db }) => { const p = await import('/js/planner.js'); const m = (await db.getAll('movies')).find((x) => x.title === 'Later'); await p.updatePlan(m, { showing: { own: true, at: '2020-01-01', formats: [] } }); });
+    await go(page, '#/notifications', 700);
+    await page.click('.notif[data-key]');
+    await page.waitForSelector('.wheel-card');
+    await sleep(500);
+    assert.equal(await text(page, '.pl-title'), 'Saga Three');
+    // Planned again while it's already on: not news. Other cinemas: neither.
+    const replan = () => inApp(page, async ({ db }, id) => { const p = await import('/js/planner.js'); const m = await db.get('movies', id); await p.removePlan(m); await (await import('/js/cinemawatch.js')).checkShowtimes(); await p.addPlan(m); }, ids.saga);
+    await replan();
+    assert.equal(await look(), 0);
+    assert.equal((await stored(page, 'movies', ids.saga)).plan.wasOn, true);
+    await prefs({ cinemas: [{ id: 'cs-a', chain: 'CineStar', name: 'Anděl' }] });
+    assert.equal(await look(), 0);
+    assert.equal((await inbox()).length, 1);
+  },
+
+  async 'Android: the background check gets what to look for, and its finds land in the inbox'({ page, context, base }) {
+    await outside(context, () => false);
+    await context.addInitScript(() => {
+      window.phone = { watch: null, found: [] };
+      window.Capacitor = { isNativePlatform: () => true, addListener: () => {}, nativePromise: async (plugin, method, o) => {
+        if (plugin === 'CinemaWatch' && method === 'watch') window.phone.watch = o;
+        if (plugin === 'CinemaWatch' && method === 'take') return { found: window.phone.found.splice(0) };
+        if (method === 'checkPermissions') return { display: 'denied' };
+        return {};
+      } };
+    });
+    await page.goto(`${base}?native#/library`);
+    const ids = await add(page);
+    await inApp(page, async () => (await import('/js/lists.js')).savePlannerPrefs({ cinemas: [{ id: 'cs-a', chain: 'CineStar', name: 'Anděl' }] }));
+    const look = () => page.evaluate(async () => { const n = await (await import('/js/cinemawatch.js')).checkShowtimes(); return { n, watch: window.phone.watch }; });
+    const { watch } = await look();
+    assert.deepEqual(watch.cinemas, [{ id: 'cs-a', name: 'CineStar Anděl' }]);
+    assert.deepEqual(watch.movies.find((m) => m.id === ids.saga), { id: ids.saga, title: 'Saga Three', names: ['saga three', 'saga cast treti'], date: inDays(5) });
+    assert.equal(watch.movies.length, 3, 'movies only');
+    await page.evaluate((id) => { window.phone.found = [{ id, at: new Date().toISOString(), text: 'Showtimes are out at CineStar Anděl' }]; }, ids.saga);
+    const after = await look();
+    assert.equal(after.n, 1);
+    assert.ok(!after.watch.movies.some((m) => m.id === ids.saga), 'no longer looked for');
+    assert.equal(await page.evaluate(async () => (await import('/js/notify.js')).inbox()[0].title), 'Saga Three');
+    await inApp(page, async () => (await import('/js/lists.js')).savePlannerPrefs({ alerts: false }));
+    assert.deepEqual((await look()).watch, { cinemas: [], movies: [] });
   },
 
   async 'plans sync, also for a title added on both devices'({ page }) {

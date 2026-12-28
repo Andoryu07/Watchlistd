@@ -32,8 +32,8 @@ export const tests = {
   async 'home screen shortcuts map to pages'({ page }) {
     const r = await page.evaluate(async () => {
       const { shortcutTarget } = await import('/js/native.js');
-      return ['watchlistd://open/search', 'watchlistd://open/diary', 'watchlistd://open/evil', 'https://x.y/open/search'].map(shortcutTarget);
+      return ['watchlistd://open/search', 'watchlistd://open/diary', 'watchlistd://open/evil', 'https://x.y/open/search', 'watchlistd://open/planner/m1abc', 'watchlistd://open/search/x'].map(shortcutTarget);
     });
-    assert.deepEqual(r, ['#/search', '#/diary', null, null]);
+    assert.deepEqual(r, ['#/search', '#/diary', null, null, '#/planner/m1abc', '#/search']);
   },
 };

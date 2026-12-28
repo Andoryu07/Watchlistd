@@ -9,6 +9,7 @@
 //     info,                movies: { title, date, collection } (Czech title and premiere, TMDB series)
 //     series, seriesAt,    earlier movies of the series
 //     add, hide,           "see before": titles you added, ids you took out
+//     wasOn,               it was already at your cinemas when you planned it
 //     showing,             the showing you picked (see cinema.js), or { at, name } you typed in
 //   }
 

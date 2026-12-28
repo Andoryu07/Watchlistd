@@ -114,6 +114,10 @@ few times a day by `.github/workflows/cinema.yml` and published on the
 plus surcharges). Cinema City doesn't publish prices, so you enter what you
 usually pay.
 
+The first time a planned movie appears at your cinemas you're told so: in the
+inbox behind the bell, and on Android with a phone notification from a check
+that runs every few hours, also while the app is closed.
+
 ## Updates
 
 Settings → Updates shows the installed version, checks for a new one and has

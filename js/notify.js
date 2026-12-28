@@ -189,6 +189,17 @@ export async function upcoming() {
 export const inbox = () => read(INBOX_KEY, []);
 export const unreadCount = () => inbox().filter((x) => !x.read).length;
 
+/** Put something in the inbox, once per `key`. False if it's been there already. */
+export function addToInbox(entry) {
+  const delivered = read(DELIVERED_KEY, []);
+  const box = inbox();
+  if (delivered.includes(entry.key) || box.some((x) => x.key === entry.key)) return false;
+  write(INBOX_KEY, [{ ...entry, read: false }, ...box].sort((a, b) => b.at.localeCompare(a.at)).slice(0, INBOX_MAX));
+  write(DELIVERED_KEY, [...delivered, entry.key].slice(-2000));
+  changed();
+  return true;
+}
+
 export function markRead(key) {
   write(INBOX_KEY, inbox().map((x) => (!key || x.key === key ? { ...x, read: true } : x)));
   changed();

@@ -45,7 +45,7 @@ export async function render(root) {
             <span class="notif-body"><b>${esc(x.title)}</b><span>${esc(x.text)}</span><small class="faint">${esc(ago(x.at))}</small></span>
             ${x.read ? '' : '<span class="notif-dot" aria-label="New"></span>'}
           </a></li>`).join('')}</ul>`
-          : `<div class="notif-empty">${icons.bell}<p><b>Nothing new yet.</b> When a movie you follow comes out or a new episode airs, it shows up here${isNative ? ' and as a phone notification' : ''}.</p></div>`}
+          : `<div class="notif-empty">${icons.bell}<p><b>Nothing new yet.</b> When a movie you follow comes out or a new episode airs, it shows up here${isNative ? ' and as a phone notification' : ''}. So do showtimes of movies on your <a class="link" href="#/planner">planner</a>.</p></div>`}
       </section>
 
       <section class="notif-section">

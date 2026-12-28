@@ -22,6 +22,7 @@ const routes = [
   { pattern: /^\/diary$/, tab: 'diary', load: () => import('./views/diary.js') },
   { pattern: /^\/search$/, tab: 'search', load: () => import('./views/search.js') },
   { pattern: /^\/watchlist$/, tab: 'watchlist', load: () => import('./views/watchlist.js') },
+  { pattern: /^\/planner\/([\w-]+)$/, tab: 'watchlist', load: () => import('./views/planner.js') },
   { pattern: /^\/planner$/, tab: 'watchlist', load: () => import('./views/planner.js') },
   { pattern: /^\/settings$/, tab: 'settings', load: () => import('./views/settings.js') },
   { pattern: /^\/settings\/(\w+)$/, tab: 'settings', load: () => import('./views/settings.js') },
@@ -247,6 +248,9 @@ Promise.all([import('./notify.js'), import('./components/bell.js')]).then(([noti
   notify.startNotifications();
   bell.updateBell();
 }).catch((err) => console.warn('Notifications unavailable', err));
+
+// Showtimes of planned movies at your cinemas
+import('./cinemawatch.js').then((watch) => watch.startCinemaWatch()).catch((err) => console.warn('Showtime alerts unavailable', err));
 
 import('./sync.js').then((sync) => {
   sync.startAutoSync();

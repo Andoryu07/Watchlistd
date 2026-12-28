@@ -1133,3 +1133,4 @@ button.hero-ring:active { transform: scale(0.93); }
 .pl-foot { margin-top: 16px; }
 .pl-sheet-prices .atl-name { white-space: normal; line-height: 1.3; }
 .pl-usual { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin-top: 8px; }
+.pl-alerts { margin-top: 10px; padding-top: 12px; border-top: 2px dashed var(--border); line-height: 1.35; }

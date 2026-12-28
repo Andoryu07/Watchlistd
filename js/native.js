@@ -80,12 +80,13 @@ export async function saveToDocuments(name, text) {
 
 // ---------- Home screen shortcuts ----------
 
-const SHORTCUT_PAGES = ['search', 'diary', 'watchlist', 'library', 'settings'];
+const SHORTCUT_PAGES = ['search', 'diary', 'watchlist', 'library', 'settings', 'planner'];
 
 /** "watchlistd://open/search" -> "#/search" (or null for anything else). */
 export function shortcutTarget(url) {
-  const m = /^watchlistd:\/\/open\/(\w+)/.exec(url || '');
-  return m && SHORTCUT_PAGES.includes(m[1]) ? `#/${m[1]}` : null;
+  const m = /^watchlistd:\/\/open\/(\w+)(?:\/([\w-]+))?/.exec(url || '');
+  if (!m || !SHORTCUT_PAGES.includes(m[1])) return null;
+  return m[1] === 'planner' && m[2] ? `#/planner/${m[2]}` : `#/${m[1]}`; // from a notification: that movie in front
 }
 
 function openShortcut(url) {
