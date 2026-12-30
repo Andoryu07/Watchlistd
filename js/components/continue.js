@@ -18,7 +18,7 @@ export function inProgress(shows) {
     const aired = (x) => !x.e.airdate || x.e.airdate <= today;
     const next = eps.slice(lastIdx + 1).find((x) => !isSeen(x.e) && aired(x)) || eps.find((x) => !isSeen(x.e) && aired(x));
     if (!next) continue;
-    const last = seen.map((x) => x.e.watchedAt || '').sort().at(-1) || show.updatedAt || '';
+    const last = seen.filter((x) => x.e.watchedAt).map((x) => `${x.e.watchedAt} ${x.e.watchedTime || '00:00'} ${show.updatedAt || ''}`).sort().at(-1) || show.updatedAt || '';
     out.push({ show, next, seen: seen.length, total: eps.length, last });
   }
   return out.sort((a, b) => b.last.localeCompare(a.last)).slice(0, 12);

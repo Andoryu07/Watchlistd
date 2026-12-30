@@ -3,6 +3,44 @@ import assert from 'node:assert/strict';
 import { seed, go, inApp, text } from './helpers.mjs';
 
 export const tests = {
+  async 'last watched goes by day, time and when it was logged'({ page }) {
+    await inApp(page, async ({ db, media }) => {
+      let n = 0;
+      const movie = async (title, addedAt, ...watches) => {
+        const m = media.newMovie({ title, year: 2000 });
+        Object.assign(m, { watched: true, addedAt });
+        await db.put('movies', m);
+        for (const [date, time, logged] of watches) await db.putRaw('diary', { id: `d${n++}`, mediaType: 'movie', mediaId: m.id, date, time, rating: null, addedAt: logged });
+      };
+      await movie('Alpha', '2026-01-01', ['2026-12-20', '18:00', '2026-12-20T18:00Z']);
+      await movie('Bravo', '2026-01-01', ['2026-12-20', '21:30', '2026-12-20T21:30Z'], ['2025-01-01', '23:00', '2025-01-01T23:00Z']);
+      await movie('Charlie', '2026-01-01', ['2026-12-20', '', '2026-12-21T09:00Z']);
+      await movie('Delta', '2026-01-01', ['2026-12-20', '', '2026-12-21T10:00Z']);
+      await movie('Echo', '2026-01-01', ['2026-12-29', '', '2026-12-29T10:00Z']);
+      await movie('Foxtrot', '2026-02-01'); // no watch date: last added first
+      await movie('Golf', '2026-03-01');
+      const show = async (title, time) => {
+        const s = media.newShow({ title, year: 2020, seasons: media.seasonsFromCounts([3]) });
+        Object.assign(s.seasons[0].episodes[0], { watched: true, watchedAt: '2026-12-28', watchedTime: time });
+        await db.put('shows', s);
+      };
+      await show('Show A', '19:00');
+      await show('Show B', '22:00');
+      localStorage.setItem('library-state', JSON.stringify({ sort: 'watched' }));
+    });
+    await go(page, '#/diary', 300);
+    await go(page, '#/library', 700);
+    const tiles = () => page.$$eval('#lib-grid .tile', (t) => t.map((x) => x.querySelector('.tile-title').textContent));
+    assert.deepEqual(await tiles(), ['Echo', 'Bravo', 'Alpha', 'Delta', 'Charlie', 'Golf', 'Foxtrot']);
+    assert.match(await text(page, '#lib-grid .tile:nth-child(2) .tile-hint'), / · 21:30$/);
+    assert.deepEqual(await page.$$eval('.cw-show', (s) => s.map((x) => x.textContent)), ['Show B', 'Show A']);
+    await page.click('#lib-dir');
+    assert.deepEqual(await tiles(), ['Charlie', 'Delta', 'Alpha', 'Bravo', 'Echo', 'Foxtrot', 'Golf']);
+    await page.click('#lib-dir');
+    await page.click('#lib-type [data-type="show"]');
+    assert.deepEqual(await tiles(), ['Show B', 'Show A']);
+  },
+
   async 'rating a watchlist movie marks it watched and takes it off the watchlist'({ page }) {
     const ids = await seed(page);
     await go(page, `#/movie/${ids.watchlist}`, 900);

@@ -10,10 +10,15 @@ const isSeen = (e) => e.watched || e.rating !== null;
 /** Per-item facts the filters and sorts need (diary counts, last watched...). */
 export function buildContext(items, diary) {
   const count = new Map();
+  // The latest watch: { date, time, key }, ordered like the diary: by day, time, then when it was logged
   const last = new Map();
+  const watched = (id, date, time, logged) => {
+    const key = `${date} ${time || '00:00'} ${logged || ''}`;
+    if (!last.has(id) || last.get(id).key < key) last.set(id, { date, time: time || '', key });
+  };
   for (const e of diary) {
     count.set(e.mediaId, (count.get(e.mediaId) || 0) + 1);
-    if ((last.get(e.mediaId) || '') < e.date) last.set(e.mediaId, e.date);
+    if (e.date) watched(e.mediaId, e.date, e.time, e.addedAt);
   }
   const progress = new Map();
   for (const x of items) {
@@ -25,7 +30,7 @@ export function buildContext(items, diary) {
         total++;
         if (isSeen(ep)) {
           seen++;
-          if (ep.watchedAt && (last.get(x.id) || '') < ep.watchedAt) last.set(x.id, ep.watchedAt);
+          if (ep.watchedAt) watched(x.id, ep.watchedAt, ep.watchedTime, x.updatedAt);
         }
       }
     }
@@ -45,11 +50,14 @@ const showLength = (x, ctx) => {
   return total ? total * (x.runtime || 0) || total : null;
 };
 
-/** key(x, ctx) → comparable value; null values always sort last. dir is the default direction. */
+/**
+ * key(x, ctx) → comparable value; null values always sort last, by title or by
+ * `rest(x)` if there is one. dir is the default direction.
+ */
 export const SORTS = {
   updated: { label: 'Recently updated', dir: 'desc', key: (x) => x.updatedAt || null },
   added: { label: 'Date added', dir: 'desc', key: (x) => x.addedAt || null },
-  watched: { label: 'Last watched', dir: 'desc', key: (x, c) => c.lastWatched(x) },
+  watched: { label: 'Last watched', dir: 'desc', key: (x, c) => c.lastWatched(x)?.key ?? null, rest: (x) => x.addedAt || '' },
   rating: { label: 'Your rating', dir: 'desc', key: (x) => x.rating },
   public: { label: 'Public rating', dir: 'desc', key: (x) => x.publicRating?.value ?? null },
   imdb: { label: 'IMDb rating', dir: 'desc', key: (x) => x.imdbRating?.value ?? null },
@@ -66,7 +74,7 @@ export function sortItems(list, sortKey, dir, ctx) {
   const d = (dir || s.dir) === 'asc' ? 1 : -1;
   const keyed = list.map((x) => ({ x, k: s.key(x, ctx) }));
   keyed.sort((a, b) => {
-    if (a.k === null && b.k === null) return a.x.title.localeCompare(b.x.title);
+    if (a.k === null && b.k === null) return (s.rest ? d * s.rest(a.x).localeCompare(s.rest(b.x)) : 0) || a.x.title.localeCompare(b.x.title);
     if (a.k === null) return 1;
     if (b.k === null) return -1;
     if (a.k < b.k) return -d;
