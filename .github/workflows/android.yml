@@ -14,6 +14,7 @@ on:
       - 'android/**'
       - 'scripts/**'
       - 'package.json'
+      - 'release-notes/**'
       - 'package-lock.json'
       - 'capacitor.config.json'
       - '.github/workflows/android.yml'
@@ -76,8 +77,11 @@ jobs:
       - name: Work out version
         id: version
         run: |
-          BASE=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
-          echo "name=$BASE.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          # The first build of a version in package.json is exactly that one
+          # (1.1.0); the ones after it count on with the run number (1.1.50).
+          VERSION=$(node -p "require('./package.json').version")
+          if git rev-parse -q --verify "refs/tags/v$VERSION" > /dev/null; then VERSION="${VERSION%.*}.${{ github.run_number }}"; fi
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Build APK
         working-directory: android
@@ -101,11 +105,12 @@ jobs:
       - name: List what's new
         run: |
           PREV=$(git describe --tags --abbrev=0 2>/dev/null || true)
-          {
+          NOTES="release-notes/${{ steps.version.outputs.name }}.md" # written by hand for bigger releases
+          if [ -f "$NOTES" ]; then cp "$NOTES" notes.md; else {
             echo "## What's new"
             git log --no-merges --format='- %s' ${PREV:+"$PREV"..}HEAD -- index.html css js icons android ':!android/**/*.gradle' | head -20
             echo
-          } > notes.md
+          } > notes.md; fi
           grep -q '^- ' notes.md || echo "- Small fixes" >> notes.md
           cat >> notes.md <<'EOT'
 
