@@ -424,7 +424,8 @@ body.overlay-top .topbar { background: transparent; }
 .progress i, .cw-progress i, .ach-bar i, .import-bar i, .season-bar i, .ach-next .ach-bar i {
   background-color: var(--accent);
   background-image: repeating-linear-gradient(-45deg, transparent 0 6px, rgba(0, 0, 0, 0.2) 6px 9px);
-  border-right: var(--bw) solid var(--hard);
+  /* The edge sits after the filled part: a full bar pushes it out of sight */
+  box-shadow: var(--bw) 0 0 var(--hard);
 }
 .split-bar { height: 14px; border: var(--bw) solid var(--line); border-radius: 999px; overflow: hidden; gap: 0; }
 
