@@ -1,7 +1,7 @@
 {
   "name": "watchlistd",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Watchlistd - a personal, offline-first movie and TV show tracker",
   "type": "module",
   "scripts": {
