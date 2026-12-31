@@ -5,6 +5,26 @@ import { seed, go, text } from './helpers.mjs';
 const PAGES = ['#/library', '#/diary', '#/search', '#/watchlist', '#/settings', '#/stats', '#/lists', '#/notifications', '#/achievements', '#/wrapped/2026'];
 
 export const tests = {
+  async 'desktop: nothing shows around the search button when it is pressed'({ page }) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await go(page, '#/diary', 700);
+    const around = () => page.evaluate(() => {
+      const [m, b] = ['.tab-indicator', '.tabbar a.active'].map((s) => document.querySelector(s).getBoundingClientRect());
+      return m.left < b.left - 0.5 || m.right > b.right + 0.5 || m.top < b.top - 0.5 || m.bottom > b.bottom + 0.5;
+    });
+    await page.click('.tabbar .tab-add');
+    await page.waitForTimeout(800);
+    await page.mouse.down();
+    await page.waitForTimeout(300);
+    assert.equal(await around(), false);
+    await page.mouse.up();
+    // The other buttons keep their marker
+    await page.click('.tabbar a[data-tab="diary"]');
+    await page.waitForTimeout(800);
+    const [w, bw] = await page.evaluate(() => ['.tab-indicator', '.tabbar a.active'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().height)));
+    assert.equal(w, bw);
+  },
+
   async 'every page opens without errors'({ page }) {
     await seed(page);
     for (const hash of PAGES) {

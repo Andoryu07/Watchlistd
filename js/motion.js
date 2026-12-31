@@ -98,9 +98,12 @@ export function moveTabIndicator() {
   } else {
     const lead = '0.32s cubic-bezier(0.3, 0.7, 0.2, 1)';
     const trail = '0.46s cubic-bezier(0.5, 0, 0.1, 1) 0.04s';
-    ind.style.transition = `${start} ${forward ? trail : lead}, ${end} ${forward ? lead : trail}, opacity 0.2s`;
+    ind.style.transition = `${start} ${forward ? trail : lead}, ${end} ${forward ? lead : trail}, transform 0.32s, opacity 0.2s`;
   }
   ind.style.opacity = '1';
+  // The green search button covers it: smaller there, so it doesn't stick out
+  // around the button while that shrinks when pressed
+  ind.style.transform = active.classList.contains('tab-add') ? 'scale(0.7)' : '';
   ind.style[start] = `${pos}px`;
   ind.style[end] = `${total - pos - size}px`;
   if (vertical) { ind.style.left = ''; ind.style.right = ''; } else { ind.style.top = ''; ind.style.bottom = ''; }
