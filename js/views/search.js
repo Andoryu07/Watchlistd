@@ -1,4 +1,4 @@
-import { setTopbar, toast, icons, openSheet, emptyState } from '../ui.js';
+import { setTopbar, toast, icons, openSheet, emptyState, repaint } from '../ui.js';
 import { esc, debounce, todayISO } from '../utils.js';
 import { searchMovies, searchShows, findByImdb, hasTmdb, MissingKeyError, trending } from '../api.js';
 import { shelfHTML, bindShelf } from '../components/detail.js';
@@ -11,6 +11,12 @@ import * as catalog from '../catalog.js';
 import { searchImdbMovies, notAmong, imdbIdIn, imdbMovieDetails } from '../imdbmovies.js';
 
 const STATE_KEY = 'search-state';
+// How long results wait for details that come from elsewhere (IMDb's scores and
+// movies), and how long the offline catalog holds back for the online results.
+const DETAILS_MS = 350;
+const CATALOG_MS = 700;
+
+const within = (ms, promise) => Promise.race([promise, new Promise((r) => { setTimeout(r, ms); })]);
 
 function loadState() {
   try { return JSON.parse(sessionStorage.getItem(STATE_KEY)) || {}; } catch { return {}; }
@@ -24,7 +30,6 @@ export async function render(root) {
   const state = { type: 'movie', query: '', ...loadState() };
   let results = [];
   let searchId = 0;
-  let imdbExtra = []; // movies from the IMDb index for the current search
 
   root.innerHTML = `
     <div class="search-head">
@@ -67,7 +72,7 @@ export async function render(root) {
   /** Titles already in your library (movies and shows) matching the query, shown first. */
   async function showLibraryMatches(q) {
     const n = catalog.normalize(q);
-    if (!n) { libOut.innerHTML = ''; return; }
+    if (!n) { repaint(libOut, ''); return; }
     const [movies, shows] = await Promise.all([db.getAll('movies'), db.getAll('shows')]);
     const hits = [...movies, ...shows].filter(inLibrary)
       .map((x) => {
@@ -82,11 +87,11 @@ export async function render(root) {
     if (catalog.normalize(input.value) !== n) return; // typed on meanwhile
     let open = true;
     try { open = localStorage.getItem('search-lib-open') !== '0'; } catch { /* ignore */ }
-    libOut.innerHTML = hits.length ? `
+    repaint(libOut, hits.length ? `
       <details class="lib-hits-box" ${open ? 'open' : ''}>
       <summary class="mini-title lib-hits-sum">In your library <span class="lib-hits-n">${hits.length}</span><svg class="lib-hits-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
       <ul class="lib-hits">${hits.map((x) => `
-        <li><a href="#/${x.type}/${x.id}">
+        <li data-key="${x.id}"><a href="#/${x.type}/${x.id}">
           <div class="poster poster-xs">${x.poster ? `<img src="${esc(x.poster)}" alt="" loading="lazy">` : icons[x.type === 'movie' ? 'film' : 'tv']}</div>
           <div class="lib-hit-body">
             <div class="result-title">${esc(x.title)} ${x.year ? `<span class="faint">${x.year}</span>` : ''}</div>
@@ -95,15 +100,19 @@ export async function render(root) {
           ${scoreHTML(x.rating)}
         </a></li>`).join('')}</ul>
       </details>
-      <h2 class="mini-title">${state.type === 'movie' ? 'Movies' : 'TV shows'} to add</h2>` : '';
+      <h2 class="mini-title">${state.type === 'movie' ? 'Movies' : 'TV shows'} to add</h2>` : '');
   }
+
+  let current = null; // what the page is showing or looking for: "movie|dune"
 
   async function runSearch() {
     const q = input.value.trim();
+    // Enter right after it searched by itself, or a letter typed and removed again
+    if (current === `${state.type}|${q}`) { out.classList.remove('waiting'); return; }
+    current = `${state.type}|${q}`;
     state.query = q;
     saveState(state);
     const id = ++searchId;
-    imdbExtra = [];
     showLibraryMatches(q);
     const hasCatalog = await catalog.isAvailable();
     if (id !== searchId) return;
@@ -113,65 +122,84 @@ export async function render(root) {
       } else if (hasTmdb()) {
         showTrending(id);
       } else {
-        out.innerHTML = state.type === 'movie'
+        repaint(out, state.type === 'movie'
           ? `<p class="hint">Movie search needs a TMDB API key — add one in <a class="link" href="#/settings">Settings</a>. You can still add movies manually.</p>`
-          : '';
+          : '');
       }
       return;
     }
+    // Keep the last results until the new ones are here
+    if (out.querySelector('.result:not(.skeleton)')) out.classList.add('waiting');
+    else repaint(out, `<ul class="result-list">${'<li class="result skeleton"><div class="poster poster-sm"></div><div class="result-body"><div class="sk-line"></div><div class="sk-line short"></div></div></li>'.repeat(5)}</ul>`);
+
     const imdbId = imdbIdIn(q);
     if (imdbId && navigator.onLine) { await showByImdbId(id, imdbId); return; }
-    // The offline catalog answers instantly; online results replace it when they arrive.
-    const local = hasCatalog ? await catalog.search(state.type, q) : [];
-    if (id !== searchId) return;
-    const offline = !navigator.onLine;
-    if (local.length || offline) await showList(id, local, offline ? offlineHint(hasCatalog, local.length) : '');
-    else out.innerHTML = `<ul class="result-list">${'<li class="result skeleton"><div class="poster poster-sm"></div><div class="result-body"><div class="sk-line"></div><div class="sk-line short"></div></div></li>'.repeat(5)}</ul>`;
-    if (offline) return;
+    const type = state.type;
+    const local = hasCatalog ? catalog.search(type, q) : Promise.resolve([]);
+    if (!navigator.onLine) {
+      const list = await local;
+      await showList(id, list, [], offlineHint(hasCatalog, list.length));
+      return;
+    }
+    const online = type === 'movie' ? searchMovies(q) : searchShows(q);
+    // Movies TMDB doesn't have, below its results
+    const onlyImdb = type === 'movie' ? searchImdbMovies(q).catch(() => []) : Promise.resolve([]);
     try {
-      const list = state.type === 'movie' ? await searchMovies(q) : await searchShows(q);
+      // The offline catalog helps out on a slow connection
+      let arrived = false;
+      online.then(() => { arrived = true; }, () => { arrived = true; });
+      await within(CATALOG_MS, online.catch(() => {}));
+      if (!arrived) {
+        const list = await local;
+        if (list.length && !arrived) await showList(id, list);
+      }
+      const found = await online;
       if (id !== searchId) return;
-      catalog.remember(state.type, list).catch(() => {});
-      const clean = list.map(({ raw, ...r }) => r);
+      catalog.remember(type, found).catch(() => {});
+      const list = found.map(({ raw, ...r }) => r);
       // IMDb scores for results the offline catalog knows
       if (hasCatalog) {
-        const scores = await catalog.imdbScores(state.type, clean.map((r) => r.sourceId));
-        if (id !== searchId) return;
-        for (const r of clean) if (scores.has(r.sourceId)) r.imdbScore = scores.get(r.sourceId);
+        const scores = await catalog.imdbScores(type, list.map((r) => r.sourceId));
+        for (const r of list) if (scores.has(r.sourceId)) r.imdbScore = scores.get(r.sourceId);
       }
-      await showList(id, clean);
-      if (state.type === 'movie') showImdbMovies(id, q, clean);
+      // Usually all of it comes in time to be shown at once; what's late is added in place.
+      let extra = [];
+      const details = Promise.all([
+        addImdbScores(list).catch(() => {}),
+        onlyImdb.then((more) => { extra = notAmong(list, more); return addImdbScores(extra); }).catch(() => {}),
+      ]);
+      await within(DETAILS_MS, details);
+      await showList(id, list, extra);
+      await details;
+      await showList(id, list, extra);
     } catch (err) {
       if (id !== searchId) return;
+      current = null; // Enter tries again
+      const list = await local;
       if (err.offline) {
-        await showList(id, local, offlineHint(hasCatalog, local.length));
-      } else if (local.length && err instanceof MissingKeyError) {
-        // Keep the catalog results.
-      } else {
-        out.innerHTML = err instanceof MissingKeyError
+        await showList(id, list, [], offlineHint(hasCatalog, list.length));
+      } else if (list.length && err instanceof MissingKeyError) {
+        await showList(id, list); // the catalog's results will do
+      } else if (id === searchId) {
+        out.classList.remove('waiting');
+        repaint(out, err instanceof MissingKeyError
           ? `<p class="hint">${esc(err.message)} <a class="link" href="#/settings">Open Settings</a></p>`
-          : `<p class="hint error">${esc(err.message)}</p>`;
+          : `<p class="hint error">${esc(err.message)}</p>`);
       }
     }
-  }
-
-  /** Movies TMDB doesn't have, below its results. */
-  async function showImdbMovies(id, q, list) {
-    try {
-      const extra = notAmong(list, await searchImdbMovies(q));
-      if (id !== searchId || !extra.length) return;
-      imdbExtra = extra;
-      await showList(id, list);
-    } catch { /* offline, or the index isn't published */ }
   }
 
   /** A pasted IMDb link (or id): that one title. */
   async function showByImdbId(id, imdbId) {
     try {
       const hit = (hasTmdb() ? await findByImdb(imdbId) : null) || await imdbMovieDetails(imdbId).then((d) => d && { type: 'movie', ...d, overview: [d.genres.join(', '), d.directors.length ? `Directed by ${d.directors.join(', ')}` : ''].filter(Boolean).join(' · ') });
-      await showList(id, hit ? [hit] : [], hit ? '' : `<p class="hint">Nothing found for ${esc(imdbId)}${hasTmdb() ? '' : ' (titles that are on TMDB need a TMDB API key in Settings)'}. You can add it manually below.</p>`);
+      if (hit) await addImdbScores([hit]).catch(() => {});
+      await showList(id, hit ? [hit] : [], [], hit ? '' : `<p class="hint">Nothing found for ${esc(imdbId)}${hasTmdb() ? '' : ' (titles that are on TMDB need a TMDB API key in Settings)'}. You can add it manually below.</p>`);
     } catch (err) {
-      if (id === searchId) out.innerHTML = `<p class="hint error">${esc(err.message)}</p>`;
+      if (id !== searchId) return;
+      current = null;
+      out.classList.remove('waiting');
+      repaint(out, `<p class="hint error">${esc(err.message)}</p>`);
     }
   }
 
@@ -180,21 +208,21 @@ export async function render(root) {
     return `<p class="hint offline-hint"><span class="stamp-mini">Offline</span> ${count ? 'Results from your downloaded catalog.' : 'Nothing in your downloaded catalog matches.'} Titles you add now get their full details once you're back online.</p>`;
   }
 
-  async function showList(id, list, hint = '', { enrich = true } = {}) {
+  let shown = [[], [], '']; // the arguments of the last showList
+  /** Show results: `list`, and `extra` (movies only IMDb has) below them. */
+  async function showList(id, list, extra = [], hint = '') {
     await loadWatchCounts().catch(() => {});
     const inLib = await libraryIds();
     if (id !== searchId) return;
-    results = [...list, ...imdbExtra];
+    shown = [list, extra, hint];
+    results = [...list, ...extra];
     lastLib = inLib;
-    out.innerHTML = hint + (list.length
+    out.classList.remove('waiting');
+    repaint(out, hint + (list.length
       ? `<ul class="result-list">${list.map((r, i) => resultRow(r, i, inLib.get(r.sourceId))).join('')}</ul>`
-      : hint || imdbExtra.length ? '' : emptyState({ icon: icons.search, title: 'No results', text: 'Try a different spelling, paste its IMDb link, or add it manually.' }))
-      + (imdbExtra.length ? `<h2 class="mini-title">More from IMDb</h2>
-        <ul class="result-list">${imdbExtra.map((r, i) => resultRow(r, list.length + i, inLib.get(r.sourceId))).join('')}</ul>` : '');
-    // IMDb scores arrive a moment later (one tiny file per few titles).
-    if (enrich && results.some((r) => r.imdbScore == null) && navigator.onLine) {
-      addImdbScores(results).then(() => { if (id === searchId) showList(id, list, hint, { enrich: false }); }).catch(() => {});
-    }
+      : hint || extra.length ? '' : emptyState({ icon: icons.search, title: 'No results', text: 'Try a different spelling, paste its IMDb link, or add it manually.' }))
+      + (extra.length ? `<h2 class="mini-title">More from IMDb</h2>
+        <ul class="result-list">${extra.map((r, i) => resultRow(r, list.length + i, inLib.get(r.sourceId))).join('')}</ul>` : ''));
   }
 
   /** Offline stand-in for trending: the best-known titles in the catalog. */
@@ -203,7 +231,8 @@ export async function render(root) {
     if (id !== searchId) return;
     const lib = await libraryIds();
     if (id !== searchId) return;
-    out.innerHTML = offlineHint(true, list.length) + shelfHTML(list, lib, `Popular ${state.type === 'movie' ? 'movies' : 'shows'}`, { layout: 'grid' });
+    out.classList.remove('waiting');
+    repaint(out, offlineHint(true, list.length) + shelfHTML(list, lib, `Popular ${state.type === 'movie' ? 'movies' : 'shows'}`, { layout: 'grid' }));
     bindShelf(out.querySelector('.recs'), list, lib);
   }
 
@@ -216,21 +245,22 @@ export async function render(root) {
       if (cached && Date.now() - cached.at < 3600e3) list = cached.list;
     } catch { /* ignore */ }
     if (!list) {
-      out.innerHTML = `<div class="grid trending-skeleton">${'<div class="tile skeleton"><div class="poster"></div><div class="sk-line"></div></div>'.repeat(8)}</div>`;
+      repaint(out, `<div class="grid trending-skeleton">${'<div class="tile skeleton"><div class="poster"></div><div class="sk-line"></div></div>'.repeat(8)}</div>`);
       try {
         list = await trending(state.type);
         sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), list }));
       } catch {
         if (id !== searchId) return;
         if (await catalog.isAvailable()) showPopularOffline(id);
-        else out.innerHTML = '';
+        else repaint(out, '');
         return;
       }
     }
     if (id !== searchId) return;
     const lib = await libraryIds();
     if (id !== searchId) return;
-    out.innerHTML = shelfHTML(list, lib, `Trending ${state.type === 'movie' ? 'movies' : 'shows'} this week`, { layout: 'grid' });
+    out.classList.remove('waiting');
+    repaint(out, shelfHTML(list, lib, `Trending ${state.type === 'movie' ? 'movies' : 'shows'} this week`, { layout: 'grid' }));
     bindShelf(out.querySelector('.recs'), list, lib);
   }
 
@@ -241,7 +271,7 @@ export async function render(root) {
     const tmdb = own?.publicRating?.value ?? r.publicScore ?? null;
     const source = own?.publicRating?.source || (r.sourceId?.startsWith('tvmaze:') ? 'TVmaze' : 'TMDB');
     return `
-      <li class="result ${st ? `has-status s-${st.kind}` : ''}" data-i="${i}" data-qa-tile>
+      <li class="result ${st ? `has-status s-${st.kind}` : ''}" data-i="${i}" data-key="${esc(r.sourceId)}" data-qa-tile>
         <div class="poster poster-sm">${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy">` : icons[r.type === 'movie' ? 'film' : 'tv']}</div>
         <div class="result-body">
           <div class="result-title">${esc(r.title)} ${r.year ? `<span class="faint">${r.year}</span>` : ''}</div>
@@ -284,7 +314,7 @@ export async function render(root) {
   bindQuickActions(out, (row) => {
     const r = results[Number(row.dataset.i)];
     return r ? { result: r, own: lastLib.get(r.sourceId) || null } : null;
-  }, () => runSearch());
+  }, () => { showList(searchId, ...shown); showLibraryMatches(input.value.trim()); }); // its status changed
 
   root.querySelector('#manual').onclick = () => manualEntry(state.type, input.value.trim());
 

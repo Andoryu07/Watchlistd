@@ -2,7 +2,58 @@
 import assert from 'node:assert/strict';
 import { seed, go, inApp, text } from './helpers.mjs';
 
+const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+
 export const tests = {
+  async 'search shows its results once, and later details without redrawing them'({ page, context }) {
+    const asked = [];
+    const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+    await context.route('https://api.themoviedb.org/**', async (route) => {
+      const url = new URL(route.request().url());
+      if (!url.pathname.endsWith('/search/movie')) return json(route, { results: [], imdb_id: null });
+      asked.push(url.searchParams.get('query'));
+      await wait(100);
+      return json(route, { results: [1, 2, 3].map((id) => ({ id, title: `Dune ${id}`, release_date: '2020-01-01', vote_average: 7, vote_count: 9, poster_path: `/${id}.svg` })) });
+    });
+    await context.route('https://image.tmdb.org/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="3"/>' }));
+    await context.route('https://raw.githubusercontent.com/**', async (route) => {
+      const url = route.request().url();
+      if (url.includes('/m/')) return json(route, [[900, 'Dune Forgotten', 1970, 80]]);
+      await wait(900); // scores come late
+      return json(route, url.includes('/x/') ? { 1: [8.1, 10], 2: [8.2, 10], 3: [8.3, 10] } : {});
+    });
+    await page.evaluate(() => localStorage.setItem('tmdbKey', 'test'));
+    await go(page, '#/search', 500);
+    await page.type('#q', 'dune', { delay: 40 });
+    await page.waitForSelector('#results .result:not(.skeleton)');
+    const titles = () => page.$$eval('#results .result-title', (t) => t.map((x) => x.textContent.trim().split(' ')[1]));
+    assert.deepEqual(await titles(), ['1', '2', '3', 'Forgotten'], 'all there at once');
+    await page.evaluate(() => { document.querySelectorAll('#results img').forEach((i) => { i.kept = true; }); });
+    await page.press('#q', 'Enter');
+    await page.waitForFunction(() => /8\.3/.test(document.querySelector('#results').textContent));
+    assert.ok(await page.$$eval('#results img', (l) => l.length === 3 && l.every((i) => i.kept)), 'the pictures are the same ones');
+    assert.equal(await page.locator('#results .result:not(.still)').count(), 0, 'nothing comes in again');
+    assert.deepEqual(asked, ['dune'], 'Enter doesn\'t search for the same again');
+    // The next search: the old results stay until the new ones are here
+    await page.press('#q', 'End');
+    await page.keyboard.type(' 2');
+    await page.waitForFunction(() => document.querySelector('#results.waiting'));
+    assert.equal(await page.locator('#results .result').count(), 4);
+    assert.equal(await page.locator('#results .skeleton').count(), 0);
+    await page.waitForFunction(() => !document.querySelector('#results.waiting'));
+    assert.deepEqual(asked, ['dune', 'dune 2']);
+  },
+
+  async 'a finished show fills its progress bars to the end'({ page }) {
+    const ids = await seed(page);
+    await inApp(page, async ({ db }, id) => { const s = await db.get('shows', id); s.seasons.forEach((x) => x.episodes.forEach((e) => { e.watched = true; })); await db.put('shows', s); }, ids.show);
+    await go(page, `#/show/${ids.show}`, 1900);
+    const gaps = await page.$$eval('#ep-progress, .season-bar', (bars) => bars.map((b) => {
+      const fill = b.querySelector('i');
+      return Math.round(b.clientWidth - fill.getBoundingClientRect().width) + parseFloat(getComputedStyle(fill).borderRightWidth);
+    }));
+    assert.deepEqual(gaps, [0, 0, 0]);
+  },
   async 'last watched goes by day, time and when it was logged'({ page }) {
     await inApp(page, async ({ db, media }) => {
       let n = 0;

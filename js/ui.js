@@ -131,6 +131,27 @@ export function openSheet(render) {
   });
 }
 
+/**
+ * Put new HTML into `el` without flicker: rows (`data-key`) that were there
+ * before keep their loaded picture and don't animate in again, and nothing at
+ * all happens when the HTML is the same as last time.
+ */
+export function repaint(el, html) {
+  if (el._html === html && el.firstChild) return;
+  const next = document.createElement('div');
+  next.innerHTML = html;
+  const before = new Map([...el.querySelectorAll('[data-key]')].map((row) => [row.dataset.key, row]));
+  next.querySelectorAll('[data-key]').forEach((row) => {
+    const was = before.get(row.dataset.key);
+    if (!was) return;
+    row.classList.add('still');
+    const [old, img] = [was.querySelector('img'), row.querySelector('img')];
+    if (old && img && old.getAttribute('src') === img.getAttribute('src')) img.replaceWith(old);
+  });
+  el.replaceChildren(...next.childNodes);
+  el._html = html;
+}
+
 /** Simple confirmation sheet. Resolves true when confirmed. */
 export function confirmSheet({ title, message = '', confirmLabel = 'Delete', danger = true }) {
   return openSheet((sheet, close) => {

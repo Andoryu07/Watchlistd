@@ -581,6 +581,9 @@ body.overlay-top .banner-slot + .view { padding-top: 12px; }
   transition: background-color 0.2s, opacity 0.2s;
 }
 .result:active { background: var(--bg-elev); }
+/* The last results stay while the next ones are on their way */
+#results { transition: opacity 0.2s; }
+#results.waiting { opacity: 0.55; transition-delay: 0.25s; }
 .result.busy { opacity: 0.5; pointer-events: none; }
 .result-body { flex: 1; min-width: 0; }
 .result-title { font-weight: 750; letter-spacing: -0.005em; }

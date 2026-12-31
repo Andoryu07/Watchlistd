@@ -1,6 +1,6 @@
 // A search sheet for picking titles. Rows show "Added" once picked.
 
-import { openSheet, icons } from '../ui.js';
+import { openSheet, icons, repaint } from '../ui.js';
 import { esc, debounce, formatDate } from '../utils.js';
 import { searchMovies, searchShows, hasTmdb } from '../api.js';
 import { searchImdbMovies, notAmong } from '../imdbmovies.js';
@@ -41,10 +41,10 @@ export function openPickTitle({ title, sub = '', types = ['movie'], suggest = nu
     const draw = () => {
       $('#pt-label').hidden = !label || !results.length;
       $('#pt-label').textContent = label;
-      $('#pt-results').innerHTML = results.map((r, i) => `
-        <li><span class="lb-thumb">${r.poster ? `<img src="${esc(r.poster)}" alt="">` : icons[r.type === 'movie' ? 'film' : 'tv']}</span>
+      repaint($('#pt-results'), results.map((r, i) => `
+        <li data-key="${esc(r.sourceId)}"><span class="lb-thumb">${r.poster ? `<img src="${esc(r.poster)}" alt="">` : icons[r.type === 'movie' ? 'film' : 'tv']}</span>
           <span class="am-body"><b>${esc(r.title)}</b><span class="faint small">${esc(r.date ? formatDate(r.date) : [r.year || (r.type === 'movie' ? 'No release date yet' : ''), r.type === 'show' ? 'TV show' : '', r.sourceId.startsWith('imdb:') ? 'IMDb' : ''].filter(Boolean).join(' · '))}</span></span>
-          ${has(r) ? '<span class="mono-label am-on">Added</span>' : barred.has(r.sourceId) ? '<span class="mono-label faint">Already out</span>' : `<button class="btn btn-primary btn-sm" data-add="${i}">${icons.plus} Add</button>`}</li>`).join('');
+          ${has(r) ? '<span class="mono-label am-on">Added</span>' : barred.has(r.sourceId) ? '<span class="mono-label faint">Already out</span>' : `<button class="btn btn-primary btn-sm" data-add="${i}">${icons.plus} Add</button>`}</li>`).join(''));
       $('#pt-results').querySelectorAll('[data-add]').forEach((b) => {
         b.onclick = async () => {
           b.disabled = true;
@@ -68,7 +68,7 @@ export function openPickTitle({ title, sub = '', types = ['movie'], suggest = nu
         label = q.length < 2 ? suggestLabel : '';
         draw();
       } catch (err) {
-        if (id === token && q.length >= 2) $('#pt-results').innerHTML = `<li class="faint small">${esc(err.message)}</li>`;
+        if (id === token && q.length >= 2) repaint($('#pt-results'), `<li class="faint small">${esc(err.message)}</li>`);
       }
     };
     $('#pt-q').addEventListener('input', debounce(run, 300));
